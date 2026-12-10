@@ -323,6 +323,14 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
   paintMeta();
   paintHelp();
   paintButtons();
+  cleanups.push(
+    store.onRemoteSync((changed) => {
+      if (!changed.exercises) return;
+      paintMeta();
+      paintHelp();
+      paintButtons();
+    }),
+  );
 
   // ---------- keys. In the editor: ⌘↵ check, ⌘⇧↵ run, Esc leaves. Outside: N/P/H/R/E.
   const onKey = (e: KeyboardEvent) => {

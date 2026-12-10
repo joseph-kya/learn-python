@@ -3,10 +3,23 @@ import { findMeta, getCachedUnit, loadExercise, loadUnit, ordered, prefetchUnit,
 import { h, svg } from "./dom.ts";
 import { icons } from "./icons.ts";
 import { runner, type RunnerState } from "./py/runner.ts";
-import { applySettings, progress } from "./store.ts";
+import { applySettings, onRemoteSync, progress } from "./store.ts";
+import { readAccountHint } from "./sync/authRecovery.ts";
+import { firebaseSetup } from "./sync/config.ts";
 import { homePage } from "./ui/home.ts";
 
 applySettings();
+
+const hasFirebase = firebaseSetup() !== null;
+type AccountMod = typeof import("./sync/account.ts");
+let accountModP: Promise<AccountMod> | undefined;
+const getAccount = () =>
+  (accountModP ??= import("./sync/account.ts").then((m) => {
+    m.account.start();
+    return m;
+  }));
+// Only load sync/Firebase on startup if this browser already has a signed-in session hint.
+if (hasFirebase && readAccountHint()) void getAccount();
 
 const STATE_TEXT: Record<RunnerState, string> = {
   loading: "Loading Python",
@@ -30,6 +43,73 @@ runner.onState((s) => {
   }
 });
 
+type AccountUiMod = typeof import("./ui/account.ts");
+let accountUiModP: Promise<AccountUiMod> | undefined;
+const getAccountUiMod = () => (accountUiModP ??= import("./ui/account.ts"));
+
+function settingsControl(): HTMLElement {
+  if (!hasFirebase) {
+    return h("a", { class: "icon-btn", href: "#/settings", "aria-label": "Settings", title: "Settings" }, svg(icons.gear));
+  }
+  const btn = h(
+    "button",
+    {
+      class: "icon-btn",
+      type: "button",
+      "aria-label": "Settings",
+      title: "Settings",
+      "aria-haspopup": "dialog",
+      "aria-expanded": "false",
+    },
+    svg(icons.gear),
+  ) as HTMLButtonElement;
+  const wrap = h("div", { class: "gear-wrap" }, btn);
+  let openPopover: { el: HTMLElement; destroy: () => void } | null = null;
+  let openSeq = 0;
+
+  const close = (returnFocus = false) => {
+    openSeq++;
+    if (!openPopover) return;
+    openPopover.destroy();
+    openPopover.el.remove();
+    openPopover = null;
+    btn.setAttribute("aria-expanded", "false");
+    document.removeEventListener("pointerdown", onDocPointerDown);
+    document.removeEventListener("keydown", onDocKeyDown);
+    if (returnFocus) btn.focus();
+  };
+
+  const onDocPointerDown = (e: PointerEvent) => {
+    if (!wrap.contains(e.target as Node)) close();
+  };
+  const onDocKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      close(true);
+    }
+  };
+
+  btn.addEventListener("click", () => {
+    if (openPopover) {
+      close();
+      return;
+    }
+    const seq = ++openSeq;
+    void Promise.all([getAccount(), getAccountUiMod()]).then(([{ account }, ui]) => {
+      if (seq !== openSeq || openPopover) return;
+      const pop = ui.settingsPopover(account, () => close());
+      openPopover = pop;
+      wrap.append(pop.el);
+      btn.setAttribute("aria-expanded", "true");
+      document.addEventListener("pointerdown", onDocPointerDown);
+      document.addEventListener("keydown", onDocKeyDown);
+    });
+  });
+
+  window.addEventListener("hashchange", () => close());
+  return wrap;
+}
+
 const main = h("main", { id: "main" });
 document.body.append(
   h("a", { class: "skip", href: "#main", onclick: (e: Event) => { e.preventDefault(); main.querySelector<HTMLElement>("h1")?.focus(); } }, "Skip to content"),
@@ -41,7 +121,7 @@ document.body.append(
       { class: "topbar-inner" },
       h("a", { class: "wordmark", href: "#/" }, svg(icons.logo), "Python reps"),
       status,
-      h("a", { class: "icon-btn", href: "#/settings", "aria-label": "Settings", title: "Settings" }, svg(icons.gear)),
+      settingsControl(),
     ),
   ),
   main,
@@ -81,17 +161,19 @@ let cleanups: (() => void)[] = [];
 let routed = false;
 let routeSeq = 0;
 
-function mountPage(path: string, page: HTMLElement) {
+function mountPage(path: string, page: HTMLElement, silent = false) {
   document.body.dataset.page = path === "/" || !/^\/(u|e|settings)/.test(path) ? "home" : path.split("/")[1];
   if (progress().settings.homeGradient) document.body.dataset.mesh = "";
   else delete document.body.dataset.mesh;
   main.replaceChildren(page);
-  window.scrollTo(0, 0);
-  const title = page.querySelector("h1")?.textContent;
-  document.title = title && path !== "/" ? `${title} – Python reps` : "Python reps";
-  // Move focus to the page heading for screen readers, but not on first load.
-  if (routed) page.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
-  routed = true;
+  if (!silent) {
+    window.scrollTo(0, 0);
+    const title = page.querySelector("h1")?.textContent;
+    document.title = title && path !== "/" ? `${title} – Python reps` : "Python reps";
+    // Move focus to the page heading for screen readers, but not on first load.
+    if (routed) page.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+    routed = true;
+  }
 }
 
 function cachedExercise(id: string): Located | undefined {
@@ -104,7 +186,7 @@ function cachedExercise(id: string): Located | undefined {
   return index >= 0 ? { unit, exercise: list[index], index, list } : undefined;
 }
 
-function route() {
+function route(silent = false) {
   const seq = ++routeSeq;
   for (const fn of cleanups) fn();
   cleanups = [];
@@ -115,12 +197,12 @@ function route() {
     const uid = m[1];
     const cached = getCachedUnit(uid);
     if (unitMod && cached) {
-      mountPage(path, unitMod.unitPage(cached, cleanups, prefetchRoute));
+      mountPage(path, unitMod.unitPage(cached, cleanups, prefetchRoute), silent);
       return;
     }
     void Promise.all([getUnitMod(), loadUnit(uid)]).then(([mod, unit]) => {
       if (seq !== routeSeq) return;
-      mountPage(path, mod.unitPage(unit, cleanups, prefetchRoute));
+      mountPage(path, mod.unitPage(unit, cleanups, prefetchRoute), silent);
     });
     return;
   }
@@ -129,30 +211,36 @@ function route() {
     const eid = m[1];
     const cached = cachedExercise(eid);
     if (exerciseMod && cached) {
-      mountPage(path, exerciseMod.exercisePage(cached, cleanups));
+      mountPage(path, exerciseMod.exercisePage(cached, cleanups), silent);
       return;
     }
     void Promise.all([getExerciseMod(), loadExercise(eid)]).then(([mod, at]) => {
       if (seq !== routeSeq) return;
-      mountPage(path, mod.exercisePage(at, cleanups));
+      mountPage(path, mod.exercisePage(at, cleanups), silent);
     });
     return;
   }
 
   if (path === "/settings") {
     if (settingsMod) {
-      mountPage(path, settingsMod.settingsPage());
+      mountPage(path, settingsMod.settingsPage(cleanups), silent);
       return;
     }
     void getSettingsMod().then((mod) => {
       if (seq !== routeSeq) return;
-      mountPage(path, mod.settingsPage());
+      mountPage(path, mod.settingsPage(cleanups), silent);
     });
     return;
   }
 
-  mountPage(path, homePage(cleanups, prefetchRoute));
+  mountPage(path, homePage(cleanups, prefetchRoute), silent);
 }
 
-window.addEventListener("hashchange", route);
+onRemoteSync(() => {
+  if (progress().settings.homeGradient) document.body.dataset.mesh = "";
+  else delete document.body.dataset.mesh;
+  if (document.body.dataset.page !== "e") route(true);
+});
+
+window.addEventListener("hashchange", () => route());
 route();
