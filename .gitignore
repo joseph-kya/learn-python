@@ -16,6 +16,4 @@ __pycache__/
 *.pyc
 shots/
 
-.audit-baseline/
-.audit-cache/
 docs/audit-shots/

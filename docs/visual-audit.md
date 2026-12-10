@@ -7,11 +7,11 @@ Branch `visual-audit`, baseline `9090b11`. The Python readings are sections of t
 | # | Page or route | Viewport | Issue | Severity | Fix | Commit |
 |---|---|---|---|---|---|---|
 | 1 | `#/p/sheet4/t02` | All | The last force segment extended above zero beyond the prescribed endpoint. | Critical | End the plotted segment at the seeded final position with zero force. | `c0d224d` |
-| 2 | `#/p/sheet1/t05` | All | The sketch implied sideways motion for a vertical throw. The upward axis tip sat outside the viewBox. | High | Draw a vertical path over the cliff edge with a vertical launch arrow and move the axis and origin label inside the figure. | `c0d224d` |
+| 2 | `#/p/sheet1/t05` | All | The sketch implied sideways motion for a vertical throw. The upward axis tip sat outside the viewBox. | Critical | Draw a vertical path over the cliff edge with a vertical launch arrow and move the axis and origin label inside the figure. | `c0d224d` |
 | 3 | `#/p/sheet1/t15` | All | The tip-to-tail wind triangle and speed label could leave the canvas. The heading angle lacked an arc. | High | Raise the common baseline, give the components vertical room, and draw the arc from east to the air-velocity vector. | `c0d224d` |
-| 4 | `#/p/sheet1/t17` | All | A fixed 45° launch arrow and mismatched trajectory tangent depicted every launch angle. | High | Draw the arrow, angle and tangent from the seed. Label both position axes with metres. | `c0d224d` |
-| 5 | `#/p/sheet1/t18` | All | A steep seeded slope put the nozzle and launch vector beyond the frame. The arbitrary curve control point did not preserve the path implied by the launch tangent and slope intersection. | High | Fit the slope and vector in the diagram and place the quadratic control point at the horizontal midpoint on the launch tangent. | `c0d224d` |
-| 6 | `#/p/sheet2/t14` | All | The pendulum showed a fixed rope angle and placed the bob inside the drawn orbit. | High | Derive the rope endpoints from the seed, join the bob to the centre with a radius line, and show the seeded angle. | `c0d224d` |
+| 4 | `#/p/sheet1/t17` | All | A fixed 45° launch arrow and mismatched trajectory tangent depicted every launch angle. | Critical | Draw the arrow, angle and tangent from the seed. Label both position axes with metres. | `c0d224d` |
+| 5 | `#/p/sheet1/t18` | All | A steep seeded slope put the nozzle and launch vector beyond the frame. The arbitrary curve control point did not preserve the path implied by the launch tangent and slope intersection. | Critical | Fit the slope and vector in the diagram and place the quadratic control point at the horizontal midpoint on the launch tangent. | `c0d224d` |
+| 6 | `#/p/sheet2/t14` | All | The pendulum showed a fixed rope angle and placed the bob inside the drawn orbit. | Critical | Derive the rope endpoints from the seed, join the bob to the centre with a radius line, and show the seeded angle. | `c0d224d` |
 | 7 | `#/p/sheet4/t20` | All | A shallow seed could put the ramp foot beyond the viewport or to the right of the stationary parcel. The moving parcel floated near the ramp. | High | Hold the ramp run inside the frame, use the seeded angle for its rise, and anchor the rotating parcel at the ramp. | `c0d224d` |
 | 8 | `#/p/sheet1/t04` and `#/p/sheet1/t16` | All | The worked products for free-fall speed, free-fall distance and projectile range attached the result unit to time and left the first operand dimensionless. | Medium | Display acceleration × time, acceleration × time², and speed × time with each factor's units. | `c0d224d` |
 | 9 | `#/p/sheet4/t03` | All | The first height label could start outside the coaster viewBox. | Medium | Put its value inside the left edge, alongside the height marker. | `c0d224d` |
@@ -48,7 +48,7 @@ Branch `visual-audit`, baseline `9090b11`. The Python readings are sections of t
 
 ## Verification scope
 
-The findings total 16, with 1 critical, 8 high, 6 medium, and 1 low. The matching evidence matrix contains 2,071 files per side. Document-width measurement reported zero sideways overflow on the captured routes.
+The findings total 16, with 5 critical, 4 high, 6 medium, and 1 low. The matching evidence matrix contains 2,262 files per side. Document-width measurement reported zero sideways overflow on the captured routes. A separate 360 px scan measured 1,479 inline math spans across all 76 twins with hints and solutions open and found zero clipped fragments.
 
 The screenshot scripts write local evidence under `docs/audit-shots/`. They keep screenshots and logs out of Git. The browser captured the rendered route matrix and measured document width and target sizes. Mobile control measurements use the wrapping label for a checkbox or radio. The keyboard test simulates a 300 px visual-viewport reduction after input focus. At both phone widths the sampled Python and physics inputs measured 16 px and the bottom content cleared the lifted toolbar by at least 16 px. The contrast measurements cover the changed tokens on sampled surfaces. Full WCAG conformance, an exhaustive manual text review and hardware keyboard testing remain unverified. Wrong-input captures exercise the available feedback on each route. They include generic wrong-answer or parse feedback where a named slip was unavailable or the input did not trigger it.
 
@@ -63,3 +63,15 @@ node scripts/audit-physics-figures.ts
 ```
 
 The first capture attempt hit `ERR_INVALID_TYPESCRIPT_SYNTAX` in the filename regex. A concurrent capture run later reported `Target page, context or browser has been closed`. The corrected runner builds filenames from the hash path and captures one viewport at a time per browser. The matrix was recaptured and the two filename sets match. During development, TypeScript caught a missing SVG helper argument, and subsequently two unchecked model-element lookups plus an undeclared measurement property. The SVG body argument, model assertions and measurement type corrected those failures.
+
+## Release gates
+
+| Command | Result |
+|---|---|
+| `npm run build` | Passed. TypeScript, repository validation and the Vite production build completed. |
+| `npm test` | 33 passed, 0 failed. |
+| `npm run check` | Passed. 261 Python exercises, 865 checks, 76 physics twins × 200 seeds, and 57,600 independently recomputed SymPy answers. |
+| `npm run e2e -- --no-build --port 44321` | 11 of 11 journeys passed against the preceding production build. |
+| `node scripts/audit-physics-figures.ts` | 120 SVGs fit their viewBoxes across 108 twin/seed captures. 28 plots passed analytic checks. |
+
+The screenshot runner installs the seed fixture before the new document runs any app code. It reads back both twin ID and seed from the live engine before capture. The before/after route matrix uses seed 101. Earlier captures could lose the fixture when the outgoing page saved progress on reload. The recapture verifies the active seed before writing each twin screenshot. The figure sweep uses all four seeds independently.

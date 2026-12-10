@@ -83,7 +83,9 @@ try {
     await page.goto("about:blank");
     await go("#/p");
     await shot("#/p", "empty");
-    await page.evaluate(({ key, storage }) => localStorage.setItem(key, JSON.stringify(storage)), { key: PHYSICS_KEY, storage });
+    await page.addInitScript(({ key, storage }) => {
+      localStorage.setItem(key, JSON.stringify(storage));
+    }, { key: PHYSICS_KEY, storage });
     await page.reload();
     if (!process.env.EXTRA_ONLY) for (const sheet of SHEETS) {
       const sheetRoute = `#/p/${sheet.id}`;
@@ -95,6 +97,10 @@ try {
         await stage(route, "default", async () => {
           await go(route);
           await page.locator(".tw-part").first().waitFor();
+          const generated = await page.evaluate(() => (window as unknown as { __physics: { id: string; seed: number } }).__physics);
+          if (generated.id !== twin.id || generated.seed !== seed) {
+            throw new Error(`Expected ${twin.id} at seed ${seed}, got ${generated.id} at seed ${generated.seed}`);
+          }
           const p = paramsFor(twin, seed);
           if (!process.env.CONTROLS_ONLY && !process.env.WRONG_ONLY) {
             await shot(route, "default");
