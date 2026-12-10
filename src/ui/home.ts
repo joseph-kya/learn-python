@@ -4,6 +4,63 @@ import { icons } from "../icons.ts";
 import * as store from "../store.ts";
 import { solvedCount, strip } from "./common.ts";
 
+let cachedMesh: HTMLCanvasElement | null = null;
+
+/** Render the 5-blob grainy mesh once onto a low-res canvas and reuse it (GPU texture scale on scroll/resize). */
+function meshCanvas(): HTMLCanvasElement {
+  if (cachedMesh) return cachedMesh;
+  const w = 480;
+  const hgt = 200;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = hgt;
+  c.className = "mesh";
+  c.setAttribute("aria-hidden", "true");
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = "#13286b";
+    ctx.fillRect(0, 0, w, hgt);
+    // Painted bottom-to-top to match the layered CSS radial-gradient order.
+    const blobs: [number, number, number, number, string, string, number][] = [
+      [0.62, 0.6, 0.3, 0.45, "#3f7bff", "rgba(63, 123, 255, 0)", 0.7],
+      [0.98, 1.0, 0.36, 0.6, "#ef7b52", "rgba(239, 123, 82, 0)", 0.72],
+      [0.78, 0.12, 0.42, 0.7, "#0f8f86", "rgba(15, 143, 134, 0)", 0.7],
+      [0.38, 1.05, 0.48, 0.7, "#2156e0", "rgba(33, 86, 224, 0)", 0.7],
+      [0.08, 0.18, 0.58, 0.85, "#0b1940", "rgba(11, 25, 64, 0)", 0.72],
+    ];
+    for (const [cx, cy, rx, ry, c0, c1, stop] of blobs) {
+      ctx.save();
+      ctx.translate(cx * w, cy * hgt);
+      ctx.scale(rx * w, ry * hgt);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, c0);
+      g.addColorStop(stop, c1);
+      ctx.fillStyle = g;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+    }
+    // Bake subtle overlay grain once so scrolling/resizing never triggers SVG feTurbulence or mix-blend-mode.
+    const img = ctx.getImageData(0, 0, w, hgt);
+    const d = img.data;
+    let seed = 0x9e3779b9;
+    for (let i = 0; i < d.length; i += 4) {
+      seed ^= seed << 13;
+      seed ^= seed >>> 17;
+      seed ^= seed << 5;
+      const a = (seed >>> 24) * 0.2; // 0..51, ~0.20 overlay alpha
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      d[i] = r + (((r < 128 ? r : 255 - r) * a) >> 8);
+      d[i + 1] = g + (((g < 128 ? g : 255 - g) * a) >> 8);
+      d[i + 2] = b + (((b < 128 ? b : 255 - b) * a) >> 8);
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  cachedMesh = c;
+  return c;
+}
+
 export function homePage(cleanups: (() => void)[], prefetch?: (href: string) => void): HTMLElement {
   const total = unitMetas.reduce((n, u) => n + u.exercises.length, 0);
   const solved = unitMetas.reduce((n, u) => n + solvedCount(u), 0);
@@ -49,7 +106,7 @@ export function homePage(cleanups: (() => void)[], prefetch?: (href: string) => 
     h(
       "header",
       { class: "home-band" },
-      mesh ? h("div", { class: "mesh", "aria-hidden": "true" }) : null,
+      mesh ? meshCanvas() : null,
       h(
         "div",
         { class: "home-band-inner" },
