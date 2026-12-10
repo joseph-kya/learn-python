@@ -21,7 +21,7 @@ Branch `visual-audit`, baseline `9090b11`. The Python readings are sections of t
 | 13 | Unknown routes | All | Unrecognised hashes silently displayed Home. | Medium | Show a missing-page heading and a home link. | `ad04606` |
 | 14 | Missing unit, exercise, sheet and twin views | 360 and 390 | The recovery links used inline text-sized targets. | Medium | Use the small-button style, which is 44 px tall on coarse pointers. | `9e70417` |
 | 15 | Python and physics result surfaces | All | Reduced-motion mode still animated results and dialogs. Physics options also transitioned a shadow and used a grey press fill. | Medium | Render the result states without animation in reduced-motion mode and simplify option feedback. | `ad04606` |
-| 16 | Python and physics homes, physics figures | All | Fresh homes defaulted to a bright gradient. Figures hugged the left side in wider panes. | Low | Default to the existing Plain setting and centre figures within their content columns. | `ad04606` |
+| 16 | Python and physics homes, physics figures | All | Fresh homes defaulted to a bright gradient. Figures hugged the left side in wider panes. | Low | Centred figures within their content columns. Changing the fresh-home default to Plain was reverted at Joseph's request so fresh homes keep the gradient default (Plain remains available in settings). | `ad04606` (gradient default restored in follow-up commit) |
 
 ## Accuracy
 
