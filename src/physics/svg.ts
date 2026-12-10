@@ -101,3 +101,46 @@ export function plot(spec: PlotSpec): string {
   }
   return svgFig(W, H, body, spec.title ?? `${spec.yLabel} against ${spec.xLabel}`);
 }
+
+/** A block or plate (filled with the raised colour, ink outline). */
+export function rect(x: number, y: number, w: number, h: number, cls = "fig-box", rot?: { deg: number; cx: number; cy: number }): string {
+  const tr = rot ? ` transform="rotate(${r1(rot.deg)} ${r1(rot.cx)} ${r1(rot.cy)})"` : "";
+  return `<rect x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" rx="2" class="${cls}"${tr}/>`;
+}
+
+export function circle(cx: number, cy: number, rad: number, cls = "fig-box"): string {
+  return `<circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(rad)}" class="${cls}"/>`;
+}
+
+/** A zig-zag spring from (x1,y1) to (x2,y2). */
+export function spring(x1: number, y1: number, x2: number, y2: number, coils = 7, amp = 6): string {
+  const L = Math.hypot(x2 - x1, y2 - y1);
+  const ux = (x2 - x1) / L;
+  const uy = (y2 - y1) / L;
+  const lead = Math.min(8, L * 0.1);
+  const pts: string[] = [`M${r1(x1)} ${r1(y1)}`, `L${r1(x1 + ux * lead)} ${r1(y1 + uy * lead)}`];
+  const n = coils * 2;
+  for (let i = 1; i < n; i++) {
+    const s = lead + ((L - 2 * lead) * i) / n;
+    const side = i % 2 ? amp : -amp;
+    pts.push(`L${r1(x1 + ux * s - uy * side)} ${r1(y1 + uy * s + ux * side)}`);
+  }
+  pts.push(`L${r1(x2 - ux * lead)} ${r1(y2 - uy * lead)}`, `L${r1(x2)} ${r1(y2)}`);
+  return path(pts.join(" "), "fig-ink fig-spring");
+}
+
+/** Hatched ground or wall along a line (short ticks on one side). */
+export function hatch(x1: number, y1: number, x2: number, y2: number, side = 1, step = 9): string {
+  const L = Math.hypot(x2 - x1, y2 - y1);
+  const ux = (x2 - x1) / L;
+  const uy = (y2 - y1) / L;
+  let out = line(x1, y1, x2, y2, "fig-ground");
+  for (let s = step / 2; s < L; s += step) {
+    const x = x1 + ux * s;
+    const y = y1 + uy * s;
+    const nx = -uy * side;
+    const ny = ux * side;
+    out += line(x, y, x - 5 * ux + 6 * nx, y - 5 * uy + 6 * ny, "fig-axis-line");
+  }
+  return out;
+}

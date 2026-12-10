@@ -646,6 +646,228 @@ def p00_t12(p):
     return [[fx(p["k"], p["H"]), fy(p["k"], p["H"])]]
 
 
+
+# ---------------------------------------------------------------- Set 02 (linear dynamics)
+# Each twin: Newton's second law written per body as sympy equations and solved; kinematics by the time-free law.
+# Force checklists are the free-body model of each body ({"forces": [...]}); choices are checked by the meaning of
+# the chosen option's text ({"text_has": ...}), decided here from the physics.
+
+
+def F(*ids):
+    return {"forces": sorted(ids)}
+
+
+def has(sub):
+    return {"text_has": sub}
+
+
+def solve1(eq, var):
+    return sp.solve(eq, var, dict=False)[0]
+
+
+@functools.cache
+def d02_01():
+    m, F1, F2, F3, th = S("m F1 F2 F3 th")
+    a = sp.Symbol("a", real=True)
+    deg = sp.pi / 180
+    cases = [F1, F1 - F2, F3 * sp.cos(th * deg) - F2]  # sum of x-components in each case
+    return [lam((m, F1, F2, F3, th), solve1(sp.Eq(m * a, fx), a)) for fx in cases]
+
+
+def p02_t01(p):
+    a = (p["m"], p["F1"], p["F2"], p["F3"], p["th"])
+    return [F("W", "N", "F2", "F3")] + [[fn(*a)] for fn in d02_01()]
+
+
+@functools.cache
+def d02_02():
+    k, m, v, d, tt = S("k m v d tt")
+    a = k * G
+    v0 = v * sp.Rational(10, 36)
+    return lam((k, m), m * a), lam((k, v), solve1(sp.Eq(0, v0**2 - 2 * a * d), d)), lam((k, v), solve1(sp.Eq(0, v0 - a * tt), tt))
+
+
+def p02_t02(p):
+    fF, fd, ft = d02_02()
+    return [F("W", "N", "belt"), [fF(p["k"], p["m"])], [fd(p["k"], p["v"])], has("falls like"), [ft(p["k"], p["v"])], has("average speed")]
+
+
+@functools.cache
+def d02_03():
+    m1, m2, T, a = S("m1 m2 T a")
+    sol = sp.solve([sp.Eq(T, m1 * a), sp.Eq(m2 * G - T, m2 * a)], [a, T], dict=True)[0]
+    return lam((m1, m2), sol[a]), lam((m1, m2), sol[T])
+
+
+def p02_t03(p):
+    fa, fT = d02_03()
+    return [F("W1", "N1", "T"), F("T", "W2"), [fa(p["m1"], p["m2"])], [fT(p["m1"], p["m2"])]]
+
+
+def p02_t04(p):
+    deg = sp.pi / 180
+    FA = sp.Matrix([p["FA"] * sp.cos(sp.nsimplify(p["aA"]) * deg), p["FA"] * sp.sin(sp.nsimplify(p["aA"]) * deg)])
+    FC = sp.Matrix([p["FC"] * sp.cos(sp.nsimplify(p["aC"]) * deg), p["FC"] * sp.sin(sp.nsimplify(p["aC"]) * deg)])
+    FB = -(FA + FC)  # equilibrium: FA + FB + FC = 0
+    bx, by = float(FB[0]), float(FB[1])
+    return [[math.hypot(bx, by), ang(by, bx) % 360], has("opposite to the old")]
+
+
+def p02_t05(p):
+    W, m, g = S("W m g")
+    s = [sp.Rational(1, 4), sp.Rational(1, 3), sp.Rational(3, 5), sp.Rational(2, 3)][int(p["s"])]
+    mlim = solve1(sp.Eq(2 * m * g * s, W), m)  # at the limit angle; nearly horizontal needs m above it
+    c = sp.simplify(mlim * g / W)
+    num, den = sp.fraction(c)
+    text = f"m > {num}W{'' if den == 1 else den}g"
+    return [has(text), has("decreases")]
+
+
+@functools.cache
+def d02_06():
+    H, s_, m, v, a, Fl = S("H s_ m v a Fl")
+    vv = sp.sqrt(2 * G * H)
+    aa = solve1(sp.Eq(0, vv**2 - 2 * a * s_), a)
+    FF = solve1(sp.Eq(Fl - m * G, m * aa), Fl)
+    args = (H, s_, m)
+    return lam(args, vv), lam(args, FF), lam(args, aa), lam(args, FF / (m * G))
+
+
+def p02_t06(p):
+    fv, fF, fa, fr = d02_06()
+    a = (p["H"], p["s"], p["m"])
+    return [F("W", "legs"), [fv(*a)], [fF(*a)], [fa(*a)], has("net force must point up"), [fr(*a)]]
+
+
+@functools.cache
+def d02_07():
+    a, g, T, m = S("a g T m")
+    th = sp.Symbol("th", positive=True)
+    sol = sp.solve([sp.Eq(T * sp.sin(th), m * a), sp.Eq(T * sp.cos(th), m * g)], [T, th], dict=True)[0]
+    return str(sol[th])
+
+
+def p02_t07(p):
+    a = p["v"] / p["t"]
+    expr = d02_07()
+    th = float(sp.sympify(expr).subs({"a": a, "g": 9.81}))
+    return [F("W", "T"), expr, [a], [math.degrees(th)], has("Toward the windshield")]
+
+
+@functools.cache
+def d02_08():
+    m, a, Fm, H, T, v = S("m a Fm H T v")
+    Tb = solve1(sp.Eq(m * G - T - Fm, m * a), T)
+    Tc = solve1(sp.Eq(m * G - T, 0), T)
+    vd = solve1(sp.Eq(v**2, 2 * a * H / 2), v)
+    args = (m, a, Fm, H)
+    return lam(args, Tb), lam(args, Tc), lam(args, vd)
+
+
+def p02_t08(p):
+    fb, fc, fd = d02_08()
+    a = (p["m"], p["a"], p["Fm"], p["H"])
+    return [F("W", "T", "Fm"), [fb(*a)], [fc(*a)], [fd(*a)]]
+
+
+@functools.cache
+def d02_09():
+    m, Fh, th, v, tt, Ff, N, F2, a = S("m Fh th v tt Ff N F2 a")
+    r = th * sp.pi / 180
+    ff = solve1(sp.Eq(Fh * sp.cos(r) - Ff, 0), Ff)
+    nn = solve1(sp.Eq(N - m * G - Fh * sp.sin(r), 0), N)
+    aa = v / tt
+    f2 = solve1(sp.Eq(F2 * sp.cos(r) - ff, m * aa), F2)
+    args = (m, Fh, th, v, tt)
+    return lam(args, Fh * sp.cos(r)), lam(args, -Fh * sp.sin(r)), lam(args, ff), lam(args, nn), lam(args, f2), lam(args, ff / nn)
+
+
+def p02_t09(p):
+    fx, fy, ff, fn, f2, fmu = d02_09()
+    a = (p["m"], p["F"], p["th"], p["v"], p["t"])
+    return [F("W", "push", "N", "frb"), [fx(*a), fy(*a)], [ff(*a)], [fn(*a)], [f2(*a)], has("net force"), [fmu(*a)]]
+
+
+@functools.cache
+def d02_10():
+    mA, mB, th, mAB, mBC, d, T, a, tt = S("mA mB th mAB mBC d T a tt")
+    r = th * sp.pi / 180
+    fAB = mAB * mA * G * sp.cos(r)
+    fBC = mBC * (mA + mB) * G * sp.cos(r)
+    sol = sp.solve([sp.Eq(T - mA * G * sp.sin(r) - fAB, mA * a), sp.Eq(mB * G * sp.sin(r) - T - fAB - fBC, mB * a)], [a, T], dict=True)[0]
+    tt_ = sp.Symbol("tt_", real=True)
+    args = (mA, mB, th, mAB, mBC, d)
+    return lam(args, sol[a]), roots_lam(args, sp.Eq(d, (2 * sol[a]) * tt_**2 / 2).lhs - (2 * sol[a]) * tt_**2 / 2, tt_)
+
+
+def p02_t10(p):
+    fa, ft = d02_10()
+    a = (p["mA"], p["mB"], p["th"], p["muAB"], p["muBC"], p["d"])
+    acc = fa(*a)
+    return [F("W", "T", "N", "fdown"), F("W", "NC", "NA", "fA", "fC", "T"), [acc], [acc], has("moves up the slope, B down" if acc > 0 else "moves down the slope, B up"), [first_positive(ft, *a)]]
+
+
+def p02_t11(p):
+    m, th, P, mu, v = S("m th P mu v")
+    r = sp.nsimplify(p["th"]) * sp.pi / 180
+    W = p["m"] * G
+    mus = solve1(sp.Eq(mu * W * sp.cos(r), W * sp.sin(r)), mu)
+    vmax = solve1(sp.Eq(p["P"] * 1000, W * sp.sin(r) * v), v)
+    return [[float(W)], [float(W * sp.sin(r))], [float(mus)], [float(vmax)]]
+
+
+def p02_t12(p):
+    x, mu, a = S("x mu a")
+    m, k, Fp, muk = (sp.nsimplify(p[q]) for q in ("m", "k", "F", "mu"))
+    return [[float(solve1(sp.Eq(Fp, k * x), x))], [float(solve1(sp.Eq(Fp, mu * m * G), mu))], [float(sp.solve(sp.Eq(Fp - muk * m * G, m * a), a)[0])]]
+
+
+def p02_t13(p):
+    v = sp.nsimplify(p["v"]) / sp.Rational(36, 10)
+    need = float(p["m"] * v**2 / p["r"])
+    dry = float(sp.nsimplify(p["muD"]) * p["m"] * G)
+    icy = float(sp.nsimplify(p["muI"]) * p["m"] * G)
+    word = lambda ok: "can follow the curve" if ok else "skids"  # noqa: E731
+    return [F("W", "N", "fs"), [need], [dry, icy], has(word(need < dry)), has(word(need < icy)), has("only as large as needed, up to")]
+
+
+@functools.cache
+def d02_14():
+    m, l, g, Fr, v = S("m l g Fr v")
+    th = sp.Symbol("theta", positive=True)
+    sol = sp.solve([sp.Eq(Fr * sp.cos(th), m * g), sp.Eq(Fr * sp.sin(th), m * v**2 / (l * sp.sin(th)))], [Fr, v], dict=True)
+    sol = [s_ for s_ in sol if s_[v].subs({th: 0.5, g: 9.8, l: 1}).is_positive][0]
+    w = sp.simplify(sol[v] / (l * sp.sin(th)))
+    args = (m, l, th, g)
+    return str(sol[v]), str(w), str(sol[Fr]), lam(args, sol[v]), lam(args, w), lam(args, sol[Fr])
+
+
+def p02_t14(p):
+    sv, sw, sF, fv, fw, fF = d02_14()
+    a = (p["m"], p["l"], math.radians(p["th"]), g_)
+    return [sv, sw, sF, [fv(*a), fw(*a), fF(*a)]]
+
+
+@functools.cache
+def d02_15():
+    w, R, g, k, Gc, M, m, r, v = S("w R g k G M m r v")
+    wexpr = solve1(sp.Eq(m * w**2 * R, m * k * g), w)
+    vorb = solve1(sp.Eq(Gc * M * m / r**2, m * v**2 / r), v)
+    return wexpr, str(vorb), (k, g, R)
+
+
+def p02_t15(p):
+    wexpr, vorb, (ks, gs, Rs) = d02_15()
+    k = sp.nsimplify(p["k"])
+    R = sp.nsimplify(p["D"]) * 1000 / 2
+    wsym = wexpr.subs(ks, k)
+    w = float(wexpr.subs({ks: k, gs: G, Rs: R}))
+    RE = 6371000
+    r = sp.symbols("r", positive=True)
+    rr = float(solve1(sp.Eq(G * RE**2 / r**2, k * G), r))  # g(r) = g R_E^2 / r^2, since G M = g R_E^2
+    vv = math.sqrt(float(k * G) * rr)
+    return [F("N"), str(wsym), [w * 86400 / (2 * math.pi)], [w * float(R)], [w**2 * float(2 * R)], has("Divide it by"), vorb, [(rr - RE) / 1000], [vv / 1000], [2 * math.pi * rr / vv / 60]]
+
 FUNCS = {
     **{
         f"p00-t{k:02d}": fn
@@ -655,6 +877,7 @@ FUNCS = {
         f"p01-{fn.__name__}": fn
         for fn in (t01, t02, t03, t04, t05, t06, t07, t08, t09, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, t21, t22, t23, t24, t25, tE1, tE2)
     },
+    **{f"p02-t{k:02d}": globals()[f"p02_t{k:02d}"] for k in range(1, 16)},
 }
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 FUNC_NAMES = {"sqrt", "sin", "cos", "tan", "atan", "asin", "acos", "exp", "log", "ln", "pi", "abs"}
@@ -689,7 +912,7 @@ def close_angle(got, want):
 
 
 def is_angle(tid, j):
-    return (tid == "p01-t11" and j == 3) or (tid == "p01-tE1" and j == 1) or (tid in ("p00-t06", "p00-t07") and j == 1)
+    return (tid == "p02-t04" and j == 1) or (tid == "p01-t11" and j == 3) or (tid == "p01-tE1" and j == 1) or (tid in ("p00-t06", "p00-t07") and j == 1)
 
 
 def main():
@@ -726,6 +949,17 @@ def main():
                     continue
                 if sp.simplify(got / py["unit"]) != 1:
                     mismatches.append(f"{tid} seed {rec['seed']} part {i}: unit {ts['unit']} ({got}) ≠ SymPy {py['unit']}")
+                continue
+            if isinstance(py, dict) and "forces" in py:
+                checked += 1
+                if not isinstance(ts, dict) or sorted(ts.get("forces", [])) != sorted(py["forces"]):
+                    mismatches.append(f"{tid} seed {rec['seed']} part {i}: forces {ts} ≠ SymPy-side model {sorted(py['forces'])}")
+                continue
+            if isinstance(py, dict) and "text_has" in py:
+                checked += 1
+                text = re.sub(r"\s+", "", (rec.get("choiceTexts") or [None] * len(ref))[i] or "")
+                if re.sub(r"\s+", "", py["text_has"]) not in text:
+                    mismatches.append(f"{tid} seed {rec['seed']} part {i}: chosen option {text!r} does not say {py['text_has']!r}")
                 continue
             if isinstance(py, dict) and "unit_choice" in py:
                 checked += 1

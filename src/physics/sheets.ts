@@ -1,16 +1,19 @@
 // The physics course: sheets and their twins, plus turning a twin + seed into concrete numbers.
-import { unitAnswer } from "./check.ts";
+import { forceAnswer, forceInput, unitAnswer } from "./check.ts";
 import { fmtPlain } from "./format.ts";
 import { sampleParams } from "./rng.ts";
 import { set00 } from "./sets/set00.ts";
 import { set01a } from "./sets/set01a.ts";
 import { set01b } from "./sets/set01b.ts";
 import { set01c } from "./sets/set01c.ts";
+import { set02a } from "./sets/set02a.ts";
+import { set02b } from "./sets/set02b.ts";
 import type { Label, P, Part, Sheet, Twin } from "./types.ts";
 
 export const SHEETS: Sheet[] = [
   { n: 0, id: "sheet0", title: "Vectors, SI, Centre of Mass", source: "Set 00 – Vectors, SI, Centre of Mass", twins: set00 },
   { n: 1, id: "sheet1", title: "Kinematics", source: "Set 01 – Kinematics", twins: [...set01a, ...set01b, ...set01c] },
+  { n: 2, id: "sheet2", title: "Linear Dynamics", source: "Set 02 – Linear Dynamics", twins: [...set02a, ...set02b] },
 ];
 
 export function findTwin(id: string): { sheet: Sheet; twin: Twin; index: number } | undefined {
@@ -54,6 +57,8 @@ export function referenceInputs(part: Part, p: P): string[] {
       return [unitAnswer(part, p)];
     case "choice":
       return [String(part.answer(p))];
+    case "forces":
+      return [forceInput(forceAnswer(part, p))];
     case "self":
       return ["yes"];
   }

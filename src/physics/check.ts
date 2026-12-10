@@ -3,7 +3,7 @@
 import { ReadError, evaluate, pretty, readExpression, readQuantity, readUnit, type Node, type Q } from "./expr.ts";
 import { fmt, unitText } from "./format.ts";
 import { hashString, mulberry32 } from "./rng.ts";
-import type { ExprPart, NumberField, P, Part, Slip, UnitPart } from "./types.ts";
+import type { ExprPart, ForceOption, ForcesPart, NumberField, P, Part, Slip, UnitPart } from "./types.ts";
 import { hasAngle, isDimensionless, quantityName, sameDim, siName, type Dim } from "./units.ts";
 
 export const G = 9.81;
@@ -79,6 +79,37 @@ interface ReadNumber {
 
 export function unitAnswer(part: UnitPart, p: P): string {
   return typeof part.answer === "function" ? part.answer(p) : part.answer;
+}
+
+export function forceOptions(part: ForcesPart, p: P): ForceOption[] {
+  return typeof part.options === "function" ? part.options(p) : part.options;
+}
+export function forceAnswer(part: ForcesPart, p: P): string[] {
+  return [...(typeof part.answer === "function" ? part.answer(p) : part.answer)].sort();
+}
+/** A force checklist answer as stored: the ticked ids, sorted, comma-separated. */
+export const forceInput = (ids: string[]) => [...new Set(ids)].sort().join(",");
+
+/** Force checklist: the ticked set must equal the forces that act. Extra forces are named; a missing one gets
+ *  its own hint (never its name). */
+export function checkForces(part: ForcesPart, input: string, p: P): PartResult {
+  const s = input.trim();
+  if (!s) return { verdict: "empty", message: "" };
+  const opts = forceOptions(part, p);
+  const byId = new Map(opts.map((o) => [o.id, o]));
+  const got = new Set(s.split(",").map((x) => x.trim()).filter(Boolean));
+  for (const id of got) if (!byId.has(id)) return { verdict: "unreadable", message: "Tick the forces in the list." };
+  const want = new Set(forceAnswer(part, p));
+  const extra = opts.filter((o) => got.has(o.id) && !want.has(o.id));
+  const missing = opts.filter((o) => want.has(o.id) && !got.has(o.id));
+  if (!extra.length && !missing.length) return { verdict: "pass", message: `Right: these are all the forces on ${part.body}.` };
+  const msgs: string[] = [];
+  for (const o of extra.slice(0, 2)) msgs.push(o.extra ?? `“${o.label}” does not act on ${part.body}.`);
+  if (missing.length) {
+    const m = missing[0].missing ?? `A force on ${part.body} is missing: go round everything that touches it, then add gravity.`;
+    msgs.push(missing.length > 1 ? `${m} (${missing.length} forces are missing.)` : m);
+  }
+  return { verdict: "fail", message: msgs.join(" ") };
 }
 
 export function readNumberField(field: NumberField, input: string, opts: FieldOpts): ReadNumber | { error: string; noUnit?: boolean } {
@@ -388,6 +419,8 @@ export function checkPart(part: Part, inputs: string[], p: P): PartResult {
       const reason = part.reasons?.(p)?.[idx];
       return { verdict: "fail", message: reason ?? "Not this one. Work it out on paper first, then compare." };
     }
+    case "forces":
+      return checkForces(part, inputs[0] ?? "", p);
     case "self": {
       const s = inputs[0] ?? "";
       if (s === "yes") return { verdict: "pass", message: "Marked as done." };
