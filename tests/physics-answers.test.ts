@@ -2,9 +2,9 @@
 // and unreadable input must say "could not read" (never "wrong"). Run with npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkExpr, checkNumberField, checkPart } from "../src/physics/check.ts";
+import { checkExpr, checkNumberField, checkPart, previewNumber } from "../src/physics/check.ts";
 import { ReadError, pretty, readExpression, readQuantity, readUnit } from "../src/physics/expr.ts";
-import type { ExprPart, NumberField, NumberPart, VectorPart } from "../src/physics/types.ts";
+import type { ChoicePart, ExprPart, NumberField, NumberPart, UnitPart, VectorPart } from "../src/physics/types.ts";
 
 const kN: NumberField = { label: "F", unit: "kN", answer: () => 19.1 };
 const speed: NumberField = { label: "v", unit: "m/s", answer: () => 10 };
@@ -163,4 +163,111 @@ test("preview text reads back the parse", () => {
   const q = readQuantity("19.1 kN");
   assert.equal(q.q.v, 19100);
   assert.throws(() => readUnit("3 m"), ReadError);
+});
+
+test("Set 00 messy-but-right vs wrong: density, compact unit powers, SI-required conversions, percent", () => {
+  const density: NumberField = { label: "ρ", unit: "kg/m^3", requireSI: true, answer: () => 7850 };
+  for (const s of ["7.85e3 kg/m^3", "7850 kg/m3", "7850 kg/m^3", "7850 kg m^-3", "7850 kg·m⁻³", "7.85*10^3 kg/m3", "7850 kg m^(-3)"]) {
+    const r = num(density, s);
+    assert.equal(r.verdict, "pass", `${s}: ${r.message}`);
+  }
+  const unconverted = num(density, "7.85 g/cm^3");
+  assert.equal(unconverted.verdict, "fail");
+  assert.match(unconverted.message, /still in|not SI units/i);
+  const pv = previewNumber(density, "7.85 g/cm3", {});
+  assert.ok(pv?.ok && !pv.text.includes("7850"), `preview must not spoil SI conversion: ${pv?.text}`);
+  assert.equal(num(density, "7.85 g/cm3").verdict, "fail");
+  assert.equal(num(density, "7.85 kg/m^3").verdict, "fail"); // off by 10^3
+  assert.match(num(density, "7.85 kg/m^3").message, /1000/);
+
+  const convSpeed: NumberField = { label: "v", unit: "m/s", requireSI: true, answer: () => 100 / 3.6 };
+  for (const s of ["27.78 m/s", "27.78 m s^-1", "27,78 m/s"]) assert.equal(num(convSpeed, s).verdict, "pass", s);
+  const badKmh = num(convSpeed, "100 km/h");
+  assert.equal(badKmh.verdict, "fail");
+  assert.match(badKmh.message, /not SI units/);
+
+  const convAcc: NumberField = { label: "a", unit: "m/s^2", requireSI: true, answer: () => 72000 / 3600 ** 2 };
+  for (const s of ["5.56e-3 m/s^2", "0.00556 m/s2", "5.56e-3 m s^-2"]) assert.equal(num(convAcc, s).verdict, "pass", s);
+  assert.equal(num(convAcc, "72 km/h2").verdict, "fail");
+
+  const pct: NumberPart = { kind: "number", label: "reduction", unit: "%", bareUnit: "%", answer: () => 83.6 };
+  for (const s of ["83.6%", "83.6 %", "83,6%", "83.6"]) assert.equal(checkPart(pct, [s], {}).verdict, "pass", s);
+  assert.equal(checkPart(pct, ["16.4%"], {}).verdict, "fail");
+  assert.equal(checkPart(pct, ["83.6 m"], {}).verdict, "fail");
+});
+
+test("Set 00 vectors: tuple notation (2, -1, 3) m and component boxes", () => {
+  const v3: VectorPart = {
+    kind: "vector",
+    label: "S",
+    fields: [
+      { label: "x", unit: "m", answer: () => 2 },
+      { label: "y", unit: "m", answer: () => -1 },
+      { label: "z", unit: "m", answer: () => 3 },
+    ],
+  };
+  for (const inp of [["(2, -1, 3) m"], ["[2, -1, 3] m"], ["(2, -1, 3)"], ["(2 m, -1 m, 3 m)"], ["2", "-1", "3"], ["2 m", "-100 cm", "3 m"]]) {
+    const r = checkPart(v3, inp, {});
+    assert.equal(r.verdict, "pass", `${JSON.stringify(inp)}: ${r.message}`);
+  }
+  const wrongSign = checkPart(v3, ["(2, 1, 3) m"], {});
+  assert.equal(wrongSign.verdict, "fail");
+  assert.match(wrongSign.message, /wrong sign/);
+  assert.equal(checkPart(v3, ["(2, -1, 3) s"], {}).verdict, "fail");
+  assert.equal(checkPart(v3, ["(2, -1) m"], {}).verdict, "unreadable");
+});
+
+test("Set 00 symbolic CoM expressions: L/2, 2L/3, R + 11a/18, h/3, and 0", () => {
+  const rod: ExprPart = {
+    kind: "expr",
+    label: "x_CM",
+    unit: "m",
+    symbols: { L: { unit: "m", range: [0.5, 10] } },
+    answer: () => "L/2",
+  };
+  for (const s of ["L/2", "0.5*L", "0.5 L", "l/2", "(1/2)*L"]) assert.equal(checkExpr(rod, s, {}).verdict, "pass", s);
+  assert.equal(checkExpr(rod, "2L/3", {}).verdict, "fail");
+
+  const rod23: ExprPart = { ...rod, answer: () => "2*L/3" };
+  for (const s of ["2L/3", "2*L/3", "(2/3)*L", "2/3*L"]) assert.equal(checkExpr(rod23, s, {}).verdict, "pass", s);
+  assert.equal(checkExpr(rod23, "L/2", {}).verdict, "fail");
+
+  const zeroY: ExprPart = { ...rod, answer: () => "0" };
+  for (const s of ["0", "0*L", "L - L"]) assert.equal(checkExpr(zeroY, s, {}).verdict, "pass", s);
+  assert.equal(checkExpr(zeroY, "L", {}).verdict, "fail");
+
+  const spheres: ExprPart = {
+    kind: "expr",
+    label: "y_CM",
+    unit: "m",
+    symbols: { R: { unit: "m", range: [0.2, 2] }, a: { unit: "m", range: [4, 20] } },
+    answer: () => "R + sqrt(3)*a/6",
+  };
+  for (const s of ["R + sqrt(3)*a/6", "R + √(3)*a/6", "R + a*sqrt(3)/6", "(6*R + sqrt(3)*a)/6"]) {
+    assert.equal(checkExpr(spheres, s, {}).verdict, "pass", s);
+  }
+  assert.equal(checkExpr(spheres, "sqrt(3)*a/6", {}).verdict, "fail");
+});
+
+test("Set 00 choice and dynamic unit parts", () => {
+  const ch: ChoicePart = {
+    kind: "choice",
+    label: "SI unit of power",
+    options: () => ["W = kg m² s⁻³", "W = kg m² s⁻²", "W = kg m s⁻²"],
+    reasons: () => [undefined, "That's J (energy), not W (power).", "That's N (force), not W (power)."],
+    answer: () => 0,
+  };
+  assert.equal(checkPart(ch, ["0"], {}).verdict, "pass");
+  const bad1 = checkPart(ch, ["1"], {});
+  assert.equal(bad1.verdict, "fail");
+  assert.match(bad1.message, /energy/);
+  assert.equal(checkPart(ch, [""], {}).verdict, "empty");
+  assert.equal(checkPart(ch, ["9"], {}).verdict, "unreadable");
+
+  const uPart: UnitPart = { kind: "unit", label: "Pressure", answer: () => "kg/(m*s^2)" };
+  for (const s of ["Pa", "N/m^2", "N/m2", "kg/(m*s^2)", "kg/(m*s2)", "kg m^-1 s^-2", "kg·m⁻¹·s⁻²"]) {
+    assert.equal(checkPart(uPart, [s], {}).verdict, "pass", s);
+  }
+  assert.equal(checkPart(uPart, ["bar"], {}).verdict, "fail");
+  assert.equal(checkPart(uPart, ["N"], {}).verdict, "fail");
 });

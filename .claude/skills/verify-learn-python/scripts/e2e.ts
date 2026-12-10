@@ -530,7 +530,7 @@ const journeys: Journey[] = [
   },
   {
     id: "physics",
-    title: "Physics at 390 px: course switch → Sheet 1 → a twin with a unit answer: right answer passes, New numbers changes the numbers and clears the box",
+    title: "Physics at 390 px: course switch → Sheet 0 & Sheet 1 → unit-answer twins pass & New numbers resets; all 39 twins fit at 360 and 430 px",
     async run({ browser, dir, note }) {
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
@@ -552,6 +552,10 @@ const journeys: Journey[] = [
         await page.tap('.course-switch button:has-text("Physics")');
         await page.waitForSelector('h1:has-text("Physics reps")');
         expect((await page.locator('.course-switch button[aria-pressed="true"]').textContent()) === "Physics", "Physics is selected");
+        expect((await page.textContent(".tally"))?.includes("0 of 39 solved"), "home tally covers both sheets (0 of 39 solved)");
+        expect((await page.locator("a.unit-row").count()) === 2, "two sheets on Physics home");
+        expect((await page.locator("a.unit-row").first().textContent())?.includes("Vectors, SI, Centre of Mass"), "Sheet 0 is listed before Kinematics");
+        expect((await page.textContent(".continue"))?.includes("Start with sheet 0"), "Start suggestion points to Sheet 0");
         await expectNoOverflow(page, "physics home", note);
         expect((await page.locator(".course-switch button").first().boundingBox())!.height >= 44, "course switch buttons are 44 px tall");
         await shot("home");
@@ -559,6 +563,38 @@ const journeys: Journey[] = [
         await page.reload();
         await page.waitForSelector('h1:has-text("Physics reps")');
         note("course choice survives a reload");
+
+        // Sheet 0 journey: list → Twin 2 (unit conversion) → Check passes → New numbers resets
+        await page.tap('a.unit-row:has-text("Vectors, SI, Centre of Mass")');
+        await page.waitForSelector(".tw-row");
+        expect((await page.locator(".tw-row").count()) === 12, "12 twins on sheet 0");
+        expect((await page.textContent(".aside-head h2"))?.includes("Sheet 0: 0/12"), "progress reads Sheet 0: 0/12");
+        await expectNoOverflow(page, "sheet 0", note);
+        await shot("sheet0");
+        await page.tap('.tw-row:has-text("SI Units 2: Unit Conversion")');
+        await page.waitForSelector(".tw-part");
+        expect((await page.textContent(".ex-meta"))?.includes("Twin of Set 00 / 2"), "header names Set 00 / 2");
+        const s0Before = await hook();
+        expect(s0Before.id === "p00-t02", "hook is on p00-t02");
+        const rhoSi = `${Math.round(s0Before.p.rho * 1000)} kg/m3`;
+        await page.tap("#in-1-0");
+        await page.keyboard.insertText(rhoSi);
+        await page.tap("#check");
+        await page.waitForSelector('[data-part="1"][data-state="pass"]');
+        note(`Set 00 / 2 part b (${rhoSi}): ${await page.textContent('[data-part="1"] .tw-result')}`);
+        await expectNoOverflow(page, "set00 twin after Check", note);
+        await shot("set00-twin-pass");
+        const s0Prompt1 = await page.textContent('[data-part="1"] legend');
+        await page.tap("#new-numbers");
+        await page.waitForFunction((seed) => (window as unknown as { __physics: { seed: number } }).__physics.seed !== seed, s0Before.seed);
+        const s0After = await hook();
+        expect(JSON.stringify(s0After.p) !== JSON.stringify(s0Before.p), "Set 00 New numbers changed parameters");
+        expect((await page.inputValue("#in-1-0")) === "", "Set 00 answer box was cleared");
+        note(`Set 00 New numbers: rho ${s0Before.p.rho} → ${s0After.p.rho} (${s0Prompt1} → ${await page.textContent('[data-part="1"] legend')})`);
+
+        // Sheet 1 journey (existing pilot must keep working unchanged)
+        await page.goto(BASE + "#/p");
+        await page.waitForSelector('a.unit-row:has-text("Kinematics")');
         await page.tap('a.unit-row:has-text("Kinematics")');
         await page.waitForSelector(".tw-row");
         expect((await page.locator(".tw-row").count()) === 27, "27 twins on sheet 1");
@@ -596,17 +632,28 @@ const journeys: Journey[] = [
         expect((await page.locator('[data-part="0"][data-state="pass"]').count()) === 0, "the old verdict is gone");
         await expectNoOverflow(page, "twin after New numbers", note);
         await shot("twin-new-numbers");
-        // every twin (figures, vector boxes, long labels) fits at the narrowest and widest phone
-        const slugs = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "E1", "E2"];
+        // every sheet list & twin (Set 00 + Set 01) fits at the narrowest and widest phone
+        const slugs0 = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"];
+        const slugs1 = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "E1", "E2"];
         for (const [w, hgt] of [[360, 780], [430, 932]]) {
           await page.setViewportSize({ width: w, height: hgt });
-          for (const slug of slugs) {
+          await page.goto(BASE + "#/p/sheet0");
+          await page.waitForSelector(".tw-row");
+          const o0 = await phoneOverflow(page);
+          expect(o0.scrollWidth <= o0.clientWidth && o0.bad.length === 0, `${w} px, sheet 0 list: nothing sticks out (${o0.bad.join(", ")})`);
+          for (const slug of slugs0) {
+            await page.goto(BASE + `#/p/sheet0/t${slug}`);
+            await page.waitForSelector(".tw-part");
+            const o = await phoneOverflow(page);
+            expect(o.scrollWidth <= o.clientWidth && o.bad.length === 0, `${w} px, sheet 0 twin ${slug}: nothing sticks out (${o.bad.join(", ")})`);
+          }
+          for (const slug of slugs1) {
             await page.goto(BASE + `#/p/sheet1/t${slug}`);
             await page.waitForSelector(".tw-part");
             const o = await phoneOverflow(page);
-            expect(o.scrollWidth <= o.clientWidth && o.bad.length === 0, `${w} px, twin ${slug}: nothing sticks out (${o.bad.join(", ")})`);
+            expect(o.scrollWidth <= o.clientWidth && o.bad.length === 0, `${w} px, sheet 1 twin ${slug}: nothing sticks out (${o.bad.join(", ")})`);
           }
-          note(`${w}x${hgt}: all 27 twin pages fit without sideways overflow`);
+          note(`${w}x${hgt}: Sheet 0 list + all 12 Set 00 and 27 Set 01 twin pages fit without sideways overflow`);
         }
         expect(errors.length === 0, `no page errors (${errors.join(" | ")})`);
       } finally {
