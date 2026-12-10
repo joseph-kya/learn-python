@@ -1,0 +1,383 @@
+// Drives learn-python ("Python reps") like a user, in a real Chromium, against its own server.
+//
+//   node .claude/skills/verify-learn-python/scripts/e2e.ts [--no-build] [--port 4317] [--only a,b] [--keep]
+//   node .claude/skills/verify-learn-python/scripts/e2e.ts doctor [--port 4317]
+//
+// It builds (unless --no-build), starts `vite preview` on a private port it owns, runs the journeys
+// in a fresh browser context (empty localStorage), saves evidence to verify-artifacts/<run-id>/,
+// then stops only the server it started. Exit code 0 = every journey passed.
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { join, resolve } from "node:path";
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+
+const ROOT = resolve(import.meta.dirname, "../../../..");
+const args = process.argv.slice(2);
+const flag = (name: string) => args.includes(name);
+const opt = (name: string) => {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+let PORT = Number(opt("--port") ?? 0); // 0 = first free port from 4317 up
+let BASE = "";
+const MOD = process.platform === "darwin" ? "Meta" : "Control";
+const PROGRESS_KEY = "learn-python:progress:v1";
+
+// ---------------------------------------------------------------- doctor
+
+async function portFree(port: number): Promise<boolean> {
+  return new Promise((ok) => {
+    const s = createServer().once("error", () => ok(false)).once("listening", () => s.close(() => ok(true)));
+    s.listen(port, "127.0.0.1");
+  });
+}
+
+async function doctor(expectServer: boolean): Promise<string[]> {
+  const problems: string[] = [];
+  for (const f of ["dist/index.html", "dist/pyodide/pyodide.asm.wasm", "dist/pyodide/python_stdlib.zip", "dist/pyodide/pyodide.mjs"]) {
+    if (!existsSync(join(ROOT, f))) problems.push(`missing ${f} (run npm run build)`);
+  }
+  if (expectServer) {
+    try {
+      const html = await (await fetch(BASE)).text();
+      if (!html.includes("<title>Python reps</title>")) problems.push(`${BASE} is not Python reps (another app owns port ${PORT}?)`);
+      const wasm = await fetch(BASE + "pyodide/pyodide.asm.wasm", { method: "HEAD" });
+      if (!wasm.ok) problems.push(`Pyodide wasm not served (${wasm.status})`);
+    } catch (e) {
+      problems.push(`no server at ${BASE}: ${(e as Error).message}`);
+    }
+  } else if (!(await portFree(PORT))) {
+    problems.push(`port ${PORT} is already in use; pass --port <free port>. Never drive an instance this run did not start.`);
+  }
+  return problems;
+}
+
+// ---------------------------------------------------------------- server
+
+async function startServer(): Promise<ChildProcess> {
+  const child = spawn(join(ROOT, "node_modules/.bin/vite"), ["preview", "--port", String(PORT), "--strictPort", "--host", "127.0.0.1"], {
+    cwd: ROOT,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const deadline = Date.now() + 20000;
+  while (Date.now() < deadline) {
+    try {
+      if ((await fetch(BASE)).ok) return child;
+    } catch {
+      /* not up yet */
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  child.kill();
+  throw new Error(`vite preview did not answer on ${BASE} within 20 s`);
+}
+
+// ---------------------------------------------------------------- journeys
+
+interface Ctx {
+  browser: Browser;
+  context: BrowserContext;
+  page: Page;
+  dir: string;
+  shot: (name: string) => Promise<void>;
+  note: (line: string) => void;
+}
+type Journey = { id: string; title: string; run: (c: Ctx) => Promise<void> };
+
+function expect(cond: unknown, what: string): asserts cond {
+  if (!cond) throw new Error(`expected: ${what}`);
+}
+
+async function ready(page: Page) {
+  await page.waitForSelector('.py-status[data-state="ready"]', { timeout: 60000 });
+}
+
+async function typeCode(page: Page, code: string) {
+  await page.click(".editor-pane .cm-content");
+  await page.keyboard.press(`${MOD}+A`);
+  await page.keyboard.insertText(code);
+}
+
+const journeys: Journey[] = [
+  {
+    id: "open-unit",
+    title: "Home → unit → read explanation → run an example",
+    async run({ page, shot, note }) {
+      await page.goto(BASE);
+      await ready(page);
+      expect((await page.textContent("h1"))?.includes("Python reps"), "home heading");
+      expect((await page.locator("a.unit-row").count()) === 6, "6 unit rows on home");
+      await shot("home");
+      await page.click('a.unit-row:has-text("A first contact with Python")');
+      await page.waitForSelector(".unit-head h1");
+      expect((await page.textContent(".unit-head h1")) === "A first contact with Python", "unit 2 heading");
+      expect((await page.locator(".summary p").count()) >= 2, "explanation paragraphs");
+      await page.locator(".example").first().locator("button:has-text('Run')").click();
+      const out = page.locator(".example").first().locator(".output pre");
+      await out.waitFor();
+      const text = await out.textContent();
+      note(`example 1 output: ${JSON.stringify(text)}`);
+      expect(text?.includes("Rover is ready") && text.includes("10:45:30"), "example output printed");
+      await shot("unit-example-run");
+    },
+  },
+  {
+    id: "solve-exercise",
+    title: "Wrong answer shows a diff; right answer passes; ⌘↵ goes to the next exercise",
+    async run({ page, shot, note }) {
+      await page.goto(BASE + "#/e/u2-ex04");
+      await ready(page);
+      await typeCode(page, 'name = input()\nprint("Hello " + name)');
+      await page.keyboard.press(`${MOD}+Enter`);
+      await page.waitForSelector(".verdict.fail");
+      const verdict = await page.textContent(".verdict");
+      const detail = await page.locator(".ledger details[open] .detail").textContent();
+      note(`fail verdict: ${verdict}; detail: ${detail}`);
+      expect(verdict?.includes("0 of 3 tests passed"), "0 of 3 tests passed");
+      expect(detail?.includes("expected 'Hello, Mia!'"), "plain-words diff names the expected line");
+      expect((await page.locator(".ledger details[open] mark.e").count()) > 0 && (await page.locator(".ledger details[open] mark.d").count()) > 0, "diff marks on expected and actual");
+      await shot("check-fail-diff");
+      await typeCode(page, 'name = input()\nprint("Hello, " + name + "!")');
+      const t0 = Date.now();
+      await page.keyboard.press(`${MOD}+Enter`);
+      await page.waitForSelector(".verdict.pass");
+      note(`pass verdict after ${Date.now() - t0} ms: ${await page.textContent(".verdict")}`);
+      expect((await page.textContent("#check"))?.includes("Next exercise"), "Check turns into Next exercise");
+      expect(await page.locator(".solved-badge").isVisible(), "Solved badge next to the title");
+      await shot("check-pass");
+      await page.keyboard.press(`${MOD}+Enter`);
+      await page.waitForFunction(() => location.hash !== "#/e/u2-ex04");
+      await page.waitForSelector('.pos:has-text("5 of 17")');
+      note(`⌘↵ after solving moved to ${await page.evaluate(() => location.hash)} (5 of 17)`);
+    },
+  },
+  {
+    id: "hints-solution",
+    title: "Hints open one by one; the solution is gated until 3 checks + all hints, or a confirmed give-up",
+    async run({ page, shot, note }) {
+      await page.goto(BASE + "#/e/u3-ex05");
+      await ready(page);
+      expect((await page.locator(".hint").count()) === 0, "no hint before asking");
+      expect(await page.locator("#give-up").isVisible(), "Give up shown while locked");
+      expect((await page.locator("#show-solution").count()) === 0, "no Show solution while locked");
+      await page.click("#hint");
+      await page.waitForSelector(".hint");
+      expect((await page.locator(".hint").count()) === 1, "one hint after one click");
+      await page.locator("body").click({ position: { x: 5, y: 5 } });
+      await page.keyboard.press("h"); // keyboard shortcut outside the editor
+      await page.waitForFunction(() => document.querySelectorAll(".hint").length === 2);
+      expect((await page.locator("#hint").count()) === 0, "hint button gone after the last hint");
+      for (let i = 0; i < 3; i++) {
+        await page.click("#check");
+        await page.waitForSelector(".verdict");
+      }
+      await page.waitForSelector("#show-solution");
+      note("after 3 checks and 2/2 hints, Show solution unlocked");
+      await page.click("#show-solution");
+      await page.waitForSelector("#solution .cm-content");
+      expect((await page.textContent("#solution"))?.includes("total // 60"), "reference solution shown");
+      await shot("solution-unlocked");
+      // give-up path on another exercise, with confirmation
+      await page.goto(BASE + "#/e/u3-ex06");
+      await page.click("#give-up");
+      await page.waitForSelector("dialog[open]");
+      await shot("give-up-dialog");
+      await page.click('dialog button[value="ok"]');
+      await page.waitForSelector("#solution");
+      note("give-up dialog confirmed, solution shown");
+    },
+  },
+  {
+    id: "progress-persists",
+    title: "Progress survives a reload and round-trips through export/import",
+    async run({ page, shot, note, dir }) {
+      // u2-ex04 was solved in solve-exercise (same context)
+      await page.goto(BASE + "#/u/u2");
+      await page.reload();
+      await page.waitForSelector(".ex-aside");
+      const stored = await page.evaluate((k) => localStorage.getItem(k), PROGRESS_KEY);
+      writeFileSync(join(dir, "localStorage.json"), stored ?? "null");
+      const data = JSON.parse(stored ?? "{}");
+      expect(data.exercises?.["u2-ex04"]?.solved === true, "localStorage marks u2-ex04 solved");
+      expect(data.exercises?.["u3-ex05"]?.hintsUsed === 2, "localStorage records 2 hints for u3-ex05");
+      expect((await page.locator('a.ex-row.is-solved:has-text("Greet the operator")').count()) === 1, "solved row tinted after reload");
+      expect((await page.textContent(".aside-count"))?.startsWith("1 of"), "unit count shows 1 solved");
+      await shot("unit-after-reload");
+      await page.goto(BASE + "#/e/u2-ex04");
+      await page.waitForSelector(".solved-badge");
+      expect((await page.locator(".editor-pane .cm-content").textContent())?.includes('"Hello, "'), "last code restored in the editor");
+      // export
+      await page.goto(BASE + "#/settings");
+      const [download] = await Promise.all([page.waitForEvent("download"), page.click('button:has-text("Download file")')]);
+      const file = join(dir, "export.json");
+      await download.saveAs(file);
+      const exported = JSON.parse(readFileSync(file, "utf8"));
+      expect(exported.exercises["u2-ex04"].solved === true, "export contains the solved exercise");
+      // reset, then import the file
+      await page.click('button:has-text("Reset progress")');
+      await page.click('dialog button[value="ok"]');
+      await page.waitForSelector('.notice:has-text("Progress reset.")');
+      expect((await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).exercises, PROGRESS_KEY))["u2-ex04"] === undefined, "reset cleared progress");
+      await page.setInputFiles("#import-file", file);
+      await page.click('dialog button[value="ok"]');
+      await page.waitForSelector('.notice:has-text("Imported")');
+      const after = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).exercises, PROGRESS_KEY);
+      expect(after["u2-ex04"]?.solved === true, "import restored the solved exercise");
+      note(`export/import round trip ok (${Object.keys(after).length} records)`);
+      await shot("settings-after-import");
+    },
+  },
+  {
+    id: "endless-loop",
+    title: "An endless loop can be stopped (button) and is cut off by the 5 s limit (Check), without reloading",
+    async run({ page, shot, note }) {
+      await page.goto(BASE + "#/e/u4-ex23");
+      await ready(page);
+      // starter: while i <= n: total += i  (i never changes)
+      await page.click("#run");
+      await page.waitForFunction(() => document.querySelector("#run")?.textContent?.includes("Stop"));
+      await shot("running-endless");
+      const t0 = Date.now();
+      await page.click("#run");
+      await page.waitForSelector('.output pre:has-text("Stopped.")');
+      note(`Stop took ${Date.now() - t0} ms`);
+      await ready(page);
+      await page.click("#check");
+      await page.waitForSelector(".verdict.fail", { timeout: 15000 });
+      const v = await page.textContent(".verdict");
+      note(`check on endless loop: ${v}`);
+      expect(v?.includes("Stopped after 5 s"), "time limit message");
+      await shot("timeout");
+      await ready(page);
+      await typeCode(page, "n = int(input())\ni = 1\ntotal = 0\nwhile i <= n:\n    total += i\n    i += 1\nprint(total)");
+      await page.click("#check");
+      await page.waitForSelector(".verdict.pass");
+      note("fresh interpreter passes the fixed program, no reload");
+    },
+  },
+  {
+    id: "offline",
+    title: "The app loads and checks code with every non-local request blocked, and keeps working fully offline",
+    async run({ browser, dir, note }) {
+      const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const external: string[] = [];
+      await context.route("**/*", (route) => {
+        const url = new URL(route.request().url());
+        if (url.hostname === "127.0.0.1" || url.hostname === "localhost" || url.protocol === "data:" || url.protocol === "blob:") return route.continue();
+        external.push(url.href);
+        return route.abort();
+      });
+      const page = await context.newPage();
+      await page.goto(BASE + "#/e/u2-ex04");
+      await ready(page);
+      await context.setOffline(true);
+      await typeCode(page, 'name = input()\nprint("Hello, " + name + "!")');
+      await page.click("#check");
+      await page.waitForSelector(".verdict.pass");
+      await page.screenshot({ path: join(dir, "offline-pass.png") });
+      writeFileSync(join(dir, "offline-external-requests.json"), JSON.stringify(external, null, 2));
+      note(`external requests attempted: ${external.length}`);
+      expect(external.length === 0, `no external requests (got ${external.join(", ")})`);
+      await context.close();
+    },
+  },
+  {
+    id: "quiz",
+    title: "An exam-style question: wrong parts are marked, all-right passes",
+    async run({ page, shot, note }) {
+      await page.goto(BASE + "#/e/u3-ex25");
+      await ready(page);
+      expect((await page.textContent(".shown"))?.includes("MAX_SPEED = 2.5"), "quiz shows its code");
+      await page.fill("#q0", "1");
+      await page.click("#check");
+      await page.waitForSelector(".verdict.fail");
+      note(`quiz first try: ${await page.textContent(".verdict")}`);
+      await page.fill("#q0", "2");
+      await page.selectOption("#q1", "float");
+      await page.fill("#q2", "2.5");
+      await page.fill("#q3", "True");
+      await page.selectOption("#q4", "constant");
+      await page.click("#check");
+      await page.waitForSelector(".verdict.pass");
+      await shot("quiz-pass");
+    },
+  },
+];
+
+// ---------------------------------------------------------------- main
+
+async function main() {
+  if (!PORT) {
+    PORT = 4317;
+    while (!(await portFree(PORT))) PORT++;
+    if (args[0] === "doctor") PORT = 4317;
+  }
+  BASE = `http://127.0.0.1:${PORT}/`;
+  if (args[0] === "doctor") {
+    const p = await doctor(true);
+    console.log(p.length ? "✗ " + p.join("\n✗ ") : `✓ Python reps is served at ${BASE} with Pyodide`);
+    process.exit(p.length ? 1 : 0);
+  }
+  if (!flag("--no-build")) {
+    const b = spawnSync("npm", ["run", "build"], { cwd: ROOT, stdio: "inherit" });
+    if (b.status !== 0) process.exit(b.status ?? 1);
+  }
+  const pre = await doctor(false);
+  if (pre.length) {
+    console.error("✗ " + pre.join("\n✗ "));
+    process.exit(1);
+  }
+  const runId = new Date().toISOString().replace(/[:.]/g, "-");
+  const dir = join(ROOT, "verify-artifacts", runId);
+  mkdirSync(dir, { recursive: true });
+
+  const server = await startServer();
+  const post = await doctor(true);
+  const results: { id: string; title: string; ok: boolean; ms: number; notes: string[]; error?: string }[] = [];
+  const browser = await chromium.launch();
+  try {
+    if (post.length) throw new Error(post.join("; "));
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, acceptDownloads: true });
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const only = opt("--only")?.split(",");
+    for (const j of journeys) {
+      if (only && !only.includes(j.id)) continue;
+      const notes: string[] = [];
+      const t0 = Date.now();
+      const ctx: Ctx = {
+        browser,
+        context,
+        page,
+        dir,
+        note: (l) => notes.push(l),
+        shot: (name) => page.screenshot({ path: join(dir, `${j.id}--${name}.png`) }).then(() => {}),
+      };
+      try {
+        await j.run(ctx);
+        results.push({ id: j.id, title: j.title, ok: true, ms: Date.now() - t0, notes });
+        console.log(`✓ ${j.id}  ${j.title}`);
+      } catch (e) {
+        await page.screenshot({ path: join(dir, `${j.id}--FAILED.png`) }).catch(() => {});
+        results.push({ id: j.id, title: j.title, ok: false, ms: Date.now() - t0, notes, error: String(e) });
+        console.log(`✗ ${j.id}  ${String(e).split("\n")[0]}`);
+      }
+      for (const n of notes) console.log(`    ${n}`);
+    }
+    if (errors.length) console.log(`page errors: ${errors.join(" | ")}`);
+    writeFileSync(join(dir, "report.json"), JSON.stringify({ base: BASE, runId, results, pageErrors: errors }, null, 2));
+  } finally {
+    await browser.close();
+    if (!flag("--keep")) server.kill(); // only the server this run started
+  }
+  const failed = results.filter((r) => !r.ok).length;
+  console.log(`\n${results.length - failed}/${results.length} journeys passed. Evidence: verify-artifacts/${runId}/`);
+  process.exit(failed ? 1 : 0);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

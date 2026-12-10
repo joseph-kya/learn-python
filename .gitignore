@@ -4,3 +4,4 @@ public/pyodide
 .DS_Store
 test-results
 *.tsbuildinfo
+verify-artifacts
