@@ -4,11 +4,115 @@ title: A first contact with Python
 short: First contact
 vaultRef: 2 A First Contact with Python
 summary: |
-  A Python program is a text file of statements that run top to bottom. `print(…)` writes its arguments to the console, **separated by one space**, and ends the line. Two keyword arguments change that: `sep` (what goes between the arguments) and `end` (what comes after, `"\n"` by default).
+  A Python program is a plain text file of statements executed top to bottom by the Python interpreter. Learning `print()`, `input()`, number conversion, and indentation rules here prevents most beginner errors and CodeRunner rejections.
 
-  `input()` reads one line typed by the user and **always returns a string**, even if the user types `3`. Convert it yourself: `float(input())`, `int(input())`. One `input()` call reads one line, so four values on four lines need four calls, in that order. A prompt like `input("Radius: ")` is printed first, and in CodeRunner that prompt becomes part of your output. The graded tasks expect **no prompt** unless their sample output shows one. The exercises here follow that rule.
+  ## Running Python and what happens behind `python3 file.py`
 
-  Indentation is part of the syntax. The lines that belong to an `if` are indented (4 spaces); forgetting the indent after a `:` gives `IndentationError`, mixing tabs and spaces gives `TabError`. `#` starts a comment up to the end of the line. A statement can be split inside brackets, or with a `\` at the very end of the line. To swap two variables the classic way, save one value in a helper variable first, or the second assignment copies the already overwritten value.
+  Your `.py` program talks to the **Python interpreter** (and its **standard library**), not directly to Windows, macOS, or the CPU — that layer gives **platform independence**. You can run Python **interactively** (`python3`, where every expression's result is shown and `_` holds the last one) or **program-based** (`python3 First.py`, where only `print()` outputs anything and `_` has no special meaning).
+
+  When you run a file, Python follows a fixed pipeline:
+
+  1. **Lexical analysis (tokenization):** splits source text into tokens (names, numbers, operators) and drops `#` comments.
+  2. **Parsing:** checks the grammar and builds an Abstract Syntax Tree (AST). `SyntaxError` and `IndentationError` stop here, before anything runs.
+  3. **Compilation:** compiles the AST into platform-independent **bytecode**. For *imported* modules, Python caches `.pyc` files in `__pycache__`.
+  4. **Execution:** a **stack-based virtual machine** runs the bytecode instruction by instruction. Runtime errors (`NameError`, `TypeError`, `ValueError`) happen here.
+
+  ```python
+  r = 3.0
+  area = 3.14159 * r * r
+  print("Area:", area)
+  ```
+
+  Output: `Area: 28.274309999999996`
+
+  ## Output with `print()`, `sep`, and `end`
+
+  `print(a, b, c)` writes each argument separated by **one space** (`sep=" "`), then ends the line (`end="\n"`). `print()` with no arguments prints an empty line. You can mix strings and numbers freely as separate arguments.
+
+  ```python
+  print("Rover", "is", "ready")
+  print(10, 45, 30, sep=":")
+  print("step 1", end=" -> ")
+  print("step 2")
+  ```
+
+  Output:
+
+  ```text
+  Rover is ready
+  10:45:30
+  step 1 -> step 2
+  ```
+
+  ## Reading input with `input()` and converting types
+
+  `input()` reads **one line** and **always returns a `str`**, even if the user types `3`. Convert it before doing math: `int(input())` for whole numbers, `float(input())` for decimals. Four values on four lines need four `input()` calls, in order.
+
+  ```python
+  raw = input()
+  r = float(raw)
+  print("Twice:", r * 2)
+  ```
+
+  Input: `2.5` → Output: `Twice: 5.0`
+
+  **CodeRunner rule:** `input("Radius: ")` prints `"Radius: "` straight into your program's output with no newline after it. Because CodeRunner compares output character by character, leave `input()` **empty** unless the sample output explicitly shows a prompt.
+
+  ## Indentation, comments, and line breaks
+
+  - **Indentation is syntax.** A statement header ending in `:` (such as `if speed > 3:`) opens a block; every line in its body must be indented consistently (**4 spaces** per level).
+  - **Case sensitivity:** `print` works; `Print` raises `NameError`.
+  - **Comments:** `#` ignores everything to the end of the line (dropped at tokenization). A standalone `"""..."""` is an unused string literal (often used for multi-line notes, or as a **docstring** at the top of a function). Blank lines are ignored.
+  - **Splitting and merging lines:** split a long statement **inside parentheses `()`** (safe) or with `\` as the very last character (fragile — a trailing space breaks it). Short statements can be joined with `;`, though separate lines are cleaner.
+
+  ```python
+  speed = 5
+  if speed > 3:
+      print("Too fast!")
+  else:
+      print("OK")
+  ```
+
+  Output: `Too fast!`
+
+  ## Swapping two variables with a helper
+
+  A variable holds one value at a time. Writing `a = b` overwrites `a`'s old value immediately, so save `a` in a helper variable `h` first (the **triangle swap**).
+
+  ```python
+  a = 7
+  b = 3
+  h = a
+  a = b
+  b = h
+  print(a, b)
+  ```
+
+  Output: `3 7`
+
+  ## Common traps
+
+  - **Doing math on raw `input()`:** `"2.5" * 2` gives `"2.52.5"` (repeated text), not `5.0`. Convert with `float(input())` or `int(input())`.
+  - **Joining text and numbers with `+`:** `"Laps: " + 4` raises `TypeError`. Use `print("Laps:", 4)` or `"Laps: " + str(4)`.
+  - **Prompt text in CodeRunner:** `input("Enter your name: ")` prints that prompt into stdout and fails exact-output tests.
+  - **Decimal comma:** `float("2,5")` raises `ValueError` — Python only accepts a decimal point (`2.5`). Writing `r = 2,5` in code silently makes a tuple `(2, 5)`, not a float.
+  - **Indentation and tab errors:** forgetting to indent after `:` raises `IndentationError`; mixing tabs and spaces in one block raises `TabError`.
+  - **Undefined names or wrong casing:** `print(distance)` before assigning `distance`, or `Print("hi")`, raises `NameError`.
+  - **Broken swap:** `a = b; b = a` loses `a` and leaves both variables equal to `b`.
+
+  ## Cheat-sheet
+
+  | Syntax / Error | What it does |
+  | --- | --- |
+  | `print(a, b, sep=":", end="")` | Prints `a` and `b` separated by `:`, no trailing newline |
+  | `input()` | Reads one line as `str` (no prompt for CodeRunner) |
+  | `int(s)` / `float(s)` | Converts text to whole / decimal number |
+  | `# note` / `"""note"""` | Real comment (dropped at tokenize) / unused string literal |
+  | `h = a; a = b; b = h` | Swap two variables with helper `h` |
+  | `IndentationError` / `TabError` | Missing or wrong indent / mixed tabs and spaces |
+  | `NameError` | Variable or function name not defined (check spelling & case) |
+  | `TypeError` | Operation on incompatible types (`"Laps: " + 4`) |
+  | `ValueError` | Right type, bad value (`float("2,5")`) |
 examples:
   - title: print with sep and end
     code: |
@@ -16,15 +120,16 @@ examples:
       print("10", "45", "30", sep=":")
       print("no newline", end=" | ")
       print("same line")
+    note: Default `sep` is one space `" "` and default `end` is a newline `"\n"`.
   - title: Reading input and converting it
     stdin: |
       2.5
     code: |
       inp = input()          # always a str
-      r = float(inp)         # now a number
+      r = float(inp)         # now a float
       a = 3.14159 * r * r
       print("Area of a circle with radius", r, "=", a)
-    note: Change the input in your head to `3`. The output says `3.0`, because `r` is a float.
+    note: With input `3`, `r` prints as `3.0` because `float("3")` is a float.
   - title: Swap with a helper variable
     code: |
       a = 7
@@ -34,6 +139,7 @@ examples:
           a = b
           b = h
       print(a, b)
+    note: Try setting `a = 2` and `b = 9` — the indented block is skipped and nothing swaps.
 exercises:
   - id: u2-ex01
     kind: drill

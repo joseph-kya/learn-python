@@ -4,13 +4,157 @@ title: Variables, data types and expressions
 short: Variables and types
 vaultRef: 3 Variables, Data Types and Expressions
 summary: |
-  A variable is created by its first assignment. The **name refers to an object**, and the type belongs to the object: `x = 7` makes `x` refer to an `int`, a later `x = "ISOP"` makes it refer to a `str`. Type annotations like `x: int = 7` document the intent and are checked by tools such as mypy, not at run time. Names use letters, digits and `_`, never start with a digit, and follow PEP 8: `max_take` for variables, `ABSOLUTE_ZERO` for constants (a convention: Python does not stop you from changing them).
+  Every Python value is an **object** on the heap, and a variable is just a **name** pointing to that object. Understanding that memory model — plus how Python evaluates operators, divisions, and conversions — explains every expression you will write or trace.
 
-  `g = f` copies the **reference**, not the value: both names refer to the same object (`f is g` is `True`). `f = f * 2` then creates a new object for `f`, and `g` keeps the old one. Parallel assignment `a, b = b, a` swaps without a helper. `x += 1` is short for `x = x + 1`, and the same pattern works for `-=`, `*=`, `/=`, `//=`, `%=`.
+  ## Names, objects, and the memory model
 
-  `int` is unbounded and has bit operators (`& | ^ ~ << >>`). `float` is inexact (`0.1 + 0.2 != 0.3`), so compare floats with a tolerance. `/` always gives a float, `//` rounds **down** (`-7 // 2` is `-4`) while `int()` cuts toward zero (`int(-7 / 2)` is `-3`), and `%` has the sign of the divisor. `bool` values come from comparisons and combine with `not`, `and`, `or`; `and`/`or` evaluate lazily and actually return one of their operands (`0 or "empty"` is `"empty"`).
+  Picture Python variables as **name tags**, not boxes. When you run `MAX_SPEED = 2.5`, Python creates a `float` object on the **heap** with three cells — **reference count** (`refcnt`), **type** (`float`), and **value** (`fval` = `2.5`) — and maps the name `"MAX_SPEED"` to its address in a namespace dictionary.
 
-  Precedence decides the implicit brackets: `**` (right-associative, so `-2 ** 2` is `-4`), then `* / // %`, then `+ -`, then comparisons (`a < b < c` is a chain), then `not`, `and`, `or`. Values are promoted `bool → int → float → complex`; everything else needs an explicit cast with `int()`, `float()`, `str()`, `bool()`. The walrus `:=` assigns inside an expression.
+  - **Dynamic typing:** the type belongs to the *object*, not the name. `x = 7` then `x = "ISOP"` simply moves the tag `x` to a new object. Reading a name before its first assignment raises `NameError`.
+  - **Type annotations** (`x: int = 7`) document intent for readers and tools like `mypy`; Python **ignores them at runtime**.
+  - **References and re-assignment:** `v = MAX_SPEED` copies the *reference*, not the value (`v is MAX_SPEED` is `True`, `id(v) == id(MAX_SPEED)`, `refcnt` becomes `2`). Re-assigning `v = v * 2` builds a *new* object and moves only `v`; `MAX_SPEED` stays `2.5`. Objects with `refcnt == 0` are freed by **garbage collection**.
+  - **Identifiers & constants:** letters, digits, and `_`, never starting with a digit, case-sensitive, no keywords. PEP 8 uses `snake_case` for variables and `UPPER_CASE` for **constants** (convention only — Python does not stop you from reassigning them).
+
+  ```python
+  MAX_SPEED = 2.5
+  v = MAX_SPEED
+  print(v is MAX_SPEED, id(v) == id(MAX_SPEED))
+  v = v * 2
+  print(v, MAX_SPEED, v is MAX_SPEED)
+  ```
+
+  Output:
+
+  ```text
+  True True
+  5.0 2.5 False
+  ```
+
+  ## Parallel and compound assignment
+
+  **Parallel assignment** evaluates the whole right side first, then assigns left to right — so `a, b = b, a` swaps in one line without a helper. **Compound (augmented) assignment** updates an existing variable: `x += 1` means `x = x + 1` (same for `-=`, `*=`, `/=`, `//=`, `%=`).
+
+  ```python
+  left, right = "sonar", "lidar"
+  left, right = right, left
+  energy = 100
+  energy -= 36
+  energy //= 2
+  print(left, right, energy)
+  ```
+
+  Output: `lidar sonar 32`
+
+  ## Scalar types and `str` basics
+
+  - **`int`:** unbounded whole numbers (`1_000_000` allows underscores for readability). Bases: `0b1100` (binary), `0o37` (octal), `0xA39F` (hex). Bitwise operators work bit by bit: `&` (AND), `|` (OR), `^` (XOR), `~` (`~x == -x - 1`), `<<` (`* 2**k`), `>>` (`// 2**k`).
+  - **`float`:** 64-bit IEEE 754 decimal (~17 digits; `1e-9`; can produce `inf` or `nan`). Most decimals have no exact binary form (`0.1 + 0.2 != 0.3`), so compare calculated floats with a tolerance: `abs(x - y) < 1e-9`.
+  - **`complex`:** `1 + 2j` (`.real`, `.imag` are floats; `.conjugate()`; write `1j`, never bare `j`; no `<` or `>`).
+  - **`bool`:** `True` and `False`. **`None`:** explicit "no value" (`NoneType`).
+  - **`str`:** text in quotes. `+` joins `str + str`, `*` repeats (`"9" * 2` is `"99"`). Comparisons are **lexicographic** by character code (uppercase before lowercase; `"10" < "9"` is `True`).
+  - A comma without brackets packs a **`tuple`**: `h = 9, 2` has type `tuple`.
+
+  ```python
+  a, b = 0b1100, 0b1010
+  print(a & b, a | b, a ^ b, a >> 2)
+  print(0.1 + 0.2 == 0.3, abs((0.1 + 0.2) - 0.3) < 1e-9)
+  ```
+
+  Output:
+
+  ```text
+  8 14 6 3
+  False True
+  ```
+
+  ## Division and operator precedence
+
+  - `/` **always** returns a `float`, even when exact (`9 / 3` → `3.0`).
+  - `//` (floor division) rounds **down** toward −∞; `int(a / b)` cuts off decimals **toward zero**. On negatives they differ: `-7 // 2` is `-4`, while `int(-7 / 2)` is `-3`.
+  - `%` (modulo) satisfies `a == (a // b) * b + (a % b)` and keeps the **sign of the divisor** (`-7 % 2` is `1`).
+
+  **Precedence** (highest to lowest): `()` → `**` (**right-associative**, tighter than unary `-`) → unary `+ - ~` → `* / // %` → binary `+ -` → `<< >>` → `& ^ |` → comparisons (`== != < <= > >= is in`, **chained**: `a < b < c` means `(a < b) and (b < c)`) → `not` → `and` → `or` → `if-else` → `:=`. Same-level operators group left to right (except `**` and unary). When in doubt, add brackets.
+
+  ```python
+  print(9 / 3, 9 // 2, -7 // 2, int(-7 / 2), -7 % 2)
+  print(-2 ** 2, (-2) ** 2, 2 ** 3 ** 2)
+  ```
+
+  Output:
+
+  ```text
+  3.0 4 -4 -3 1
+  -4 4 512
+  ```
+
+  ## Type promotion, casting, and truthy/falsy
+
+  **Implicit type promotion** (no data loss) follows `bool → int → float → complex`: `4 + True` is `5` (`int`), and `2.0 * 3` is `6.0` (`float`). Everything else needs an **explicit cast**: `int()`, `float()`, `str()`, `bool()`.
+
+  Converted to `bool`, these values are **falsy**: `False`, `0`, `0.0`, `""`, `None` (and empty sequences). Every other value is **truthy** — including `"False"` and `"0"`.
+
+  ```python
+  print(4 + True, type(4 + True).__name__, type(2.0 * 3).__name__)
+  print(bool(""), bool("False"), bool(0), bool(int("0")))
+  ```
+
+  Output:
+
+  ```text
+  5 int float
+  False True False False
+  ```
+
+  ## Lazy `and`/`or`, De Morgan, and the walrus `:=`
+
+  Expressions evaluate **left to right**. `and` and `or` evaluate **lazily** (short-circuit) and **return the operand that decided the result**:
+
+  - `a and b` returns `a` if `a` is falsy, else `b`. Guarding division: `count != 0 and total / count > 2` never divides by zero (swapping the sides crashes — lazy `and` is **not** commutative).
+  - `a or b` returns `a` if `a` is truthy, else `b`. Default value idiom: `int(raw or "10")`.
+  - **De Morgan's rules:** `not (a and b)` ≡ `not a or not b`; `not (a or b)` ≡ `not a and not b`.
+  - **Walrus operator `:=`** (assignment expression) computes and saves a subexpression in one step. Because `:=` has the lowest precedence, **always wrap it in parentheses**.
+
+  ```python
+  x = 0
+  print(x != 0 and 10 / x > 2)
+  raw = ""
+  print(int(raw or "10"))
+  vol = (base := 2 ** 2 * 3.14159) * 5
+  print(round(base, 2), round(vol, 2))
+  ```
+
+  Output:
+
+  ```text
+  False
+  10
+  12.57 62.83
+  ```
+
+  ## Common traps
+
+  - **`bool("False")` and `bool("0")` are `True`:** any non-empty string is truthy. Read `0`/`1` flags with `bool(int(input()))`, or text flags with `input() == "True"`.
+  - **`int("2.5")` crashes (`ValueError`):** `int()` only parses whole-number strings. Use `float("2.5")`, or `int(float("2.5"))` to cut off decimals.
+  - **`-7 // 2` vs `int(-7 / 2)`:** `-4` (rounds down) vs `-3` (cuts toward zero).
+  - **`-2 ** 2` is `-4`, not `4`:** `**` binds tighter than unary `-`. Write `(-2) ** 2`.
+  - **Missing brackets in averages:** `a + b + c / 3` divides only `c`; write `(a + b + c) / 3`.
+  - **Comparing calculated floats with `==`:** `0.1 + 0.2 == 0.3` is `False`; use `abs(x - y) < 1e-9`.
+  - **`x == 1 or 2` is always truthy:** Python parses `(x == 1) or 2`, which returns `2`. Write `x == 1 or x == 2`.
+  - **Forgetting parentheses around `:=`:** without `()`, `:=` grabs too much or raises `SyntaxError`.
+  - **Assuming `x: int = 7` enforces the type:** type annotations are ignored at runtime.
+
+  ## Cheat-sheet
+
+  | Topic | Rule / Example |
+  | --- | --- |
+  | Memory model | Name → reference → heap object (`refcnt`, `type`, `value`); `is` checks identity, `==` checks value |
+  | Promotion | `bool → int → float → complex` (`4 + True == 5`, `2.0 * 3 == 6.0`) |
+  | Division | `/` → float; `//` → floor (down); `int(a / b)` → cut toward 0; `a == (a // b) * b + a % b` |
+  | Bit ops | `&` AND, `\|` OR, `^` XOR, `~x == -x - 1`, `<< k` (`* 2**k`), `>> k` (`// 2**k`) |
+  | Precedence | `()` > `**` (right) > unary > `* / // %` > `+ -` > comparisons (chained) > `not` > `and` > `or` > `:=` |
+  | Falsy values | `False`, `0`, `0.0`, `""`, `None` (everything else is truthy) |
+  | De Morgan | `not (a and b)` ≡ `not a or not b`; `not (a or b)` ≡ `not a and not b` |
+  | Default / Walrus | `int(input() or "10")`; `vol = (base := r ** 2 * 3.14159) * h` |
 examples:
   - title: One object, two names
     code: |
@@ -19,19 +163,21 @@ examples:
       print(f is g, id(f) == id(g))
       f = f * 2
       print(f, g, f is g)
+    note: Re-assigning `f` creates a new object and moves only the name `f`; `g` still points to `3.14`.
   - title: Division, three ways
     code: |
       z = -7
       print(z / 2, z // 2, int(z / 2), z % 2)
       print(17 // 5, 17 % 5, 5 * (17 // 5) + 17 % 5)
-    note: "For `a // b = q` and `a % b = r` you always get `a == b * q + r`."
-  - title: Lazy and/or
+    note: "For `a // b = q` and `a % b = r`, Python always guarantees `a == b * q + r`."
+  - title: Lazy and/or and type promotion
     code: |
       x = 0
       print(x != 0 and 10 / x > 2)   # never divides by 0
       name = ""
       print(name or "anonymous")      # or returns an operand
       print(3 + True, 0.1 + 0.2)
+    note: Compare floats with a tolerance like `abs((0.1 + 0.2) - 0.3) < 1e-9`, never `==`.
 exercises:
   - id: u3-ex01
     kind: drill

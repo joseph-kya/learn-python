@@ -4,11 +4,136 @@ title: "Sequence types: lists and tuples"
 short: Lists and tuples
 vaultRef: 5 Sequence Types
 summary: |
-  A `list` is a **mutable** sequence of any values: `readings = [4, 7, 1]`. It shares indexing, slicing, `len`, `in`, `+`, `*`, `min`, `max`, `count` and `index` with strings, and adds methods that **change the list in place** and return `None`: `append(x)`, `extend(t)`, `insert(i, x)`, `remove(x)`, `pop(i)` (this one returns the removed element), `sort()`, `sort(reverse=True)`, `reverse()`. So `lst = lst.append(x)` is a classic bug: `lst` becomes `None`.
+  Lists and tuples hold **many values in one variable**, in a fixed order, with the same indexing and slicing as strings. The decisive split is **mutability**: lists can change in place while tuples cannot — and paired with Python's reference model, that explains aliasing, copying, and almost every list bug.
 
-  Names refer to objects. After `b = a` both names refer to the **same** list: a change through `b` shows up in `a` (`a is b` is `True`). `b = a[:]` makes a (shallow) **copy**. `[row] * 3` repeats the reference, so all three rows are one list. Don't remove elements from a list while a `for` loop walks over it; build a new list instead. A **list comprehension** builds a list in one expression: `[x * x for x in range(1, 11)]`, with a filter: `[s for s in sq if s % 2 == 0]`.
+  ## Lists: mutable, heterogeneous sequences
 
-  A `tuple` is an **immutable** list: `(1, 2, 3)`, `()`, and `(3,)` for one element (the comma makes the tuple). Commas alone pack a tuple (`today = 2026, 12, 10`), and assignments unpack one: `year, month, day = today`, `a, b = b, a`, `first, *rest = "abc"`. `enumerate(seq)` gives `(index, element)` pairs, `zip(a, b)` pairs up two sequences. In UE tasks lists often arrive as one input line like `12, 5, 78`, read with `input().split(", ")`; an empty line means an empty list.
+  Create a list with `[]` or `list(iterable)`. A list is **heterogeneous** — it can mix types and hold nested lists (`[[1, 2], [3, 4]]`). In memory, a list is an **array of references** (arrows to objects) with a current `size` and spare `capacity` slots so `append` stays fast.
+
+  Lists share `s[0]`, `s[-1]`, `s[i:j]`, `len`, `in`, `+`, `*`, `min`, `max`, `sum`, `count`, and `index` with other sequences (note: lists have **no `.find()`** — check `x in s` before `s.index(x)`). Because lists are mutable, you can overwrite elements in place: `readings[2] = 5`.
+
+  ```python
+  readings = [4, 9, 1, 7]
+  readings[2] = 5
+  print(readings[0], readings[-1], len(readings), sum(readings))
+  ```
+
+  Output: `4 7 4 25`
+
+  ## Aliasing vs. shallow copying
+
+  `b = a` does **not** copy the list — it creates an **alias**, a second name pointing to the **same** list object (`a is b` is `True`). Any in-place change through `b` (`b[0] = …`, `b.append(…)`, `b += […]`) shows up through `a`.
+
+  - **`+=` asks the object first:** on a mutable list, `b += [x]` extends the existing list in place (`a is b` stays `True`); `b = b + [x]` builds a new list.
+  - **Explicit shallow copy:** `b = a[:]`, `b = a.copy()`, or `b = list(a)` makes a new outer list (`a is b` is `False`), while its slots still point to the same element objects (`a[0] is b[0]` is `True`).
+
+  ```python
+  a = ["Hi", "there"]
+  b = a
+  c = a[:]
+  b += ["World"]
+  print(a, c)
+  print(a is b, a is c)
+  ```
+
+  Output:
+
+  ```text
+  ['Hi', 'there', 'World'] ['Hi', 'there']
+  True False
+  ```
+
+  ## List methods: in-place (`None`) vs. returning a value
+
+  Keep the three kinds of list methods apart:
+
+  - **Change the list in place, return `None`:** `append(x)` (adds one item), `extend(t)` (adds every item of `t`), `insert(i, x)`, `remove(x)` (deletes first matching **value**; `ValueError` if missing), `sort()`, `sort(reverse=True)`, `reverse()`, `clear()`.
+  - **Leave the list alone, return a value:** `count(x)`, `index(x)`, `copy()`, plus built-in `sorted(a)` (returns a new sorted list).
+  - **Both:** `pop()` removes and returns the last item; `pop(i)` removes and returns the item at **index** `i`.
+
+  ```python
+  q = ["scan", "move"]
+  q.append("grab")
+  q.insert(0, "charge")
+  done = q.pop()
+  q.sort()
+  print(q, "popped:", done)
+  ```
+
+  Output: `['charge', 'move', 'scan'] popped: grab`
+
+  ## Iterating: `for`, `enumerate`, `zip`, and comprehensions
+
+  - **`for x in seq:`** binds `x` to each element. Reassigning `x = x + x` moves only the name `x` and leaves the list untouched; calling a mutating method on a nested list (`row.append(1)`) changes that inner list.
+  - **`enumerate(seq, start=0)`** yields `(index, element)` pairs.
+  - **`zip(a, b)`** pairs up two sequences side by side and **stops silently at the shorter one** (check `len(a) == len(b)` if lengths must match).
+  - **List comprehension:** `[expr for x in seq if cond]` builds a new list in one expression — also the safe way to drop items instead of removing during a `for` loop.
+  - **UE input pattern:** lists often arrive on one line like `12, 5, 78`. Read with `line = input()`, then `[int(x) for x in line.split(", ")] if line else []`.
+
+  ```python
+  names = ["lidar", "sonar"]
+  scores = [9, 7]
+  for i, (n, s) in enumerate(zip(names, scores), start=1):
+      print(f"{i}: {n} = {s}")
+  evens = [x * x for x in range(1, 6) if x % 2 == 0]
+  print(evens)
+  ```
+
+  Output:
+
+  ```text
+  1: lidar = 9
+  2: sonar = 7
+  [4, 16]
+  ```
+
+  ## Tuples, unpacking, and `bytes` / `bytearray`
+
+  A **`tuple`** is an **immutable** sequence: `(1, 2, 3)`, `()`, and **`(3,)`** for one element — **the comma makes the tuple**, not the parentheses (`(3)` is just `int` `3`). Because a tuple never grows, it stores no spare capacity and uses slightly less memory than a list.
+
+  - **Packing & unpacking:** commas pack (`sensors = "lidar", "sonar", "cam"`), assignment unpacks (`a, b, c = sensors`). One target with `*` collects excess items as a **`list`**: `first, *mid, last = sensors`.
+  - **Immutable slots, mutable elements:** `t[0] = …` raises `TypeError`, because a tuple's slots cannot be re-pointed. If a slot points to a list (`t = ([1, 2], [3])`), mutating that list (`t[0].append(9)`) still works!
+  - **Binary sequences (VO ch. 5):** `bytes` (`b"42"`, **immutable**) and `bytearray` (`bytearray(b"42")`, **mutable**).
+
+  ```python
+  sensors = "lidar", "sonar", "cam", "imu"
+  first, *mid, last = sensors
+  print(first, mid, last)
+  t = ([1, 2], [3])
+  t[0].append(9)
+  print(t, type((4)).__name__, type((4,)).__name__)
+  ```
+
+  Output:
+
+  ```text
+  lidar ['sonar', 'cam'] imu
+  ([1, 2, 9], [3]) int tuple
+  ```
+
+  ## Common traps
+
+  - **`path = path.append(x)` or `r = a.sort()`:** mutating methods return **`None`**, wiping out your list variable. Call them on their own line.
+  - **Aliasing before sorting:** `ranked = times; ranked.sort()` sorts `times` too. Copy first: `ranked = times.copy()` or `times[:]`.
+  - **Removing while iterating:** `for r in readings: if r < 0: readings.remove(r)` shifts indices left and skips adjacent items. Build a new list with a comprehension instead.
+  - **Repeating mutable rows with `*`:** `grid = [[0] * 3] * 3` puts three references to **one** row in `grid`; changing `grid[0][0]` edits every row. Use `[[0] * 3 for _ in range(3)]`.
+  - **`append` vs. `extend`:** `[1, 2].append([3, 4])` makes `[1, 2, [3, 4]]`; `extend([3, 4])` makes `[1, 2, 3, 4]`.
+  - **`pop(i)` vs. `remove(x)`:** `pop` takes an **index**, `remove` takes a **value**.
+  - **`reverse()` vs. `sort(reverse=True)`:** `reverse()` flips the *current* order; `sort(reverse=True)` sorts descending.
+  - **Missing comma in a 1-element tuple:** `(4)` is an `int`; write `(4,)`. Slicing a tuple still gives a tuple: `(4, 2)[:1]` is `(4,)`.
+  - **Mutating a tuple:** `point[0] += dx` raises `TypeError`; build a new tuple `(point[0] + dx, point[1])`.
+  - **Splitting an empty line:** `"".split(", ")` returns `[""]`, not `[]`. Always guard with `if line:`.
+
+  ## Cheat-sheet
+
+  | Type / Tool | Mutable? | Key rule / Example |
+  | --- | --- | --- |
+  | `list` | Yes | `[1, 2]`, `list("ab")`, `a[:]` / `a.copy()` for shallow copy |
+  | `tuple` | No | `(1, 2)`, `()`, `(4,)` (comma required); packs & unpacks |
+  | `str` / `bytes` / `bytearray` | No / No / Yes | `"ab"` / `b"42"` / `bytearray(b"42")` |
+  | In-place methods (`→ None`) | Mutate list | `append(x)`, `extend(t)`, `insert(i, x)`, `remove(x)`, `sort()`, `reverse()`, `clear()` |
+  | Reading / popping | Keep / both | `count(x)`, `index(x)`, `copy()`, `sorted(a)`; `pop(i)` removes & returns |
+  | Loops & unpacking | Read-only | `enumerate(a, start=1)`, `zip(a, b)` (shortest wins), `first, *rest = seq` |
 examples:
   - title: Changing a list
     code: |
@@ -19,24 +144,27 @@ examples:
       print(queue, done)
       queue.sort()
       print(queue, len(queue))
+    note: "`append`, `insert`, and `sort` change `queue` in place and return `None`; `pop` also returns the removed item."
   - title: A second name, or a copy
     code: |
       a = ["Hi", "there"]
-      b = a          # same list
-      c = a[:]       # a copy
+      b = a          # same list (alias)
+      c = a[:]       # shallow copy
       b += ["World"]
       print(a)
       print(c, a is b, a is c)
+    note: "`b += ['World']` mutates the shared list in place, so `a` sees it while copy `c` stays untouched."
   - title: Comprehension, enumerate, zip, unpacking
     code: |
       sq = [x * x for x in range(1, 11)]
       print([s for s in sq if s % 2 == 0])
-      for i, name in enumerate(["lidar", "sonar"]):
+      for i, name in enumerate(["lidar", "sonar"], start=1):
           print(i, name)
       for name, value in zip(["x", "y"], [3, 4]):
           print(name, "=", value)
       first, *middle, last = "abcdefg"
       print(first, middle, last)
+    note: "`*middle` always collects the leftover items as a `list`, even when unpacking a string or tuple."
   - title: A list from one input line
     stdin: |
       12, 5, 78, 34
@@ -44,6 +172,7 @@ examples:
       line = input()
       numbers = [int(x) for x in line.split(", ")] if line else []
       print(numbers, max(numbers))
+    note: The `if line else []` guard prevents `"".split(", ")` from crashing `int("")` on an empty line.
 exercises:
   - id: u5b-ex01
     kind: drill

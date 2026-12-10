@@ -4,11 +4,143 @@ title: "Sequence types: strings"
 short: Strings
 vaultRef: 5 Sequence Types
 summary: |
-  A `str` is an **immutable sequence** of characters. Like every sequence it supports indexing from 0 (`s[0]`), negative indices from the end (`s[-1]` is the last character), **slices** `s[i:j]` (from `i` up to but not including `j`) and `s[i:j:k]` (every `k`-th), `len(s)`, `in`, `+`, `*`, `min`, `max`, `count` and `index`. `s[::-1]` is the string reversed. Because strings are immutable, `s[0] = "X"` is a `TypeError`; build a new string instead (`"X" + s[1:]`). After `t = s` and `t += "!"`, `s` is unchanged: `+=` had to create a new object.
+  A `str` is an **immutable sequence** of characters, so the indexing and slicing rules you learn here carry straight over to lists and tuples. Because all console input arrives as text, splitting, searching, checking, and formatting strings is everyday Python work.
 
-  Strings add their own methods, all **returning new values**: `split()` / `split(sep)` / `partition(sep)` cut a string into a list or tuple; `sep.join(list)` glues strings back together; `find(t)` gives the first position or `-1` (`index` raises an error instead), `rfind` searches from the right and `count` counts; `replace`, `upper`, `lower`, `capitalize`, `title` change the text; `isdigit`, `isalpha`, `isupper`, `startswith` … test it. A `for c in s:` loop visits every character; a `while i < len(s):` loop with an index does the same by hand, as in the task sheet.
+  ## Indexing and slicing
 
-  f-strings put values into text: `f"{name} has {n} sensors"`. After a colon comes a **format spec**: `{x:.2f}` two decimals, `{name:10}` a minimum width of 10, `{v:>8}` right-aligned, `{v:^8}` centred, `{v:<8}` left-aligned. Longer values are not cut.
+  Every character has two positions: from the left starting at **`0`** (`0 .. len(s) - 1`), and from the right starting at **`-1`** (`s[-1]` is shorthand for `s[len(s) - 1]`). Reaching outside `-len(s) .. len(s) - 1` raises `IndexError`.
+
+  For **slices** `s[start:stop:step]`, picture the indices as **fence posts between the characters** (`|R|o|b|o|t|i|c|s|`, posts `0` to `8`):
+
+  - `s[start:stop]` takes everything from `start` up to (**not** including) `stop`. Length is `stop - start`, and `s[:k] + s[k:] == s`.
+  - Leave parts out for defaults: `start` = `0`, `stop` = `len(s)`, `step` = `1`.
+  - A negative step walks backwards: `s[::-1]` reverses the string; `s[1::2]` takes odd positions `1, 3, 5, …`.
+  - Slices clip out-of-range bounds silently (never `IndexError`). Shared sequence ops: `len(s)`, `sub in s`, `+` (join), `*` (repeat), `min(s)`, `max(s)`, `s.count(sub)`.
+
+  ```python
+  s = "Robotics"
+  print(s[0], s[-1], len(s))
+  print(s[2:5], s[:3], s[-3:])
+  print(s[1::2], s[::-1])
+  ```
+
+  Output:
+
+  ```text
+  R s 8
+  bot Rob ics
+  oois scitoboR
+  ```
+
+  ## Immutability: strings never change in place
+
+  A string cannot be modified after creation — `s[0] = "R"` raises `TypeError`. Build a new string instead (`"R" + s[1:]`). Every string method **returns a new string** and leaves the original untouched. Even `t = s; t += "!"` has to create a new string for `t`, leaving `s` unchanged (`s is t` is `False`).
+
+  ```python
+  name = "rover"
+  label = name
+  label = label[0].upper() + label[1:]
+  print(name, label, name is label)
+  ```
+
+  Output: `rover Rover False`
+
+  ## Splitting, joining, and searching
+
+  - **`s.split()`** trims outer whitespace and splits on any run of whitespace into a `list[str]`. **`s.split(sep)`** splits on an exact separator; **`s.rsplit(sep, maxsplit)`** splits from the right.
+  - **`s.partition(sep)`** cuts at the *first* `sep` into a 3-tuple `(before, sep, after)`.
+  - **`sep.join(parts)`** is `split` backwards: glues a sequence of **strings** with `sep` between them.
+  - **`s.find(sub)`** (optional `start`, `end`) returns the first index or **`-1`** if missing; **`s.rfind(sub)`** searches from the right; **`s.index(sub)`** raises `ValueError` if missing; **`s.count(sub)`** counts non-overlapping matches.
+
+  ```python
+  line = "lidar  sonar  cam"
+  parts = line.split()
+  print(parts, "-".join(parts))
+  print("12:04 [OK]".find("["), "12:04 [OK]".find("!"))
+  print("John F. Kennedy".partition(" "))
+  ```
+
+  Output:
+
+  ```text
+  ['lidar', 'sonar', 'cam'] lidar-sonar-cam
+  6 -1
+  ('John', ' ', 'F. Kennedy')
+  ```
+
+  ## Changing and testing text
+
+  - **Changing (all return a new `str`):** `lower()`, `upper()`, `capitalize()` (first char upper, **rest lower**), `title()` (each word capitalized), `swapcase()`, `strip()` (trims leading/trailing whitespace), `replace(old, new)` (optional 3rd arg `count`).
+  - **Testing (return `bool`):** `isdigit()`, `isalpha()`, `isalnum()`, `islower()`, `isupper()`, `isspace()`, `startswith(t)`, `endswith(t)`. Each `is…` method checks **every** character and returns `False` on `""`.
+
+  ```python
+  raw = "  Yes  "
+  print(raw.strip().lower(), "Robot v2".swapcase())
+  print("0420".isdigit(), "-5".isdigit(), "a b".isalpha())
+  ```
+
+  Output:
+
+  ```text
+  yes rOBOT V2
+  True False False
+  ```
+
+  ## Walking a string with `for` and `while`
+
+  `for c in s:` visits each character directly. When a task asks for a `while` loop with an index, guard it with `i < len(s)` so `s[i]` never steps past the end.
+
+  ```python
+  s = "R2-D2"
+  digits = 0
+  i = 0
+  while i < len(s):
+      if s[i].isdigit():
+          digits += 1
+      i += 1
+  print("Digits:", digits)
+  ```
+
+  Output: `Digits: 2`
+
+  ## f-strings and format specifiers
+
+  An **f-string** (`f"..."`) evaluates any Python expression inside `{ }`. A colon introduces a **format specifier**, read left to right: **alignment** (`<` left, `>` right, `^` centred, `=` padding after sign) + **minimum width** (longer text is never cut) + **precision** (`.2f` = 2 decimals). Strings default to `<`, numbers default to `>`.
+
+  ```python
+  name, val = "Sonar", 3.14159
+  print(f"{name:<8}|{val:>7.2f}")
+  print(f"{name:^8}|{val:>7.3f}")
+  ```
+
+  Output:
+
+  ```text
+  Sonar   |   3.14
+   Sonar  |  3.142
+  ```
+
+  ## Common traps
+
+  - **`word[len(word)]` crashes (`IndexError`):** the last index is `len(word) - 1`, or just `word[-1]`.
+  - **`name[0] = "R"` crashes (`TypeError`):** strings are immutable — slice and concatenate instead.
+  - **Forgetting to save the result:** calling `name.upper()` or `answer.strip()` on its own line discards the new string and leaves the variable unchanged.
+  - **Using `find()`'s `-1` as an index:** `s[s.find("z")]` silently reads the *last* character `s[-1]`. Always check `if pos != -1:` first.
+  - **`capitalize()` lowercases the rest:** `"gPS module".capitalize()` gives `"Gps module"`, not `"GPS module"`. Use `s[0].upper() + s[1:]` to touch only the first character.
+  - **`isdigit()` and `isalpha()` check every character:** `"-5".isdigit()` and `"John F.".isalpha()` are both `False` (minus sign, space, and dot are not digits/letters).
+  - **Case and spaces in user input:** `"  Yes " == "yes"` is `False`; normalize with `answer.strip().lower()`.
+  - **`sep.join([1, 2])` crashes (`TypeError`):** `join` only accepts strings; convert numbers with `str()` first.
+
+  ## Cheat-sheet
+
+  | Category | Key syntax / methods |
+  | --- | --- |
+  | Index & slice | `s[0]`, `s[-1]`, `s[i:j]` (end exclusive), `s[::2]`, `s[::-1]` |
+  | Split & join | `s.split()`, `s.split(sep)`, `s.rsplit(sep, n)`, `s.partition(sep)`, `sep.join(parts)` |
+  | Search & count | `s.find(t)` (`-1` if missing), `s.rfind(t)`, `s.index(t)` (`ValueError`), `s.count(t)` |
+  | Change (new `str`) | `lower()`, `upper()`, `capitalize()`, `title()`, `swapcase()`, `strip()`, `replace(a, b)` |
+  | Test (`bool`) | `isdigit()`, `isalpha()`, `isalnum()`, `islower()`, `isupper()`, `startswith(t)`, `endswith(t)` |
+  | f-string spec | `f"{s:<10}"`, `f"{x:>8.2f}"`, `f"{s:^8}"`, `f"{n:05}"` |
 examples:
   - title: Indexing and slicing
     code: |
@@ -16,7 +148,8 @@ examples:
       print(s[0], s[-1], len(s))
       print(s[2:5], s[:3], s[-3:])
       print(s[::2], s[::-1])
-  - title: split, join, find
+    note: Try `s[1::2]` to grab the odd positions, and `s[1::2][::-1]` to reverse them.
+  - title: split, join, find, partition
     code: |
       line = "lidar sonar camera"
       parts = line.split()
@@ -24,11 +157,13 @@ examples:
       print(" + ".join(parts))
       print(line.find("sonar"), line.find("radar"))
       print("John F. Kennedy".partition(" "))
+    note: "`find` returns `-1` when the substring is absent; `partition` always returns a 3-tuple."
   - title: f-string format specs
     code: |
       name, value = "Sonar", 3.14159
       print(f"[{name:<8}] [{value:>8.2f}]")
       print(f"[{name:^8}] [{value:.0f}]")
+    note: Width is a minimum — text longer than 8 characters is printed in full, never cut.
 exercises:
   - id: u5a-ex01
     kind: drill
