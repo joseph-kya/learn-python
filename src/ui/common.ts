@@ -24,10 +24,6 @@ export function difficulty(d: number): HTMLElement {
   );
 }
 
-export function strip(exs: { id: string }[]): HTMLElement {
-  return h("span", { class: "strip", "aria-hidden": "true" }, exs.map((e) => h("i", { dataset: { s: statusOf(e.id) } })));
-}
-
 export function solvedCount(unit: { exercises: { id: string }[] }): number {
   let n = 0;
   for (const e of unit.exercises) if (store.get(e.id).solved) n++;

@@ -432,5 +432,33 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
     ),
     h("section", { class: "pane results-pane", "aria-label": "Results" }, live, results, output),
   );
+
+  // ---------- phones: the toolbar is a bar pinned to the bottom; lift it above the on-screen keyboard
+  const toolbar = page.querySelector<HTMLElement>(".toolbar");
+  const vv = window.visualViewport;
+  if (toolbar && vv) {
+    let raf = 0;
+    const place = () => {
+      raf = 0;
+      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      if (kb > 0) {
+        toolbar.style.setProperty("--kb", `${kb}px`);
+        toolbar.dataset.kb = "";
+      } else if ("kb" in toolbar.dataset) {
+        toolbar.style.removeProperty("--kb");
+        delete toolbar.dataset.kb;
+      }
+    };
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(place);
+    };
+    vv.addEventListener("resize", schedule);
+    vv.addEventListener("scroll", schedule);
+    cleanups.push(() => {
+      cancelAnimationFrame(raf);
+      vv.removeEventListener("resize", schedule);
+      vv.removeEventListener("scroll", schedule);
+    });
+  }
   return page;
 }

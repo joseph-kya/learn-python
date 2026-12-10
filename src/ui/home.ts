@@ -2,7 +2,7 @@ import { findMeta, unitMetas } from "../content.ts";
 import { h, svg } from "../dom.ts";
 import { icons } from "../icons.ts";
 import * as store from "../store.ts";
-import { solvedCount, strip } from "./common.ts";
+import { solvedCount } from "./common.ts";
 
 let cachedMesh: HTMLCanvasElement | null = null;
 
@@ -138,7 +138,7 @@ export function homePage(cleanups: (() => void)[], prefetch?: (href: string) => 
                 onfocus: prefetch ? () => prefetch(href) : undefined,
               },
               h("span", { class: "unit-num", "aria-hidden": "true" }, u.number),
-              h("span", { class: "unit-main" }, h("span", { class: "unit-title" }, h("span", { class: "visually-hidden" }, `Unit ${u.number}: `), u.title), strip(u.exercises)),
+              h("span", { class: "unit-main" }, h("span", { class: "unit-title" }, h("span", { class: "visually-hidden" }, `Unit ${u.number}: `), u.title)),
               h("span", { class: "unit-count" }, `${done} / ${u.exercises.length}`),
               h("span", { class: "chev" }, svg(icons.chevron)),
             ),
