@@ -149,6 +149,8 @@ def _same(a, b):
         return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9) or (math.isnan(a) and math.isnan(b))
     if isinstance(a, (list, tuple)):
         return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
     return a == b
 
 
@@ -199,12 +201,40 @@ def _constructs(code):
             found.add("pass")
         elif t is ast.Assert:
             found.add("assert")
+        elif t is ast.ClassDef:
+            found.add("class")
+            for item in node.body:
+                if isinstance(item, ast.FunctionDef) and len(item.name) > 4 and item.name.startswith("__") and item.name.endswith("__"):
+                    found.add("dunder:" + item.name)
         elif t is ast.FunctionDef:
             found.add("def")
+            for dec in node.decorator_list:
+                if isinstance(dec, ast.Name) and dec.id == "classmethod":
+                    found.add("classmethod")
+            if node.args.vararg is not None:
+                found.add("varargs")
+            if node.args.kwarg is not None:
+                found.add("kwargs")
+        elif t is ast.Lambda:
+            found.add("lambda")
+        elif t is ast.Return:
+            found.add("return")
+        elif t is ast.Global:
+            found.add("global")
+        elif t is ast.Nonlocal:
+            found.add("nonlocal")
         elif t is ast.JoinedStr:
             found.add("f-string")
         elif t is ast.ListComp:
             found.add("list-comprehension")
+        elif t is ast.DictComp:
+            found.add("dict-comprehension")
+        elif t is ast.SetComp:
+            found.add("set-comprehension")
+        elif t is ast.Dict:
+            found.add("dict-literal")
+        elif t is ast.Set:
+            found.add("set-literal")
         elif t is ast.Slice:
             found.add("slice")
             if node.step is not None:
@@ -248,9 +278,15 @@ def _describe(c):
         return f"the method .{c[7:]}()"
     if c.startswith("except:"):
         return f"a handler for {c[7:]} (except {c[7:]}:)"
+    if c.startswith("dunder:"):
+        return f"the special method {c[7:]}()"
     return {
         "f-string": "an f-string",
         "list-comprehension": "a list comprehension",
+        "dict-comprehension": "a dictionary comprehension",
+        "set-comprehension": "a set comprehension",
+        "dict-literal": "a dictionary literal ({…})",
+        "set-literal": "a set literal ({…})",
         "slice": "slicing ([a:b])",
         "with-step-slice": "a slice with a step ([a:b:k])",
         "augmented-assign": "an augmented assignment (+=, -=, …)",
@@ -267,6 +303,14 @@ def _describe(c):
         "finally": "a finally block",
         "raise": "the raise statement",
         "bare-except": "a bare except: without an exception name",
+        "class": "a class definition",
+        "classmethod": "a @classmethod decorator",
+        "lambda": "a lambda expression",
+        "return": "a return statement",
+        "global": "the global statement",
+        "nonlocal": "the nonlocal statement",
+        "varargs": "a variadic parameter (*args)",
+        "kwargs": "a keyword-arguments parameter (**kwargs)",
     }.get(c, f"the {c} statement")
 
 

@@ -9,6 +9,9 @@ const CONSTRUCTS = new Set<string>([
   "list-comprehension", "slice", "augmented-assign", "conditional-expr", "walrus", "tuple-unpack",
   "input", "import math", "print", "def", "pass", "assert", "with-step-slice", "while-else",
   "for-else", "or-pattern", "chained-comparison", "try", "try-else", "finally", "raise", "bare-except",
+  "class", "classmethod", "lambda", "return", "global", "nonlocal",
+  "dict-comprehension", "set-comprehension", "dict-literal", "set-literal",
+  "varargs", "kwargs",
 ]);
 
 /** Milestone tables: drills / predict / fix / combined / quiz per unit. */
@@ -61,7 +64,7 @@ function normalizeTest(raw: Raw, where: string): Test {
     const req = (raw.uses ?? []) as string[];
     const forb = (raw.forbid ?? []) as string[];
     for (const c of [...req, ...forb]) {
-      if (!CONSTRUCTS.has(c) && !/^(call|method|except):\w+$/.test(c)) throw new ContentError(`${where}: unknown construct "${c}"`);
+      if (!CONSTRUCTS.has(c) && !/^(call|method|except|dunder):\w+$/.test(c)) throw new ContentError(`${where}: unknown construct "${c}"`);
     }
     const t: Test = { kind: "uses", msg: msg || "Uses the required constructs" };
     if (req.length) t.require = req as Construct[];

@@ -22,6 +22,7 @@ export const GROUPS: { key: string; title: string; test: (e: Exercise) => boolea
   { key: "quiz", title: "Exam-style questions", test: (e) => e.kind === "quiz" },
   { key: "fix", title: "Fix the bug", test: (e) => e.kind === "fix-the-bug" },
   { key: "combined", title: "Combined", test: (e) => !!e.combined },
+  { key: "mini-project", title: "Mini projects", test: (e) => e.kind === "mini-project" && !e.combined },
 ];
 
 const orderedCache = new WeakMap<Unit, Exercise[]>();

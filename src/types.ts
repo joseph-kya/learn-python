@@ -10,7 +10,10 @@ export type Construct =
   | "walrus" | "tuple-unpack" | "input" | "import math" | "print" | "def" | "pass" | "assert"
   | "with-step-slice" | "while-else" | "for-else" | "or-pattern" | "chained-comparison"
   | "try" | "try-else" | "finally" | "raise" | "bare-except"
-  | `call:${string}` | `method:${string}` | `except:${string}`;
+  | "class" | "classmethod" | "lambda" | "return" | "global" | "nonlocal"
+  | "dict-comprehension" | "set-comprehension" | "dict-literal" | "set-literal"
+  | "varargs" | "kwargs"
+  | `call:${string}` | `method:${string}` | `except:${string}` | `dunder:${string}`;
 
 export type Test =
   /** Evaluate `expr` after the program ran; compare with `expect` (floats with tolerance). */

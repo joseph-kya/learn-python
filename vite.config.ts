@@ -43,6 +43,7 @@ const GROUPS: ((e: Exercise) => boolean)[] = [
   (e) => e.kind === "quiz",
   (e) => e.kind === "fix-the-bug",
   (e) => !!e.combined,
+  (e) => e.kind === "mini-project" && !e.combined,
 ];
 
 function orderedExercises(unit: Unit): Exercise[] {
