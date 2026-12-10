@@ -1,0 +1,973 @@
+id: u5c
+number: "5c"
+title: "Slicing and list comprehensions"
+short: Slicing and comprehensions
+vaultRef: 5 Sequence Types
+summary: |
+  A **slice** `seq[start:stop:step]` makes a new sequence of the same type: from `start` (inclusive) up to `stop` (**exclusive**), every `step`-th element. Each part may be left out: `start` defaults to the beginning, `stop` to the end, `step` to 1. Negative indices count from the end (`readings[-3:]` are the last three). With a **negative step** the slice walks backwards, so `start` should be the larger index: `seq[::-1]` is the whole sequence reversed, `seq[7:2:-2]` takes indices 7, 5, 3. Slices never raise `IndexError`: out-of-range bounds are clipped, and an impossible range is just empty (`seq[5:2]` is `[]`). Watch `k = 0`: `seq[-0:]` is `seq[0:]`, the whole list.
+
+  Because a slice is a **new** list, `seq[:]` is a copy and the original is never changed. `reverse()` and `sort()` change the list in place and return `None`; `seq[::-1]` and `sorted(seq)` leave it alone. Joining slices with `+` rearranges a list: `ring[k:] + ring[:k]` rotates it by `k`.
+
+  A **list comprehension** builds a list in one expression: `[expression for x in seq]`, optionally with a filter at the end: `[x * x for x in nums if x % 2 == 0]`. To choose between two values for every element, put a **conditional expression** in front: `[x if x >= 0 else 0 for x in nums]` (the `if … else` goes before `for`, a filter `if` after it). Several `for` clauses are read like nested loops, the first one outermost: `[(r, c) for r in range(2) for c in range(3)]`. Comprehensions also work on strings: `"".join([c for c in word if c not in "aeiou"])`. In UE tasks, "do not use loops outside of list comprehension" means: no `for`/`while` statement, only the `for` inside `[…]`. Reference: [docs.python.org: List comprehensions](https://docs.python.org/3/tutorial/datastructures.html#list-comprehensions).
+examples:
+  - title: Slices with start, stop, step
+    code: |
+      nums = [10, 20, 30, 40, 50, 60, 70]
+      print(nums[1:4], nums[:2], nums[-2:])
+      print(nums[::2], nums[1::3])
+      print(nums[::-1], nums[5:1:-2])
+      print(nums[4:100], nums[5:2])
+  - title: Rearranging with slices
+    code: |
+      ring = ["a", "b", "c", "d", "e"]
+      k = 2
+      print(ring[k:] + ring[:k])          # rotate left by k
+      mid = len(ring) // 2
+      print(ring[:mid], ring[mid], ring[mid + 1:])
+      print(ring)                          # unchanged
+  - title: Comprehensions with if and if … else
+    code: |
+      nums = [-3, 4, 5, 0, 6]
+      print([n * n for n in nums])
+      print([n for n in nums if n > 0])
+      print([n if n > 0 else 0 for n in nums])
+      print([(r, c) for r in range(2) for c in range(3)])
+      print("".join([ch for ch in "comprehension" if ch not in "aeiou"]))
+exercises:
+  - id: u5c-ex01
+    kind: drill
+    difficulty: 1
+    title: A window of samples
+    concepts: [slicing, negative-index]
+    prompt: |
+      A list `samples` is already defined in the test cases, so do not read it. Read two whole numbers `first` (inclusive index) and `last` (exclusive index) and store the elements from `first` up to `last` in a new list `window`. It is printed automatically.
+
+      Note: do not use loops (for or while). Indices may be negative.
+
+      | Test | Input | Result |
+      | --- | --- | --- |
+      | `samples = [5, 8, 2, 9, 4, 7]` | `1`<br>`4` | `[8, 2, 9]` |
+      | `samples = [5, 8, 2, 9, 4, 7]` | `-3`<br>`6` | `[9, 4, 7]` |
+    starter: |
+      # samples is already defined (see the examples)
+    tests:
+      - pre: samples = [5, 8, 2, 9, 4, 7]
+        in: [1, 4]
+        post: print(window)
+        out: "[8, 2, 9]"
+      - pre: samples = [5, 8, 2, 9, 4, 7]
+        in: [-3, 6]
+        post: print(window)
+        out: "[9, 4, 7]"
+      - pre: samples = [5, 8, 2, 9, 4, 7]
+        in: [0, -1]
+        post: print(window)
+        out: "[5, 8, 2, 9, 4]"
+      - pre: samples = [5, 8, 2, 9, 4, 7]
+        in: [4, 2]
+        post: print(window)
+        out: "[]"
+        msg: "first after last gives an empty list"
+      - pre: samples = [1, 2]
+        in: [0, 10]
+        post: print(window)
+        out: "[1, 2]"
+        msg: "samples = [1, 2]; slices clip out-of-range bounds"
+      - uses: [slice]
+        forbid: [for, while]
+        msg: Uses slicing, no loops
+    hints:
+      - '`samples[a:b]` stops *before* index `b`.'
+    solution: |
+      first = int(input())
+      last = int(input())
+      window = samples[first:last]
+  - id: u5c-ex02
+    kind: drill
+    difficulty: 1
+    title: Every k-th frame
+    concepts: [slicing, step]
+    prompt: |
+      A list `frames` is already defined in the test cases. Read a positive whole number `k` and keep every `k`-th frame, starting with the first one, in a new list `keyframes`. It is printed automatically.
+
+      Note: do not use loops (for or while).
+
+      | Test | Input | Result |
+      | --- | --- | --- |
+      | `frames = [0, 1, 2, 3, 4, 5, 6]` | `3` | `[0, 3, 6]` |
+    starter: |
+      # frames is already defined (see the examples)
+      k = int(input())
+    tests:
+      - pre: frames = [0, 1, 2, 3, 4, 5, 6]
+        in: [3]
+        post: print(keyframes)
+        out: "[0, 3, 6]"
+      - pre: frames = [0, 1, 2, 3, 4, 5, 6]
+        in: [1]
+        post: print(keyframes)
+        out: "[0, 1, 2, 3, 4, 5, 6]"
+      - pre: frames = ["a", "b", "c", "d"]
+        in: [2]
+        post: print(keyframes)
+        out: "['a', 'c']"
+      - pre: frames = ["a", "b", "c"]
+        in: [5]
+        post: print(keyframes)
+        out: "['a']"
+      - pre: frames = []
+        in: [2]
+        post: print(keyframes)
+        out: "[]"
+      - uses: [with-step-slice]
+        forbid: [for, while]
+        msg: Uses a slice with a step, no loops
+    hints:
+      - 'Leave start and stop empty: `frames[::k]`.'
+    solution: |
+      k = int(input())
+      keyframes = frames[::k]
+  - id: u5c-ex03
+    kind: drill
+    difficulty: 1
+    title: The way back
+    concepts: [slicing, reverse]
+    prompt: |
+      A robot recorded the waypoints of its route in a list `route` (already defined in the test cases). Store the route in reverse order in a new list `way_back`; `route` must stay unchanged. The test prints both lists.
+
+      Note: do not use loops, `reverse()` or `reversed()`. Use slicing only.
+
+      | Test | Result |
+      | --- | --- |
+      | `route = ["A", "B", "C"]` | `['C', 'B', 'A']`<br>`['A', 'B', 'C']` |
+    starter: |
+      # route is already defined (see the examples)
+    tests:
+      - pre: route = ["A", "B", "C"]
+        post: |
+          print(way_back)
+          print(route)
+        out: |
+          ['C', 'B', 'A']
+          ['A', 'B', 'C']
+      - pre: route = [(0, 0), (0, 1)]
+        post: |
+          print(way_back)
+          print(route)
+        out: |
+          [(0, 1), (0, 0)]
+          [(0, 0), (0, 1)]
+      - pre: route = []
+        post: |
+          print(way_back)
+          print(route)
+        out: |
+          []
+          []
+      - uses: [with-step-slice]
+        forbid: [for, while, "method:reverse", "call:reversed"]
+        msg: Slicing only, no loops, reverse() or reversed()
+    hints:
+      - 'A step of `-1` walks backwards through the whole list.'
+    solution: |
+      way_back = route[::-1]
+  - id: u5c-ex04
+    kind: drill
+    difficulty: 2
+    title: Newest first
+    concepts: [slicing, step, negative-step]
+    prompt: |
+      A list `log` (oldest entry first) is already defined in the test cases. Read a whole number `k` (0 or more) and store the **last `k` entries, newest first**, in a new list `newest`. It is printed automatically. If `k` is larger than the list, take all entries.
+
+      Note: do not use loops, `reverse()` or `reversed()`. Watch out for `k = 0`.
+
+      | Test | Input | Result |
+      | --- | --- | --- |
+      | `log = [11, 12, 13, 14, 15]` | `2` | `[15, 14]` |
+      | `log = [11, 12, 13, 14, 15]` | `0` | `[]` |
+    starter: |
+      # log is already defined (see the examples)
+      k = int(input())
+    tests:
+      - pre: log = [11, 12, 13, 14, 15]
+        in: [2]
+        post: print(newest)
+        out: "[15, 14]"
+      - pre: log = [11, 12, 13, 14, 15]
+        in: [0]
+        post: print(newest)
+        out: "[]"
+        msg: "k = 0 gives an empty list"
+      - pre: log = [11, 12, 13, 14, 15]
+        in: [5]
+        post: print(newest)
+        out: "[15, 14, 13, 12, 11]"
+      - pre: log = [1, 2]
+        in: [7]
+        post: print(newest)
+        out: "[2, 1]"
+      - uses: [with-step-slice]
+        forbid: [for, while, "method:reverse", "call:reversed"]
+        msg: Slicing only
+    hints:
+      - 'Reverse first, then take the first `k`: two slices in a row.'
+      - '`log[::-1][:k]`'
+    solution: |
+      k = int(input())
+      newest = log[::-1][:k]
+  - id: u5c-ex05
+    kind: drill
+    difficulty: 2
+    title: Rotate the ring
+    concepts: [slicing, concatenation, modulo]
+    prompt: |
+      The sensors on a round robot are stored in a list `ring` (already defined in the test cases). Read a whole number `k` (0 or more) and rotate the list to the left by `k` places: the first `k` elements move to the end. Store the result in `rotated`; it is printed automatically. `k` may be larger than the list (rotating by the length gives the same list). An empty list stays empty.
+
+      Note: do not use loops (for or while), and do not change `ring`.
+
+      | Test | Input | Result |
+      | --- | --- | --- |
+      | `ring = [1, 2, 3, 4, 5]` | `2` | `[3, 4, 5, 1, 2]` |
+      | `ring = [1, 2, 3, 4, 5]` | `7` | `[3, 4, 5, 1, 2]` |
+    starter: |
+      # ring is already defined (see the examples)
+      k = int(input())
+    tests:
+      - pre: ring = [1, 2, 3, 4, 5]
+        in: [2]
+        post: print(rotated)
+        out: "[3, 4, 5, 1, 2]"
+      - pre: ring = [1, 2, 3, 4, 5]
+        in: [7]
+        post: print(rotated)
+        out: "[3, 4, 5, 1, 2]"
+      - pre: ring = [1, 2, 3, 4, 5]
+        in: [0]
+        post: print(rotated)
+        out: "[1, 2, 3, 4, 5]"
+      - pre: ring = ["n", "e", "s", "w"]
+        in: [4]
+        post: print(rotated)
+        out: "['n', 'e', 's', 'w']"
+      - pre: ring = []
+        in: [3]
+        post: print(rotated)
+        out: "[]"
+        msg: "ring = []; an empty list must not crash (k % 0!)"
+      - pre: ring = [1, 2, 3]
+        in: [1]
+        post: |
+          print(rotated)
+          print(ring)
+        out: |
+          [2, 3, 1]
+          [1, 2, 3]
+        msg: ring itself stays unchanged
+      - uses: [slice]
+        forbid: [for, while]
+        msg: Uses slicing, no loops
+    hints:
+      - '`ring[k:] + ring[:k]` rotates by `k` when `k` is smaller than the length.'
+      - '`k % len(ring)` brings `k` into range, but only when the list is not empty.'
+    solution: |
+      k = int(input())
+      if ring:
+          k = k % len(ring)
+      rotated = ring[k:] + ring[:k]
+  - id: u5c-ex06
+    kind: drill
+    difficulty: 2
+    title: Trim both ends
+    concepts: [slicing, len, boundaries]
+    prompt: |
+      A list `data` is already defined in the test cases. Read a whole number `k` (0 or more) and drop `k` elements at **each** end. Store the rest in `core`; it is printed automatically. If nothing is left, `core` is an empty list.
+
+      Note: do not use loops (for or while). Check `k = 0` carefully.
+
+      | Test | Input | Result |
+      | --- | --- | --- |
+      | `data = [9, 1, 2, 3, 9]` | `1` | `[1, 2, 3]` |
+      | `data = [9, 1, 2, 3, 9]` | `0` | `[9, 1, 2, 3, 9]` |
+    starter: |
+      # data is already defined (see the examples)
+      k = int(input())
+      core = data[k:-k]
+    tests:
+      - pre: data = [9, 1, 2, 3, 9]
+        in: [1]
+        post: print(core)
+        out: "[1, 2, 3]"
+      - pre: data = [9, 1, 2, 3, 9]
+        in: [0]
+        post: print(core)
+        out: "[9, 1, 2, 3, 9]"
+        msg: "k = 0 keeps everything (data[0:-0] would be empty!)"
+      - pre: data = [9, 1, 2, 3, 9]
+        in: [2]
+        post: print(core)
+        out: "[2]"
+      - pre: data = [9, 1, 2, 3, 9]
+        in: [3]
+        post: print(core)
+        out: "[]"
+      - pre: data = [4, 5]
+        in: [1]
+        post: print(core)
+        out: "[]"
+      - uses: [slice]
+        forbid: [for, while]
+        msg: Uses slicing, no loops
+    hints:
+      - 'The starter fails for `k = 0`: `-0` is `0`.'
+      - 'Use a positive stop index: `data[k:len(data) - k]`.'
+    solution: |
+      k = int(input())
+      core = data[k:len(data) - k]
+  - id: u5c-ex07
+    kind: drill
+    difficulty: 1
+    title: Labels for the slots
+    concepts: [list-comprehension, range, f-string]
+    prompt: |
+      Read a whole number `n` and build the list `labels` with the strings `"S1"`, `"S2"`, … up to `"S<n>"` using a list comprehension. Print it.
+
+      Note: do not use loops outside of the list comprehension.
+
+      | Input | Result |
+      | --- | --- |
+      | `3` | `['S1', 'S2', 'S3']` |
+    starter: |
+      n = int(input())
+    tests:
+      - in: [3]
+        out: "['S1', 'S2', 'S3']"
+      - in: [1]
+        out: "['S1']"
+      - in: [0]
+        out: "[]"
+      - in: [12]
+        out: "['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12']"
+      - uses: [list-comprehension]
+        forbid: [for, while]
+        msg: One list comprehension, no loops outside it
+    hints:
+      - '`range(1, n + 1)` gives 1 … n.'
+      - '`[f"S{i}" for i in range(1, n + 1)]`'
+    solution: |
+      n = int(input())
+      labels = [f"S{i}" for i in range(1, n + 1)]
+      print(labels)
+  - id: u5c-ex08
+    kind: drill
+    difficulty: 1
+    title: Obstacles close by
+    concepts: [list-comprehension, filter]
+    prompt: |
+      A list `distances` (in cm) is already defined in the test cases. Read a whole number `limit` and store the distances **smaller than** `limit`, in their original order, in a new list `close`. It is printed automatically.
+
+      Note: do not use loops outside of list comprehension, and do not change `distances`.
+
+      | Test | Input | Result |
+      | --- | --- | --- |
+      | `distances = [120, 35, 80, 15, 50]` | `50` | `[35, 15]` |
+    starter: |
+      # distances is already defined (see the examples)
+      limit = int(input())
+    tests:
+      - pre: distances = [120, 35, 80, 15, 50]
+        in: [50]
+        post: print(close)
+        out: "[35, 15]"
+        msg: "50 itself is not smaller than 50"
+      - pre: distances = [120, 35, 80, 15, 50]
+        in: [10]
+        post: print(close)
+        out: "[]"
+      - pre: distances = [3, 2, 1]
+        in: [100]
+        post: print(close)
+        out: "[3, 2, 1]"
+      - pre: distances = []
+        in: [5]
+        post: print(close)
+        out: "[]"
+      - uses: [list-comprehension]
+        forbid: [for, while]
+        msg: A list comprehension, no loops outside it
+    hints:
+      - 'A filter goes at the end: `[d for d in distances if …]`.'
+    solution: |
+      limit = int(input())
+      close = [d for d in distances if d < limit]
+  - id: u5c-ex09
+    kind: drill
+    difficulty: 2
+    title: Clip the negatives
+    concepts: [list-comprehension, conditional-expression]
+    prompt: |
+      A list `readings` is already defined in the test cases. Negative readings are noise. Create a new list `clipped` of the same length in which every negative reading is replaced by `0`; other readings stay as they are. It is printed automatically.
+
+      Note: use a list comprehension with a conditional expression (`a if condition else b`); no loops outside it.
+
+      | Test | Result |
+      | --- | --- |
+      | `readings = [4, -2, 7, 0, -9]` | `[4, 0, 7, 0, 0]` |
+    starter: |
+      # readings is already defined (see the examples)
+    tests:
+      - pre: readings = [4, -2, 7, 0, -9]
+        post: print(clipped)
+        out: "[4, 0, 7, 0, 0]"
+      - pre: readings = [-1.5, 2.5]
+        post: print(clipped)
+        out: "[0, 2.5]"
+      - pre: readings = []
+        post: print(clipped)
+        out: "[]"
+      - uses: [list-comprehension, conditional-expr]
+        forbid: [for, while]
+        msg: A comprehension with a conditional expression, no loops outside it
+    hints:
+      - 'A filter `if` at the end would *drop* elements; here every element stays.'
+      - '`[r if r >= 0 else 0 for r in readings]`'
+    solution: |
+      clipped = [r if r >= 0 else 0 for r in readings]
+  - id: u5c-ex10
+    kind: drill
+    difficulty: 2
+    title: Fast or slow
+    concepts: [list-comprehension, filter, conditional-expression]
+    prompt: |
+      A list `speeds` (km/h) is already defined in the test cases. Values outside 0–100 (inclusive) are measurement glitches and are left out. For each remaining speed, the new list `labels` gets `"fast"` if it is above 50 and `"slow"` otherwise. Keep the original order. `labels` is printed automatically.
+
+      Note: one list comprehension, no loops outside it, do not change `speeds`.
+
+      | Test | Result |
+      | --- | --- |
+      | `speeds = [30, 120, 51, -4, 50]` | `['slow', 'fast', 'slow']` |
+    starter: |
+      # speeds is already defined (see the examples)
+    tests:
+      - pre: speeds = [30, 120, 51, -4, 50]
+        post: print(labels)
+        out: "['slow', 'fast', 'slow']"
+      - pre: speeds = [0, 100, 101, -1]
+        post: print(labels)
+        out: "['slow', 'fast']"
+        msg: "0 and 100 are inside the range, 101 and -1 are not"
+      - pre: speeds = [200]
+        post: print(labels)
+        out: "[]"
+      - uses: [list-comprehension, conditional-expr]
+        forbid: [for, while]
+        msg: A comprehension with filter and conditional expression
+    hints:
+      - 'The choice goes in front of `for`, the filter after it.'
+      - '`["fast" if s > 50 else "slow" for s in speeds if 0 <= s <= 100]`'
+    solution: |
+      labels = ["fast" if s > 50 else "slow" for s in speeds if 0 <= s <= 100]
+  - id: u5c-ex11
+    kind: drill
+    difficulty: 2
+    title: Clean serial number
+    concepts: [list-comprehension, join, upper, strings]
+    prompt: |
+      Read a serial number typed by a person. Remove all spaces and dashes, turn the letters into upper case and print the cleaned serial number. If nothing is left, print `Empty serial!`.
+
+      Note: build the characters with a list comprehension and `"".join(...)`; no loops outside it.
+
+      | Input | Result |
+      | --- | --- |
+      | `ab-12 c3` | `AB12C3` |
+      | ` - ` | `Empty serial!` |
+    starter: |
+      raw = input()
+    tests:
+      - in: [ab-12 c3]
+        out: AB12C3
+      - in: [" - "]
+        out: Empty serial!
+      - in: [""]
+        out: Empty serial!
+      - in: [X-Y-Z]
+        out: XYZ
+      - in: [r2d2]
+        out: R2D2
+      - uses: [list-comprehension, "method:join"]
+        forbid: [for, while]
+        msg: A comprehension and join, no loops outside it
+    hints:
+      - '`[c.upper() for c in raw if c not in " -"]` keeps the other characters.'
+      - '`"".join(...)` glues them together; an empty string is falsy.'
+    solution: |
+      raw = input()
+      serial = "".join([c.upper() for c in raw if c not in " -"])
+      if serial:
+          print(serial)
+      else:
+          print("Empty serial!")
+  - id: u5c-ex12
+    kind: drill
+    difficulty: 2
+    title: Checkerboard cells
+    concepts: [list-comprehension, nested-for, tuple]
+    prompt: |
+      Two whole numbers `rows` and `cols` are already defined in the test cases. Build a list `dark` with the `(row, col)` tuples of all cells of a `rows` × `cols` board where `row + col` is even. Go row by row: all cells of row 0 first (column 0, 1, …), then row 1, and so on. `dark` is printed automatically.
+
+      Note: use one list comprehension with two `for` clauses; no loops outside it.
+
+      | Test | Result |
+      | --- | --- |
+      | `rows = 2`<br>`cols = 3` | `[(0, 0), (0, 2), (1, 1)]` |
+    starter: |
+      # rows and cols are already defined (see the examples)
+    tests:
+      - pre: |
+          rows = 2
+          cols = 3
+        post: print(dark)
+        out: "[(0, 0), (0, 2), (1, 1)]"
+      - pre: |
+          rows = 3
+          cols = 2
+        post: print(dark)
+        out: "[(0, 0), (1, 1), (2, 0)]"
+      - pre: |
+          rows = 1
+          cols = 1
+        post: print(dark)
+        out: "[(0, 0)]"
+      - pre: |
+          rows = 0
+          cols = 4
+        post: print(dark)
+        out: "[]"
+      - uses: [list-comprehension]
+        forbid: [for, while]
+        msg: One comprehension, no loops outside it
+    hints:
+      - 'The first `for` in the comprehension is the outer loop.'
+      - '`[(r, c) for r in range(rows) for c in range(cols) if (r + c) % 2 == 0]`'
+    solution: |
+      dark = [(r, c) for r in range(rows) for c in range(cols) if (r + c) % 2 == 0]
+  - id: u5c-ex13
+    kind: drill
+    difficulty: 3
+    title: Flatten the map
+    concepts: [list-comprehension, nested-for, enumerate, nested-lists]
+    prompt: |
+      An occupancy grid `grid` (a list of rows, each a list of `0`/`1`) is already defined in the test cases. Create two lists, each with **one** list comprehension:
+
+      - `flat`: all values row by row, in one flat list,
+      - `occupied`: the `(row, col)` positions of all cells with value 1, row by row.
+
+      Both are printed automatically. No loops outside of list comprehensions.
+
+      | Test | Result |
+      | --- | --- |
+      | `grid = [[0, 1], [1, 1], [0, 0]]` | `[0, 1, 1, 1, 0, 0]`<br>`[(0, 1), (1, 0), (1, 1)]` |
+    starter: |
+      # grid is already defined (see the examples)
+    tests:
+      - pre: grid = [[0, 1], [1, 1], [0, 0]]
+        post: |
+          print(flat)
+          print(occupied)
+        out: |
+          [0, 1, 1, 1, 0, 0]
+          [(0, 1), (1, 0), (1, 1)]
+      - pre: grid = [[1, 0, 0, 1]]
+        post: |
+          print(flat)
+          print(occupied)
+        out: |
+          [1, 0, 0, 1]
+          [(0, 0), (0, 3)]
+      - pre: grid = [[0], [0]]
+        post: |
+          print(flat)
+          print(occupied)
+        out: |
+          [0, 0]
+          []
+      - pre: grid = []
+        post: |
+          print(flat)
+          print(occupied)
+        out: |
+          []
+          []
+      - uses: [list-comprehension]
+        forbid: [for, while]
+        msg: Comprehensions only
+    hints:
+      - '`[v for row in grid for v in row]` flattens.'
+      - '`enumerate` gives the indices: `for r, row in enumerate(grid) for c, v in enumerate(row)`.'
+    solution: |
+      flat = [v for row in grid for v in row]
+      occupied = [(r, c) for r, row in enumerate(grid) for c, v in enumerate(row) if v == 1]
+  - id: u5c-ex14
+    kind: predict-output
+    difficulty: 1
+    title: Slices of a range
+    concepts: [slicing, step, negative-step]
+    prompt: |
+      What does this print?
+    starter: ""
+    tests: []
+    hints:
+      - 'Write the indices 0–9 above the values. The stop index is never included.'
+      - 'With a negative step, start at the higher index and walk down.'
+    solution: |
+      s = list(range(10, 20))
+      print(s[2:8:2])
+      print(s[-3:])
+      print(s[8:2:-2])
+      print(s[::-4])
+      print(s[5:2], s[7:100])
+  - id: u5c-ex15
+    kind: predict-output
+    difficulty: 2
+    title: Slices are new lists
+    concepts: [slicing, copy, aliasing]
+    prompt: |
+      What does this print?
+    starter: ""
+    tests: []
+    hints:
+      - 'A slice is a new list, so changing it does not change `a`.'
+      - '`b = a` is no copy at all.'
+    solution: |
+      a = [1, 2, 3, 4, 5]
+      part = a[1:3]
+      part[0] = 99
+      b = a
+      c = a[::-1]
+      b[-1] = 0
+      print(a)
+      print(part, c)
+      print(a[1:3] == part, a is b)
+  - id: u5c-ex16
+    kind: predict-output
+    difficulty: 2
+    title: Three comprehensions
+    concepts: [list-comprehension, nested-for, conditional-expression]
+    prompt: |
+      What does this print?
+    starter: ""
+    tests: []
+    hints:
+      - 'Two `for` clauses: the first is the outer loop.'
+      - '`n % 3` is 0 (falsy) for multiples of 3.'
+    solution: |
+      print([x * y for x in [1, 2] for y in [10, 20, 30]])
+      print([w[0] for w in "red green blue tan".split() if len(w) > 3])
+      print([n if n % 3 else "*" for n in range(1, 8)])
+  - id: u5c-ex17
+    kind: predict-output
+    difficulty: 3
+    title: Slicing strings
+    concepts: [slicing, strings, IndexError]
+    prompt: |
+      What does this print? If the program stops with an error, the last line of the output is the last line of the traceback (e.g. `TypeError: …`).
+    starter: ""
+    tests: []
+    hints:
+      - 'Slices clip out-of-range bounds; a single index does not.'
+    solution: |
+      word = "Robotics"
+      print(word[::-1].lower())
+      print(word[1::2], word[-4:-1])
+      print(word[10:] == "", word[:100])
+      print(word[10])
+  - id: u5c-ex18
+    kind: fix-the-bug
+    difficulty: 1
+    title: Inclusive end
+    concepts: [slicing, off-by-one]
+    prompt: |
+      A list `temps` is already defined in the test cases. Read two indices `a` and `b` and store the elements from index `a` to index `b`, **both inclusive**, in `selected` (printed automatically). One element is always missing. Fix it.
+
+      | Test | Input | Result |
+      | --- | --- | --- |
+      | `temps = [18, 19, 21, 24, 22]` | `1`<br>`3` | `[19, 21, 24]` |
+    starter: |
+      # temps is already defined (see the examples)
+      a = int(input())
+      b = int(input())
+      selected = temps[a:b]
+    tests:
+      - pre: temps = [18, 19, 21, 24, 22]
+        in: [1, 3]
+        post: print(selected)
+        out: "[19, 21, 24]"
+      - pre: temps = [18, 19, 21, 24, 22]
+        in: [0, 0]
+        post: print(selected)
+        out: "[18]"
+      - pre: temps = [18, 19, 21, 24, 22]
+        in: [2, 4]
+        post: print(selected)
+        out: "[21, 24, 22]"
+    hints:
+      - 'The stop index of a slice is exclusive.'
+      - '`temps[a:b + 1]`'
+    solution: |
+      a = int(input())
+      b = int(input())
+      selected = temps[a:b + 1]
+  - id: u5c-ex19
+    kind: fix-the-bug
+    difficulty: 1
+    title: reverse() gives nothing back
+    concepts: [reverse, None, slicing]
+    prompt: |
+      A list `path` is already defined in the test cases. `backwards` should be the path in reverse order, and `path` must stay as it was. The test prints both. Fix the program.
+
+      | Test | Result |
+      | --- | --- |
+      | `path = ["L", "U", "U"]` | `['U', 'U', 'L']`<br>`['L', 'U', 'U']` |
+    starter: |
+      # path is already defined (see the examples)
+      backwards = path.reverse()
+    tests:
+      - pre: path = ["L", "U", "U"]
+        post: |
+          print(backwards)
+          print(path)
+        out: |
+          ['U', 'U', 'L']
+          ['L', 'U', 'U']
+      - pre: path = [1, 2]
+        post: |
+          print(backwards)
+          print(path)
+        out: |
+          [2, 1]
+          [1, 2]
+    hints:
+      - '`reverse()` turns the list around in place and returns `None`.'
+      - '`path[::-1]` is a new, reversed list.'
+    solution: |
+      backwards = path[::-1]
+  - id: u5c-ex20
+    kind: fix-the-bug
+    difficulty: 2
+    title: Where does the else go?
+    concepts: [list-comprehension, conditional-expression, SyntaxError]
+    prompt: |
+      A list `values` is already defined in the test cases. `doubled` should contain twice every positive value and `0` for every other value, in the same order. The program does not start. Fix it.
+
+      | Test | Result |
+      | --- | --- |
+      | `values = [3, -1, 0, 5]` | `[6, 0, 0, 10]` |
+    starter: |
+      # values is already defined (see the examples)
+      doubled = [v * 2 for v in values if v > 0 else 0]
+    tests:
+      - pre: values = [3, -1, 0, 5]
+        post: print(doubled)
+        out: "[6, 0, 0, 10]"
+      - pre: values = [-2]
+        post: print(doubled)
+        out: "[0]"
+      - pre: values = []
+        post: print(doubled)
+        out: "[]"
+      - uses: [list-comprehension, conditional-expr]
+        msg: Still one comprehension with a conditional expression
+    hints:
+      - 'An `if` after `for` is a filter and cannot have an `else`.'
+      - 'Move the whole `v * 2 if v > 0 else 0` in front of `for`.'
+    solution: |
+      doubled = [v * 2 if v > 0 else 0 for v in values]
+  - id: u5c-ex21
+    kind: fix-the-bug
+    difficulty: 2
+    title: Row by row
+    concepts: [list-comprehension, nested-for]
+    prompt: |
+      Two whole numbers `rows` and `cols` are already defined in the test cases. `cells` should list all `(row, col)` positions **row by row**: `(0, 0), (0, 1), …` first. The elements come out in the wrong order. Fix it.
+
+      | Test | Result |
+      | --- | --- |
+      | `rows = 2`<br>`cols = 2` | `[(0, 0), (0, 1), (1, 0), (1, 1)]` |
+    starter: |
+      # rows and cols are already defined (see the examples)
+      cells = [(r, c) for c in range(cols) for r in range(rows)]
+    tests:
+      - pre: |
+          rows = 2
+          cols = 2
+        post: print(cells)
+        out: "[(0, 0), (0, 1), (1, 0), (1, 1)]"
+      - pre: |
+          rows = 1
+          cols = 3
+        post: print(cells)
+        out: "[(0, 0), (0, 1), (0, 2)]"
+      - pre: |
+          rows = 3
+          cols = 1
+        post: print(cells)
+        out: "[(0, 0), (1, 0), (2, 0)]"
+      - uses: [list-comprehension]
+        forbid: [for, while]
+        msg: Still one comprehension
+    hints:
+      - 'The first `for` clause is the outer loop; it changes slowest.'
+      - 'Swap the two `for` clauses.'
+    solution: |
+      cells = [(r, c) for r in range(rows) for c in range(cols)]
+  - id: u5c-ex22
+    kind: quiz
+    difficulty: 1
+    title: Console output of slices
+    concepts: [slicing, tuple, negative-step]
+    prompt: |
+      Type the console output of each statement, run after this code.
+    show: |
+      t = (10, 20, 30, 40, 50, 60)
+    parts:
+      - output: print(t[1:4])
+      - output: print(t[::-2])
+      - output: print(t[-2:])
+      - output: print(t[4:1:-1])
+      - output: print(t[:0], t[2:3])
+      - blank: The type of `t[2:3]` is
+        options: [int, list, tuple, str]
+        answer: [tuple]
+    explain: |
+      A slice of a tuple is a tuple, even with one element (`(30,)`) or none (`()`). `t[::-2]` starts at the last element; `t[4:1:-1]` takes indices 4, 3, 2.
+    hints:
+      - 'Number the elements 0–5 first.'
+    starter: ""
+    tests: []
+  - id: u5c-ex23
+    kind: quiz
+    difficulty: 2
+    title: Same list, other spelling
+    concepts: [list-comprehension, slicing, equivalence]
+    prompt: |
+      `nums` is a list of whole numbers. Select all expressions that give **the same list** as `[n for n in nums if n % 2 == 0]`, for every possible `nums`, without changing `nums`.
+    parts:
+      - choice: Select all that apply.
+        multi: true
+        options:
+          - "`[n for n in nums if not n % 2]`"
+          - "`nums[::2]`"
+          - "`[n if n % 2 == 0 else None for n in nums]`"
+          - "`[nums[i] for i in range(len(nums)) if nums[i] % 2 == 0]`"
+          - "`[n for n in nums if n % 2 != 1]`"
+          - "`[n * 2 for n in nums]`"
+        answer: [0, 3, 4]
+      - blank: "In `[x if x > 0 else 0 for x in a]`, the part `x if x > 0 else 0` is called a"
+        options: [conditional expression, filter, slice, generator]
+        answer: [conditional expression]
+    explain: |
+      `not n % 2` is `True` exactly for even `n`, and in Python `n % 2` is always 0 or 1 (even for negative `n`), so `!= 1` also works. `nums[::2]` takes even **positions**, not even values. The `… else None` version keeps the length of `nums` and puts `None` in place of odd numbers.
+    hints:
+      - 'A filter `if` at the end removes elements; an `if … else` in front keeps them all.'
+    starter: ""
+    tests: []
+  - id: u5c-ex24
+    kind: drill
+    combined: true
+    difficulty: 3
+    title: Moving maximum
+    concepts: [split, list-comprehension, slicing, max, validation]
+    prompt: |
+      Read whole numbers from one line, separated by `, ` (an empty line means an empty list), and then a window size `w`. Print the list of the maxima of every window of `w` neighbouring values, from left to right.
+
+      - If the list is empty, print `Empty list!`.
+      - If `w` is smaller than 1 or larger than the number of values, print `Invalid window!`.
+
+      Note: build both lists with list comprehensions; no loops outside them.
+
+      | Input | Result |
+      | --- | --- |
+      | `3, 1, 4, 1, 5`<br>`3` | `[4, 4, 5]` |
+      | `3, 1`<br>`3` | `Invalid window!` |
+    starter: |
+      line = input()
+      w = int(input())
+    tests:
+      - in: ["3, 1, 4, 1, 5", 3]
+        out: "[4, 4, 5]"
+      - in: ["3, 1", 3]
+        out: Invalid window!
+      - in: ["", 2]
+        out: Empty list!
+      - in: ["3, 1, 4", 0]
+        out: Invalid window!
+      - in: ["3, 1, 4", 1]
+        out: "[3, 1, 4]"
+      - in: ["-2, -7, -1", 3]
+        out: "[-1]"
+        msg: The window may be as long as the whole list
+      - uses: [list-comprehension, slice]
+        forbid: [for, while]
+        msg: Comprehensions and slices, no loops outside them
+    hints:
+      - '`nums = [int(x) for x in line.split(", ")] if line else []`'
+      - 'Windows start at `i = 0 … len(nums) - w`; each is `nums[i:i + w]`.'
+      - 'Check the empty list first, then the window size.'
+    solution: |
+      line = input()
+      w = int(input())
+      nums = [int(x) for x in line.split(", ")] if line else []
+      if not nums:
+          print("Empty list!")
+      elif not 1 <= w <= len(nums):
+          print("Invalid window!")
+      else:
+          print([max(nums[i:i + w]) for i in range(len(nums) - w + 1)])
+  - id: u5c-ex25
+    kind: drill
+    combined: true
+    difficulty: 3
+    title: Symmetric code
+    concepts: [list-comprehension, join, slicing, isalnum, lower]
+    prompt: |
+      Calibration codes are valid when they read the same forwards and backwards, ignoring upper/lower case and every character that is not a letter or digit. Read a code and print `Symmetric` or `Not symmetric`. If no letters or digits are left, print `Empty code`.
+
+      Note: clean the code with a list comprehension and `"".join(...)`, compare with a slice; no loops outside the comprehension.
+
+      | Input | Result |
+      | --- | --- |
+      | `Ab-3-bA` | `Symmetric` |
+      | `R2-D2` | `Not symmetric` |
+      | `--` | `Empty code` |
+    starter: |
+      code = input()
+    tests:
+      - in: [Ab-3-bA]
+        out: Symmetric
+      - in: [R2-D2]
+        out: Not symmetric
+      - in: ["--"]
+        out: Empty code
+      - in: [""]
+        out: Empty code
+      - in: [x]
+        out: Symmetric
+        msg: One character reads the same both ways
+      - in: ["No 1 x 1 on"]
+        out: Symmetric
+      - in: ["12.21x"]
+        out: Not symmetric
+      - uses: [list-comprehension, "method:join", with-step-slice]
+        forbid: [for, while]
+        msg: Comprehension, join and a reversing slice
+    hints:
+      - '`c.isalnum()` is `True` for letters and digits.'
+      - '`clean = "".join([c.lower() for c in code if c.isalnum()])`, then compare `clean == clean[::-1]`.'
+    solution: |
+      code = input()
+      clean = "".join([c.lower() for c in code if c.isalnum()])
+      if not clean:
+          print("Empty code")
+      elif clean == clean[::-1]:
+          print("Symmetric")
+      else:
+          print("Not symmetric")
