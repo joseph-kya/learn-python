@@ -10,7 +10,7 @@ The main exam is won on paper. Joseph loses points by not seeing the approach, m
 **Choose the approach, solve on paper, type each part's final answer, get an honest check.**
 
 ## The item: a twin
-A **twin** is a freshly written problem with the same skill and the same kind of steps as one sheet problem, but new numbers, context and wording. Each part has one answer box:
+A **twin** keeps its sheet problem's **structure, phrasing and notation** and changes **only the numbers**. The setting changes only where the new numbers need it to stay plausible. The exam probably uses the sheets' style, so twins train exactly that. Each part has one answer box:
 - a number with a unit (`19.1 kN`)
 - an expression in the listed symbols (`v0^2/(2*a0)`)
 - a vector in components
@@ -47,7 +47,7 @@ Moodle calls Set 04 "sheet 3"; there is no separate Set 03. New sheets are added
 - The sheets print their own final answers.
 - Set 04 marks some problems for class (Class) or video (V).
 
-Twins still never show a sheet's answers or solutions; a twin's worked solution covers only its own numbers.
+Twins still never show a sheet's answers or solutions; a twin's worked solution is for the twin's own numbers only.
 
 **In the site**, twins are grouped by sheet ("Sheet 1: 18/27 twins solved, 12 independent"). Each names the problem it mirrors ("twin of Set 01 / 16"), so he can try the original on paper next. Plan: **one twin per problem, 76 in all.** 72 are fully auto-checked; 4 have a self-check part.
 
@@ -69,7 +69,7 @@ Twins still never show a sheet's answers or solutions; a twin's worked solution 
 ## Kept, cut, out of scope
 - **Kept:** numbers with units, expressions, vectors, units-first checks, randomised numbers, the force checklist. Intermediate steps are checked only per part, since routes differ.
 - **Cut:** an FBD canvas, simulations and sliders, spaced formula review (Anki covers it).
-- **Out of scope:** AI grading or tutoring, accounts, and copying sheet problems, answers or tutorial solutions. The table below describes skills only.
+- **Out of scope:** AI grading or tutoring, accounts, and showing a sheet's own numbers, answers or tutorial solutions. Twins mirror the wording, never the results. The table below describes skills only.
 
 ## Where it lives
 **Same site, second course**, reusing about 80 % of the code (progress, sync, hints and gate, Review, mobile layout), with its own answer schema, screen and per-sheet progress.
