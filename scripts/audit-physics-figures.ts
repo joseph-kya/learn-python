@@ -55,6 +55,7 @@ function checkGraph(id: string, svg: string, p: P) {
 function checkModels(id: string, models: string[], p: P) {
   if (id !== "p01-t03" && id !== "p01-t04") return 0;
   const [first, second] = models.join("").match(/<svg[\s\S]*?<\/svg>/g) ?? [];
+  assert.ok(first && second, "expected two model graphs");
   const bike = id === "p01-t03";
   const xMax = bike ? p.t2 * 1.05 : p.T * 1.06;
   const end = bike ? p.t2 : p.T;
@@ -84,7 +85,7 @@ function checkModels(id: string, models: string[], p: P) {
 }
 
 const browser = await chromium.launch();
-const evidence: { id: string; seed: number; count: number; clipped: string[] }[] = [];
+const evidence: { id: string; seed: number; p: P; count: number; clipped: string[] }[] = [];
 let modelsChecked = 0;
 try {
   const page = await browser.newPage({ viewport: { width: 360, height: 780 }, colorScheme: "light" });
