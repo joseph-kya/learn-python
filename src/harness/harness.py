@@ -449,7 +449,7 @@ def _check_all():
                 submission = expected_output(json.dumps(ex))
             if ex["kind"] == "quiz":
                 submission = json.dumps(quiz_answers(ex)) if which == "solution" else "{}"
-            signal.setitimer(signal.ITIMER_REAL, 3)
+            signal.setitimer(signal.ITIMER_REAL, 1.5)
             try:
                 results = _check(ex, submission)
                 row[which] = {

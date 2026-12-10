@@ -74,7 +74,7 @@ exercises:
     prompt: |
       Define the constant `ABSOLUTE_ZERO = -273.15` (degrees Celsius). Read a temperature in degrees Celsius and print it in kelvin, which is the Celsius value minus `ABSOLUTE_ZERO`.
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `0` | `Kelvin: 273.15` |
       | `100` | `Kelvin: 373.15` |
@@ -164,7 +164,7 @@ exercises:
     prompt: |
       Read a duration in whole seconds and print it as minutes and remaining seconds.
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `135` | `Minutes: 2`<br>`Seconds: 15` |
     starter: |
@@ -201,7 +201,7 @@ exercises:
     prompt: |
       Read a mission time in whole seconds and print hours, minutes and seconds on one line.
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `7509` | `2 h 5 min 9 s` |
       | `59` | `0 h 0 min 59 s` |
@@ -240,7 +240,7 @@ exercises:
     prompt: |
       Read two whole numbers `a` and `b` (one per line, `b` is not 0). Print three lines: `a // b`, then `a / b` with the decimals **cut off** (use `int()`), then `a % b`.
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `17`<br>`5` | `3`<br>`3`<br>`2` |
       | `-7`<br>`2` | `-4`<br>`-3`<br>`1` |
@@ -287,7 +287,7 @@ exercises:
     prompt: |
       A motor controller reports one status number. Its lower 4 bits are the speed level, the bits above that are the error code. Read the number and print both, using `&` and `>>`.
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `43` | `Speed level: 11`<br>`Error code: 2` |
 
@@ -329,7 +329,7 @@ exercises:
     prompt: |
       Read three decimal numbers `x`, `y`, `z` and print whether `x + y` equals `z`. Because floats are inexact, count them as equal when the difference is smaller than `1e-9`. Use `abs(…)` for the absolute value.
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `0.1`<br>`0.2`<br>`0.3` | `Equal: True` |
       | `0.1`<br>`0.2`<br>`0.31` | `Equal: False` |
@@ -368,7 +368,7 @@ exercises:
       - `Needs help?` — when both are true
       - `Any warning?` — when at least one is true
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `0`<br>`1` | `Can drive? False`<br>`Needs help? False`<br>`Any warning? True` |
     starter: |
@@ -411,7 +411,7 @@ exercises:
     prompt: |
       Read a decimal number. Print its whole part (cut off the decimals) and the number doubled.
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `3.7` | `Whole part: 3`<br>`Doubled: 7.4` |
     starter: |
@@ -508,7 +508,7 @@ exercises:
     prompt: |
       Read a speed. If the line is empty, use the default speed `10`. Write it in one line with `or`, as in the VO's "tricky default value".
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `25` | `Speed: 25` |
       | *(empty line)* | `Speed: 10` |
@@ -616,7 +616,7 @@ exercises:
     prompt: |
       Read a payload weight in kg and print it doubled. The program crashes for `2.5`. Fix it.
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `2.5` | `Twice: 5.0` |
       | `4` | `Twice: 8.0` |
@@ -645,7 +645,7 @@ exercises:
     prompt: |
       Read the number of laps and print a message. Fix the `TypeError`.
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `5` | `Laps done: 5!` |
     starter: |
@@ -672,7 +672,7 @@ exercises:
     prompt: |
       Read three sensor readings (whole numbers) and print their average. Fix the calculation.
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `3`<br>`4`<br>`5` | `Average: 4.0` |
     starter: |
@@ -713,7 +713,7 @@ exercises:
       2. the travel time in whole hours and minutes; compute the total minutes as `int(distance_km / speed * 60)` (cut off), then split them
       3. whether the trip is short: less than 1 hour **and** at most 10 km
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `12500`<br>`6` | `Distance: 12.5 km`<br>`Time: 2 h 5 min`<br>`Short trip? False` |
       | `3000`<br>`4.5` | `Distance: 3.0 km`<br>`Time: 0 h 40 min`<br>`Short trip? True` |
@@ -773,7 +773,7 @@ exercises:
       - `Rover may go out?` — not raining, temperature from 0 to 35 inclusive (write it as one chained comparison), and humidity below 90
       - `Stay in the garage?` — raining, or temperature above 35
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `28.5`<br>`75`<br>`0` | `Above 25 degrees? True`<br>`Humid? True`<br>`Rover may go out? True`<br>`Stay in the garage? False` |
     starter: ""

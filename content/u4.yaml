@@ -1,8 +1,1155 @@
 id: u4
-number: "x"
-title: stub
-short: stub
-vaultRef: stub
-summary: stub
-examples: []
-exercises: []
+number: "4"
+title: Control structures I
+short: Control structures
+vaultRef: 4 Control Structures I
+summary: |
+  `if condition:` runs its indented body only when the condition is true; `else:` catches the rest. For several cases write `if … elif … elif … else`: Python tests the conditions **top to bottom and runs only the first true branch**, so order matters (put the most specific case first, the invalid case last). When you choose by **value**, `match` is the clearer tool: each `case 1:` compares with one value, `case 1 | 2:` with several, and `case _:` catches everything else. Inside an expression, `x if condition else y` picks one of two values.
+
+  `while condition:` repeats while the condition holds and may run zero times. Something in the body must eventually make the condition false, or the loop never ends (the site stops it after 5 seconds; the Stop button ends it at once). `for i in range(start, stop, step):` counts for you: `stop` is **not** included, `range(n)` is `0 … n-1`, a negative step counts down. A loop that reads until an empty line is a common exam task: `while (line := input()) != "":`.
+
+  `break` leaves the innermost loop at once, `continue` skips to the next pass. A loop's `else:` part runs only if the loop ended normally, not through `break`, which answers "did I find it?". `assert condition, "message"` stops the program when something that must be true is false (never use it to check user input). `pass` does nothing where a statement is required.
+examples:
+  - title: if / elif / else, first true branch wins
+    stdin: |
+      72
+    code: |
+      level = int(input())
+      if level < 0 or level > 100:
+          print("Input is invalid!")
+      elif level >= 80:
+          print("Full")
+      elif level >= 20:
+          print("Medium")
+      else:
+          print("Low")
+  - title: match by value
+    code: |
+      command = "L"
+      match command:
+          case "F":
+              print("forward")
+          case "L" | "R":
+              print("turn")
+          case _:
+              print("unknown")
+  - title: while, for and break
+    code: |
+      n = 5
+      factorial = 1
+      for i in range(2, n + 1):
+          factorial *= i
+      print(n, "! =", factorial)
+
+      x = 1
+      while True:
+          x *= 3
+          if x > 100:
+              break
+      print("first power of 3 above 100:", x)
+exercises:
+  - id: u4-ex01
+    kind: drill
+    difficulty: 2
+    title: Battery level
+    concepts: [if, elif, ranges]
+    prompt: |
+      A battery level is read from the console as an integer. Using an `if` statement, print the class of the level according to the table. All boundaries are inclusive. If the level is out of range, print `Input is invalid!`.
+
+      | Level | Output |
+      | --- | --- |
+      | 0–19 | `Low` |
+      | 20–79 | `Medium` |
+      | 80–100 | `Full` |
+
+      | Input | Result |
+      | --- | --- |
+      | `19` | `Low` |
+      | `101` | `Input is invalid!` |
+    starter: |
+      level = int(input())  # battery level from the console
+    tests:
+      - in: [19]
+        out: Low
+      - in: [20]
+        out: Medium
+        msg: "Boundary: 20 is Medium"
+      - in: [79]
+        out: Medium
+      - in: [80]
+        out: Full
+      - in: [100]
+        out: Full
+      - in: [0]
+        out: Low
+      - in: [101]
+        out: Input is invalid!
+      - in: [-1]
+        out: Input is invalid!
+    hints:
+      - Check the invalid case first, or last with `else`. Both work if the other conditions are exact.
+      - 'A chained comparison reads like the table: `0 <= level <= 19`.'
+    solution: |
+      level = int(input())  # battery level from the console
+      if 0 <= level <= 19:
+          print("Low")
+      elif 20 <= level <= 79:
+          print("Medium")
+      elif 80 <= level <= 100:
+          print("Full")
+      else:
+          print("Input is invalid!")
+  - id: u4-ex02
+    kind: drill
+    difficulty: 1
+    title: Which side is the locker on?
+    concepts: [if, else, modulo]
+    prompt: |
+      In a robot depot, odd locker numbers are on the left, even ones on the right. Read a locker number and print which side it is on.
+
+      | Input | Result |
+      | --- | --- |
+      | `7` | `Locker 7 is on the left side!` |
+      | `12` | `Locker 12 is on the right side!` |
+    starter: |
+      number = int(input())  # locker number
+    tests:
+      - in: [7]
+        out: Locker 7 is on the left side!
+      - in: [12]
+        out: Locker 12 is on the right side!
+      - in: [0]
+        out: Locker 0 is on the right side!
+      - in: [1]
+        out: Locker 1 is on the left side!
+    hints:
+      - '`number % 2 == 0` is true for even numbers.'
+      - 'An f-string builds the line: `f"Locker {number} is on the left side!"`'
+    solution: |
+      number = int(input())  # locker number
+      if number % 2 == 0:
+          print(f"Locker {number} is on the right side!")
+      else:
+          print(f"Locker {number} is on the left side!")
+  - id: u4-ex03
+    kind: drill
+    difficulty: 2
+    title: Drive commands
+    concepts: [match, strings]
+    prompt: |
+      A one-letter drive command is read from the console. Using the `match` statement, print the action according to the table. Any other input prints `Unknown command!`.
+
+      | Command | Output |
+      | --- | --- |
+      | `F` | `Moving forward` |
+      | `B` | `Moving backward` |
+      | `L` | `Turning left` |
+      | `R` | `Turning right` |
+
+      Note: the use of the match statement is necessary; no other branching structures are allowed in this task.
+    starter: |
+      command = input()  # one letter
+    tests:
+      - in: [F]
+        out: Moving forward
+      - in: [B]
+        out: Moving backward
+      - in: [L]
+        out: Turning left
+      - in: [R]
+        out: Turning right
+      - in: [f]
+        out: Unknown command!
+        msg: Lower case is not a command
+      - in: [X]
+        out: Unknown command!
+      - uses: [match]
+        forbid: [if, conditional-expr]
+        msg: Uses match and no other branching
+    hints:
+      - 'Each `case "F":` compares with one value; the cases are strings.'
+      - '`case _:` catches everything else.'
+    solution: |
+      command = input()  # one letter
+      match command:
+          case "F":
+              print("Moving forward")
+          case "B":
+              print("Moving backward")
+          case "L":
+              print("Turning left")
+          case "R":
+              print("Turning right")
+          case _:
+              print("Unknown command!")
+  - id: u4-ex04
+    kind: drill
+    difficulty: 2
+    title: Charging slots
+    concepts: [match, or-pattern]
+    prompt: |
+      A charging station has six numbered slots. Read a slot number and, using `match` with **or-patterns** (`case 1 | 2:`), print what kind of slot it is. Other numbers print `No such slot!`.
+
+      | Slot | Output |
+      | --- | --- |
+      | 1, 2, 3 | `Fast charger` |
+      | 4, 5 | `Slow charger` |
+      | 6 | `Service bay` |
+
+      Note: the use of the match statement is necessary.
+    starter: |
+      slot = int(input())  # slot number
+    tests:
+      - in: [1]
+        out: Fast charger
+      - in: [3]
+        out: Fast charger
+      - in: [4]
+        out: Slow charger
+      - in: [5]
+        out: Slow charger
+      - in: [6]
+        out: Service bay
+      - in: [0]
+        out: No such slot!
+      - in: [7]
+        out: No such slot!
+      - uses: [match, or-pattern]
+        forbid: [if]
+        msg: Uses match with an or-pattern, no if
+    hints:
+      - '`case 1 | 2 | 3:` matches any of the three values.'
+    solution: |
+      slot = int(input())  # slot number
+      match slot:
+          case 1 | 2 | 3:
+              print("Fast charger")
+          case 4 | 5:
+              print("Slow charger")
+          case 6:
+              print("Service bay")
+          case _:
+              print("No such slot!")
+  - id: u4-ex05
+    kind: drill
+    difficulty: 2
+    title: From match to if
+    concepts: [match, if, elif, rewrite]
+    prompt: |
+      Convert the given `match` statement into an equivalent `if`-`elif`-`else` statement. The output must stay exactly the same; `match` is not allowed in your answer.
+
+      ```python
+      light = input()
+      match light:
+          case "red":
+              print("Stop")
+          case "yellow" | "amber":
+              print("Wait")
+          case "green":
+              print("Go")
+          case _:
+              print("Broken light!")
+      ```
+    starter: |
+      light = input()  # colour of the traffic light
+    tests:
+      - in: [red]
+        out: Stop
+      - in: [yellow]
+        out: Wait
+      - in: [amber]
+        out: Wait
+      - in: [green]
+        out: Go
+      - in: [blue]
+        out: Broken light!
+      - in: [Red]
+        out: Broken light!
+        msg: Case matters
+      - uses: [elif]
+        forbid: [match]
+        msg: Uses if/elif/else, not match
+    hints:
+      - '`case "yellow" | "amber":` becomes `light == "yellow" or light == "amber"`.'
+      - '`case _:` becomes the final `else:`.'
+    solution: |
+      light = input()  # colour of the traffic light
+      if light == "red":
+          print("Stop")
+      elif light == "yellow" or light == "amber":
+          print("Wait")
+      elif light == "green":
+          print("Go")
+      else:
+          print("Broken light!")
+  - id: u4-ex06
+    kind: drill
+    difficulty: 1
+    title: The larger reading
+    concepts: [conditional-expression]
+    prompt: |
+      Read two whole numbers and print the larger one. Use a **conditional expression** (`x if condition else y`), no `if` statement.
+
+      | Input | Result |
+      | --- | --- |
+      | `4`<br>`9` | `Larger: 9` |
+    starter: |
+      a = int(input())
+      b = int(input())
+    tests:
+      - in: [4, 9]
+        out: "Larger: 9"
+      - in: [9, 4]
+        out: "Larger: 9"
+      - in: [-3, -8]
+        out: "Larger: -3"
+      - in: [5, 5]
+        out: "Larger: 5"
+      - uses: [conditional-expr]
+        forbid: [if, call:max]
+        msg: Uses a conditional expression (no if statement, no max)
+    hints:
+      - '`larger = a if a > b else b`'
+    solution: |
+      a = int(input())
+      b = int(input())
+      larger = a if a > b else b
+      print("Larger:", larger)
+  - id: u4-ex07
+    kind: drill
+    difficulty: 1
+    title: Countdown
+    concepts: [while]
+    prompt: |
+      Read a whole number `n`. Using a `while` loop, print the numbers from `n` down to 1, one per line, then `Liftoff!`. For `n` ≤ 0 only `Liftoff!` is printed.
+
+      | Input | Result |
+      | --- | --- |
+      | `3` | `3`<br>`2`<br>`1`<br>`Liftoff!` |
+    starter: |
+      n = int(input())  # read n from the console
+    tests:
+      - in: [3]
+        out: |
+          3
+          2
+          1
+          Liftoff!
+      - in: [1]
+        out: |
+          1
+          Liftoff!
+      - in: [0]
+        out: Liftoff!
+        msg: The loop body runs zero times
+      - in: [-4]
+        out: Liftoff!
+      - uses: [while]
+        msg: Uses a while loop
+    hints:
+      - 'Condition `n > 0`; inside: print, then `n -= 1`.'
+    solution: |
+      n = int(input())  # read n from the console
+      while n > 0:
+          print(n)
+          n -= 1
+      print("Liftoff!")
+  - id: u4-ex08
+    kind: drill
+    difficulty: 1
+    title: Sum with for
+    concepts: [for, range, accumulator]
+    prompt: |
+      Read a whole number `n` and use a `for` loop over `range` to add up 1 + 2 + … + n. For `n` < 1 the sum is 0.
+
+      | Input | Result |
+      | --- | --- |
+      | `4` | `Sum: 10` |
+    starter: |
+      n = int(input())  # read n from the console
+      total = 0
+    tests:
+      - in: [4]
+        out: "Sum: 10"
+      - in: [1]
+        out: "Sum: 1"
+      - in: [100]
+        out: "Sum: 5050"
+      - in: [0]
+        out: "Sum: 0"
+      - uses: [for]
+        msg: Uses a for loop
+    hints:
+      - '`range(1, n + 1)` includes n.'
+      - 'Inside the loop: `total += i`.'
+    solution: |
+      n = int(input())  # read n from the console
+      total = 0
+      for i in range(1, n + 1):
+          total += i
+      print("Sum:", total)
+  - id: u4-ex09
+    kind: drill
+    difficulty: 2
+    title: Digits of a serial number
+    concepts: [while, modulo, floor-division]
+    prompt: |
+      Read a non-negative whole number (a serial number). Using a `while` loop with `% 10` and `// 10`, print how many digits it has and the sum of its digits. Negative input prints `Invalid input!`.
+
+      | Input | Result |
+      | --- | --- |
+      | `4095` | `Digits: 4`<br>`Digit sum: 18` |
+      | `0` | `Digits: 1`<br>`Digit sum: 0` |
+    starter: |
+      number = int(input())  # serial number
+    tests:
+      - in: [4095]
+        out: |
+          Digits: 4
+          Digit sum: 18
+      - in: [0]
+        out: |
+          Digits: 1
+          Digit sum: 0
+        msg: "0 has one digit"
+      - in: [7]
+        out: |
+          Digits: 1
+          Digit sum: 7
+      - in: [100000]
+        out: |
+          Digits: 6
+          Digit sum: 1
+      - in: [-12]
+        out: Invalid input!
+      - uses: [while]
+        forbid: [call:str, call:len]
+        msg: Works with arithmetic in a while loop, not with str() or len()
+    hints:
+      - '`number % 10` is the last digit, `number // 10` removes it.'
+      - '0 needs care: a loop `while number > 0` runs zero times for it. Treat it before the loop, or count at least one digit.'
+    solution: |
+      number = int(input())  # serial number
+      if number < 0:
+          print("Invalid input!")
+      else:
+          digits = 0
+          digit_sum = 0
+          while True:
+              digit_sum += number % 10
+              number //= 10
+              digits += 1
+              if number == 0:
+                  break
+          print("Digits:", digits)
+          print("Digit sum:", digit_sum)
+  - id: u4-ex10
+    kind: drill
+    difficulty: 2
+    title: Battery drain
+    concepts: [while, print-end]
+    prompt: |
+      Read a start level and the drain per hour (both whole numbers, drain > 0). Using a `while` loop, print the battery levels hour by hour in one line, separated by a space, as long as the level is not negative.
+
+      Note: don't worry about a space after the last number.
+
+      | Input | Result |
+      | --- | --- |
+      | `50`<br>`15` | `50 35 20 5` |
+      | `30`<br>`10` | `30 20 10 0` |
+    starter: |
+      level = int(input())  # start level
+      drain = int(input())  # drain per hour
+    tests:
+      - in: [50, 15]
+        out: 50 35 20 5
+      - in: [30, 10]
+        out: 30 20 10 0
+        msg: 0 is still printed
+      - in: [5, 7]
+        out: "5"
+      - in: [100, 25]
+        out: 100 75 50 25 0
+      - uses: [while]
+        msg: Uses a while loop
+    hints:
+      - '`print(level, end=" ")` keeps the output on one line.'
+      - 'Loop while `level >= 0`, subtract `drain` after printing.'
+    solution: |
+      level = int(input())  # start level
+      drain = int(input())  # drain per hour
+      while level >= 0:
+          print(level, end=" ")
+          level -= drain
+      print()
+  - id: u4-ex11
+    kind: drill
+    difficulty: 2
+    title: Charge log
+    concepts: [while, walrus, input-loop]
+    prompt: |
+      A robot logs how many minutes it charged, one whole number per line. The log ends with an empty line. Read all values and print how many there were, their total and the highest value. If the first line is already empty, print `No readings!`.
+
+      Note: the program prints no prompt text.
+
+      | Input | Result |
+      | --- | --- |
+      | `12`<br>`30`<br>`10`<br>*(empty line)* | `Readings: 3`<br>`Total: 52`<br>`Highest: 30` |
+    starter: ""
+    tests:
+      - in: [12, 30, 10, ""]
+        out: |
+          Readings: 3
+          Total: 52
+          Highest: 30
+      - in: [5, ""]
+        out: |
+          Readings: 1
+          Total: 5
+          Highest: 5
+      - in: [""]
+        out: No readings!
+        msg: An empty log
+      - in: [0, 0, ""]
+        out: |
+          Readings: 2
+          Total: 0
+          Highest: 0
+        msg: Zeros are valid readings
+    hints:
+      - '`while (line := input()) != "":` reads until the empty line.'
+      - 'Start `highest` with the first value, or keep a counter and compare only when the count is above 0.'
+    solution: |
+      count = 0
+      total = 0
+      highest = 0
+      while (line := input()) != "":
+          value = int(line)
+          if count == 0 or value > highest:
+              highest = value
+          count += 1
+          total += value
+      if count == 0:
+          print("No readings!")
+      else:
+          print("Readings:", count)
+          print("Total:", total)
+          print("Highest:", highest)
+  - id: u4-ex12
+    kind: drill
+    difficulty: 2
+    title: Temperature alarm
+    concepts: [while, break, input-loop]
+    prompt: |
+      First read an alarm threshold, then temperature readings (whole numbers) until an empty line. As soon as a reading is **above** the threshold, print its position (counting from 1) and value, and stop reading with `break`. If no reading is too hot, print `No alarm.`
+
+      | Input | Result |
+      | --- | --- |
+      | `80`<br>`75`<br>`79`<br>`87`<br>`90`<br>*(empty line)* | `Alarm at reading 3: 87` |
+      | `80`<br>`80`<br>*(empty line)* | `No alarm.` |
+    starter: |
+      threshold = int(input())  # alarm threshold
+    tests:
+      - in: [80, 75, 79, 87, 90, ""]
+        out: "Alarm at reading 3: 87"
+      - in: [80, 80, ""]
+        out: No alarm.
+        msg: Equal to the threshold is not above it
+      - in: [50, 51, ""]
+        out: "Alarm at reading 1: 51"
+      - in: [50, ""]
+        out: No alarm.
+      - uses: [break]
+        msg: Stops with break
+    hints:
+      - 'Keep a counter of readings. Inside the loop: `if value > threshold:` print and `break`.'
+      - 'A flag (`alarm = False`), or a `while … else`, tells you after the loop whether it ended by `break`.'
+    solution: |
+      threshold = int(input())  # alarm threshold
+      position = 0
+      while (line := input()) != "":
+          position += 1
+          value = int(line)
+          if value > threshold:
+              print(f"Alarm at reading {position}: {value}")
+              break
+      else:
+          print("No alarm.")
+  - id: u4-ex13
+    kind: drill
+    difficulty: 2
+    title: Skip the glitches
+    concepts: [for, continue, average]
+    prompt: |
+      Read a count `n`, then `n` humidity readings (whole numbers). Readings outside 0–100 are sensor glitches: skip them with `continue`. Print the number of valid readings and their average. If there is no valid reading, print `No valid readings!`.
+
+      | Input | Result |
+      | --- | --- |
+      | `4`<br>`40`<br>`120`<br>`60`<br>`-5` | `Valid: 2`<br>`Average: 50.0` |
+    starter: |
+      n = int(input())  # number of readings
+    tests:
+      - in: [4, 40, 120, 60, -5]
+        out: |
+          Valid: 2
+          Average: 50.0
+      - in: [3, 0, 100, 50]
+        out: |
+          Valid: 3
+          Average: 50.0
+        msg: 0 and 100 are valid
+      - in: [2, 101, -1]
+        out: No valid readings!
+      - in: [0]
+        out: No valid readings!
+      - in: [1, 33]
+        out: |
+          Valid: 1
+          Average: 33.0
+      - uses: [continue]
+        msg: Skips glitches with continue
+    hints:
+      - 'Read each reading inside a `for _ in range(n):` loop.'
+      - '`if not 0 <= value <= 100: continue`, then count and add.'
+    solution: |
+      n = int(input())  # number of readings
+      valid = 0
+      total = 0
+      for _ in range(n):
+          value = int(input())
+          if not 0 <= value <= 100:
+              continue
+          valid += 1
+          total += value
+      if valid == 0:
+          print("No valid readings!")
+      else:
+          print("Valid:", valid)
+          print("Average:", total / valid)
+  - id: u4-ex14
+    kind: drill
+    difficulty: 2
+    title: Find the tag
+    concepts: [for, break, for-else]
+    prompt: |
+      A scanner reads a wanted tag number, then exactly 5 tag numbers it sees, one per line. Print the position (1–5) of the first matching tag and stop reading. If none matches, print `Not found!`. Use `for … else`.
+
+      | Input | Result |
+      | --- | --- |
+      | `42`<br>`17`<br>`42`<br>`8`<br>`42`<br>`3` | `Found at position 2` |
+    starter: |
+      wanted = int(input())  # the tag we look for
+    tests:
+      - in: [42, 17, 42, 8, 42, 3]
+        out: Found at position 2
+      - in: [5, 1, 2, 3, 4, 5]
+        out: Found at position 5
+        msg: The last position
+      - in: [9, 9, 1, 1, 1, 1]
+        out: Found at position 1
+      - in: [7, 1, 2, 3, 4, 5]
+        out: Not found!
+      - uses: [for-else, break]
+        msg: Uses for … else with break
+    hints:
+      - '`for position in range(1, 6):` reads one tag per pass.'
+      - 'The `else:` of the for loop runs only when no `break` happened.'
+    solution: |
+      wanted = int(input())  # the tag we look for
+      for position in range(1, 6):
+          tag = int(input())
+          if tag == wanted:
+              print("Found at position", position)
+              break
+      else:
+          print("Not found!")
+  - id: u4-ex15
+    kind: drill
+    difficulty: 2
+    title: Grid of products
+    concepts: [nested-loops, for, print-end]
+    prompt: |
+      Read a whole number `n` and print an `n × n` table: row `i`, column `j` holds `i * j` (both from 1). Numbers in a row are separated by one space. For `n` < 1 print `Invalid input!`.
+
+      | Input | Result |
+      | --- | --- |
+      | `3` | `1 2 3`<br>`2 4 6`<br>`3 6 9` |
+    starter: |
+      n = int(input())  # size of the table
+    tests:
+      - in: [3]
+        out: |
+          1 2 3
+          2 4 6
+          3 6 9
+      - in: [1]
+        out: "1"
+      - in: [4]
+        out: |
+          1 2 3 4
+          2 4 6 8
+          3 6 9 12
+          4 8 12 16
+      - in: [0]
+        out: Invalid input!
+      - uses: [for]
+        msg: Uses for loops
+    hints:
+      - 'Two loops: the outer one for rows, the inner one for columns.'
+      - '`print(i * j, end=" ")` inside, `print()` after the inner loop.'
+    solution: |
+      n = int(input())  # size of the table
+      if n < 1:
+          print("Invalid input!")
+      else:
+          for i in range(1, n + 1):
+              for j in range(1, n + 1):
+                  print(i * j, end=" ")
+              print()
+  - id: u4-ex16
+    kind: predict-output
+    difficulty: 1
+    title: First true branch
+    concepts: [if, elif, conditional-expression]
+    prompt: |
+      What does this print?
+    starter: ""
+    tests: []
+    hints:
+      - 'Only the first true branch of an `if`/`elif` chain runs, even if a later one is true too.'
+    solution: |
+      t = 30
+      if t > 10:
+          print("warm")
+      elif t > 25:
+          print("hot")
+      else:
+          print("cold")
+      print("hot" if t > 25 else "not hot")
+  - id: u4-ex17
+    kind: predict-output
+    difficulty: 2
+    title: Halve or triple
+    concepts: [while, trace]
+    prompt: |
+      What does this print?
+    starter: ""
+    tests: []
+    hints:
+      - 'Write down n after each pass: 6 → 3 → …'
+      - 'n goes 6, 3, 10, 5, 16, 8, 4, 2, 1.'
+    solution: |
+      n = 6
+      steps = 0
+      while n != 1:
+          if n % 2 == 0:
+              n = n // 2
+          else:
+              n = 3 * n + 1
+          steps += 1
+      print(steps, n)
+  - id: u4-ex18
+    kind: predict-output
+    difficulty: 2
+    title: continue and break
+    concepts: [for, break, continue]
+    prompt: |
+      What does this print? (`end=" "` keeps the output on one line.)
+    starter: ""
+    tests: []
+    hints:
+      - '`continue` skips the rest of this pass; `break` ends the loop.'
+      - 'Multiples of 4 are skipped. The loop ends at the first i above 6 that is not skipped.'
+    solution: |
+      for i in range(1, 12):
+          if i % 4 == 0:
+              continue
+          if i > 6:
+              break
+          print(i, end=" ")
+      print("done")
+  - id: u4-ex19
+    kind: predict-output
+    difficulty: 3
+    title: When else runs
+    concepts: [for-else, while-else]
+    prompt: |
+      What does this print?
+    starter: ""
+    tests: []
+    hints:
+      - '`range(7, 12, 2)` is 7, 9, 11. Is any of them divisible by 5?'
+      - 'The `else` of a loop runs when the loop was not left by `break`. k goes 3, 1, -1.'
+    solution: |
+      for n in range(7, 12, 2):
+          if n % 5 == 0:
+              print("found", n)
+              break
+          print(n, end=" ")
+      else:
+          print("none found")
+      k = 3
+      while k > 0:
+          k -= 2
+      else:
+          print("k is", k)
+  - id: u4-ex20
+    kind: fix-the-bug
+    difficulty: 1
+    title: Always driving
+    concepts: [or, comparison]
+    prompt: |
+      Commands `1` and `2` mean drive, everything else means stop. The program drives for every input. Fix the condition.
+
+      | Input | Result |
+      | --- | --- |
+      | `2` | `Drive` |
+      | `5` | `Stop` |
+    starter: |
+      cmd = int(input())
+      if cmd == 1 or 2:
+          print("Drive")
+      else:
+          print("Stop")
+    tests:
+      - in: [1]
+        out: Drive
+      - in: [2]
+        out: Drive
+      - in: [5]
+        out: Stop
+      - in: [0]
+        out: Stop
+    hints:
+      - '`cmd == 1 or 2` is read as `(cmd == 1) or 2`. What is `bool(2)`?'
+      - '`cmd == 1 or cmd == 2`'
+    solution: |
+      cmd = int(input())
+      if cmd == 1 or cmd == 2:
+          print("Drive")
+      else:
+          print("Stop")
+  - id: u4-ex21
+    kind: fix-the-bug
+    difficulty: 2
+    title: Speed classes
+    concepts: [elif, order]
+    prompt: |
+      The program should print `Standing` for speed 0, `Slow` for 1–50, `Fast` for 51–100 and `Too fast!` above 100. Negative speeds print `Input is invalid!`. It prints `Slow` far too often. Fix it.
+
+      | Input | Result |
+      | --- | --- |
+      | `30` | `Slow` |
+      | `120` | `Too fast!` |
+    starter: |
+      speed = int(input())
+      if speed > 0:
+          print("Slow")
+      elif speed > 50:
+          print("Fast")
+      elif speed > 100:
+          print("Too fast!")
+      elif speed == 0:
+          print("Standing")
+      else:
+          print("Input is invalid!")
+    tests:
+      - in: [30]
+        out: Slow
+      - in: [50]
+        out: Slow
+      - in: [51]
+        out: Fast
+      - in: [100]
+        out: Fast
+      - in: [120]
+        out: Too fast!
+      - in: [0]
+        out: Standing
+      - in: [-3]
+        out: Input is invalid!
+    hints:
+      - 'Which branch runs for 120? The first true condition wins.'
+      - 'Test the largest threshold first: `> 100`, then `> 50`, then `> 0`.'
+    solution: |
+      speed = int(input())
+      if speed > 100:
+          print("Too fast!")
+      elif speed > 50:
+          print("Fast")
+      elif speed > 0:
+          print("Slow")
+      elif speed == 0:
+          print("Standing")
+      else:
+          print("Input is invalid!")
+  - id: u4-ex22
+    kind: fix-the-bug
+    difficulty: 1
+    title: Inclusive means inclusive
+    concepts: [comparison, boundaries]
+    prompt: |
+      The motor may run at temperatures from 10 to 30 degrees, **both inclusive**. Fix the boundary bug.
+
+      | Input | Result |
+      | --- | --- |
+      | `10` | `Motor on` |
+      | `31` | `Too hot or too cold!` |
+    starter: |
+      temp = int(input())
+      if 10 < temp < 30:
+          print("Motor on")
+      else:
+          print("Too hot or too cold!")
+    tests:
+      - in: [10]
+        out: Motor on
+      - in: [30]
+        out: Motor on
+      - in: [20]
+        out: Motor on
+      - in: [9]
+        out: Too hot or too cold!
+      - in: [31]
+        out: Too hot or too cold!
+    hints:
+      - 'Inclusive boundaries need `<=`.'
+    solution: |
+      temp = int(input())
+      if 10 <= temp <= 30:
+          print("Motor on")
+      else:
+          print("Too hot or too cold!")
+  - id: u4-ex23
+    kind: fix-the-bug
+    difficulty: 2
+    title: It never stops
+    concepts: [while, endless-loop]
+    prompt: |
+      The program should add up 1 + 2 + … + n. It never finishes. Press **Stop** after trying it, then fix it.
+
+      | Input | Result |
+      | --- | --- |
+      | `4` | `10` |
+    starter: |
+      n = int(input())
+      i = 1
+      total = 0
+      while i <= n:
+          total += i
+      print(total)
+    tests:
+      - in: [4]
+        out: "10"
+      - in: [1]
+        out: "1"
+      - in: [0]
+        out: "0"
+    hints:
+      - 'Which variable in the condition changes inside the loop?'
+      - 'Add `i += 1` to the loop body.'
+    solution: |
+      n = int(input())
+      i = 1
+      total = 0
+      while i <= n:
+          total += i
+          i += 1
+      print(total)
+  - id: u4-ex24
+    kind: drill
+    combined: true
+    difficulty: 3
+    title: Triangle from three angles
+    concepts: [if, elif, logic-operators, boundaries]
+    prompt: |
+      A drone measures the three angles of a triangular landing pad (whole numbers, degrees). Read them and print the type. Check the cases **in this order**:
+
+      | Condition | Output |
+      | --- | --- |
+      | an angle ≤ 0, or the sum is not 180 | `Not a triangle!` |
+      | an angle is exactly 90 | `Right triangle!` |
+      | an angle is above 90 | `Obtuse triangle!` |
+      | all three angles are equal | `Equilateral triangle!` |
+      | otherwise | `Acute triangle!` |
+
+      | Input | Result |
+      | --- | --- |
+      | `30`<br>`60`<br>`90` | `Right triangle!` |
+      | `60`<br>`60`<br>`60` | `Equilateral triangle!` |
+    starter: |
+      a = int(input())
+      b = int(input())
+      c = int(input())
+    tests:
+      - in: [30, 60, 90]
+        out: Right triangle!
+      - in: [90, 45, 45]
+        out: Right triangle!
+      - in: [60, 60, 60]
+        out: Equilateral triangle!
+      - in: [100, 40, 40]
+        out: Obtuse triangle!
+      - in: [70, 60, 50]
+        out: Acute triangle!
+      - in: [0, 90, 90]
+        out: Not a triangle!
+        msg: A zero angle
+      - in: [60, 60, 61]
+        out: Not a triangle!
+        msg: The sum is 181
+      - in: [200, -10, -10]
+        out: Not a triangle!
+        msg: Sum 180 but negative angles
+    hints:
+      - 'The invalid check needs `or` between "some angle ≤ 0" and "sum is not 180".'
+      - '`a == 90 or b == 90 or c == 90` for the right angle.'
+    solution: |
+      a = int(input())
+      b = int(input())
+      c = int(input())
+      if a <= 0 or b <= 0 or c <= 0 or a + b + c != 180:
+          print("Not a triangle!")
+      elif a == 90 or b == 90 or c == 90:
+          print("Right triangle!")
+      elif a > 90 or b > 90 or c > 90:
+          print("Obtuse triangle!")
+      elif a == b == c:
+          print("Equilateral triangle!")
+      else:
+          print("Acute triangle!")
+  - id: u4-ex25
+    kind: drill
+    combined: true
+    difficulty: 3
+    title: Nim against the robot
+    concepts: [while, if, modulo, input-loop, break]
+    prompt: |
+      Play Nim against a robot. Read the number of matches. Then you and the robot take turns, **you first**; each move takes 1, 2 or 3 matches, and whoever takes the last match wins.
+
+      - Your move is read from the console. If it is not 1–3 or more than the matches left, print `Invalid move!` and read the next line instead.
+      - After a valid move print `You take X, N left`. If N is 0, print `You win!` and stop.
+      - The robot takes `matches % 4` matches, or 1 if that is 0, and prints `Robot takes X, N left`. If N is 0, print `Robot wins!` and stop.
+
+      | Input | Result |
+      | --- | --- |
+      | `9`<br>`3`<br>`5`<br>`2` | `You take 3, 6 left`<br>`Robot takes 2, 4 left`<br>`Invalid move!`<br>`You take 2, 2 left`<br>`Robot takes 2, 0 left`<br>`Robot wins!` |
+    starter: |
+      matches = int(input())  # matches at the start
+    tests:
+      - in: [9, 3, 5, 2]
+        out: |
+          You take 3, 6 left
+          Robot takes 2, 4 left
+          Invalid move!
+          You take 2, 2 left
+          Robot takes 2, 0 left
+          Robot wins!
+      - in: [3, 3]
+        out: |
+          You take 3, 0 left
+          You win!
+      - in: [5, 0, 4, 1, 1, 2]
+        out: |
+          Invalid move!
+          Invalid move!
+          You take 1, 4 left
+          Robot takes 1, 3 left
+          You take 1, 2 left
+          Robot takes 2, 0 left
+          Robot wins!
+        msg: Moves outside 1–3 are rejected
+      - in: [6, 2, 3]
+        out: |
+          You take 2, 4 left
+          Robot takes 1, 3 left
+          You take 3, 0 left
+          You win!
+        msg: "4 % 4 is 0, so the robot takes 1"
+      - in: [2, 3, 2]
+        out: |
+          Invalid move!
+          You take 2, 0 left
+          You win!
+        msg: You can't take more than are left
+    hints:
+      - 'One `while matches > 0:` loop; each pass is your move, then (if matches are left) the robot''s.'
+      - 'For an invalid move: print, then `continue` so you read again.'
+      - '`take = matches % 4`, then `if take == 0: take = 1`.'
+    solution: |
+      matches = int(input())  # matches at the start
+      while matches > 0:
+          take = int(input())
+          if take < 1 or take > 3 or take > matches:
+              print("Invalid move!")
+              continue
+          matches -= take
+          print(f"You take {take}, {matches} left")
+          if matches == 0:
+              print("You win!")
+              break
+          take = matches % 4
+          if take == 0:
+              take = 1
+          matches -= take
+          print(f"Robot takes {take}, {matches} left")
+          if matches == 0:
+              print("Robot wins!")
+  - id: u4-ex26
+    kind: quiz
+    difficulty: 1
+    title: Jumps in loops
+    concepts: [break, continue, loop-else, pass]
+    prompt: |
+      Complete the sentences.
+    parts:
+      - blank: "`break` …"
+        options: [leaves the innermost loop at once, skips to the next pass of the loop, ends the whole program]
+        answer: [leaves the innermost loop at once]
+      - blank: "`continue` …"
+        options: [leaves the innermost loop at once, skips to the next pass of the loop, ends the whole program]
+        answer: [skips to the next pass of the loop]
+      - blank: "The `else` part of a `for` or `while` loop runs when the loop …"
+        options: [ended without break, was left by break, ran zero times only]
+        answer: [ended without break]
+      - blank: "A statement that does nothing, needed where Python requires a statement, is"
+        options: [pass, continue, None, assert]
+        answer: [pass]
+      - choice: "Which of these may a program use to check user input?"
+        options:
+          - "`assert value > 0, \"must be positive\"`"
+          - "`if value <= 0: print(\"Input is invalid!\")`"
+        answer: [1]
+    explain: |
+      `break` and `continue` are restricted jump statements that only work inside loops. The loop `else` runs after a normal end, including zero passes. `assert` is for conditions that must hold if the program is correct; user input must never lead to an assertion error.
+    hints:
+      - 'Think of the Nim game with `quit`: which statement ends the game loop early?'
+    starter: ""
+    tests: []
+  - id: u4-ex27
+    kind: quiz
+    difficulty: 2
+    title: Values after the loop
+    concepts: [for, range, conditional-expression, trace]
+    prompt: |
+      Enter the console output of each statement, run after the code below.
+    show: |
+      grade = 3
+      label = "pass" if grade <= 4 else "fail"
+      total = 0
+      for i in range(1, 10, 3):
+          total += i
+      count = 0
+      while count * count < 30:
+          count += 1
+    parts:
+      - output: print(label)
+      - output: print(total)
+      - output: print(i)
+      - output: print(count)
+    explain: |
+      `range(1, 10, 3)` is 1, 4, 7 (10 is excluded), so `total` is 12 and the loop variable keeps its last value, 7. The `while` loop stops at the first `count` with `count * count >= 30`, which is 6.
+    hints:
+      - '`range` stops before `stop`. The loop variable keeps its last value after the loop.'
+    starter: ""
+    tests: []

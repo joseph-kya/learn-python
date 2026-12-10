@@ -121,7 +121,7 @@ exercises:
     prompt: |
       Read a name (one line) and print a greeting. No prompt text in `input()`.
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `Mia` | `Hello, Mia!` |
     starter: |
@@ -150,7 +150,7 @@ exercises:
     prompt: |
       A solar panel is a rectangle. Read its width and then its height (one decimal number per line) and print the area as a float.
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `3`<br>`2.5` | `Area: 7.5` |
       | `4`<br>`5` | `Area: 20.0` |
@@ -211,7 +211,7 @@ exercises:
     prompt: |
       Read two whole numbers `a` and `b` (one per line). If `a` is greater than `b`, swap them. Then print both on one line.
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `7`<br>`3` | `3 7` |
       | `2`<br>`9` | `2 9` |
@@ -251,7 +251,7 @@ exercises:
     prompt: |
       Read three waypoint names (one per line) and print the route in the order they were read, joined by ` -> `.
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `Dock`<br>`Lab`<br>`Gate` | `Dock -> Lab -> Gate` |
     starter: ""
@@ -335,7 +335,7 @@ exercises:
     prompt: |
       The program should print `Too fast!` for a speed above 3 and `OK` otherwise. It does not even start. Fix it.
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `5` | `Too fast!` |
       | `2` | `OK` |
@@ -373,7 +373,7 @@ exercises:
     prompt: |
       Read a price and print it doubled. The program runs, but the output is wrong. Fix it.
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `2.5` | `Double: 5.0` |
     starter: |
@@ -400,7 +400,7 @@ exercises:
     prompt: |
       Read two numbers and print them in swapped order. Fix the swap.
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `4`<br>`9` | `9 4` |
     starter: |
@@ -437,7 +437,7 @@ exercises:
     prompt: |
       The program works when you try it by hand, but CodeRunner marks it wrong. The expected output is:
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
       | `Mia` | `Welcome, Mia!` |
     starter: |
