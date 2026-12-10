@@ -22,7 +22,7 @@ function sampleStdin(ex: Exercise): string | undefined {
 }
 
 export function exercisePage(at: Located | undefined, cleanups: (() => void)[]): HTMLElement {
-  if (!at) return h("div", { class: "narrow" }, h("h1", { tabindex: "-1" }, "Exercise not found"), h("p", null, h("a", { href: "#/" }, "All units")));
+  if (!at) return h("div", { class: "narrow" }, h("h1", { tabindex: "-1" }, "Exercise not found"), h("p", null, h("a", { class: "btn small", href: "#/" }, "All units")));
   const { unit, exercise: ex, index, list } = at;
   const isPredict = ex.kind === "predict-output";
   const isQuiz = ex.kind === "quiz";
@@ -459,10 +459,10 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
       raf = 0;
       const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
       if (kb > 0) {
-        toolbar.style.setProperty("--kb", `${kb}px`);
+        page.style.setProperty("--kb", `${kb}px`);
         toolbar.dataset.kb = "";
       } else if ("kb" in toolbar.dataset) {
-        toolbar.style.removeProperty("--kb");
+        page.style.removeProperty("--kb");
         delete toolbar.dataset.kb;
       }
     };

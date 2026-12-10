@@ -285,10 +285,10 @@ export const t14: Twin = {
 
 const windFig = (p: P) => {
   const W = 320;
-  const H = 170;
+  const H = 188;
   const s = 220 / (hyp(...windGround(p)) + 10);
   const ox = 30;
-  const oy = 120;
+  const oy = 76;
   const wy = p.vw * Math.cos(rad(p.phi));
   const wx = p.vw * Math.sin(rad(p.phi));
   const px = Math.sqrt(p.vpw ** 2 - wy ** 2);
@@ -299,7 +299,8 @@ const windFig = (p: P) => {
     text(ox + (px * s) / 2, oy + (wy * s) / 2 + 22, `${sym("v", "pw")} = ${f(p.vpw)} km/h`, "middle", "fig-label") +
     text(ox + (px + wx / 2) * s + 6, oy + (wy * s) / 2 + 6, sym("v", "w"), "start", "fig-label") +
     text(ox + ((px + wx) * s) / 2, oy - 10, `${sym("v", "pg")} (due east)`, "middle", "fig-label") +
-    text(ox + 36, oy + 18, "θ", "start", "fig-label") +
+    path(`M${ox + 27} ${oy} A27 27 0 0 1 ${ox + 27 * px / p.vpw} ${oy + 27 * wy / p.vpw}`, "fig-axis-line") +
+    text(ox + 35, oy + 12, "θ", "start", "fig-label") +
     arrow(W - 30, 60, W - 30, 22, "fig-axis") +
     text(W - 30, 16, "N", "middle", "fig-small");
   return svgFig(W, H, body, "Tip to tail: the plane's air velocity points south of east, the wind adds north and east, the sum points due east.");
@@ -431,25 +432,32 @@ export const t16: Twin = {
       st(tx`$v_{0x} = ${f(p.v0, 1)} \cos ${f(p.al, 3)}$ = ${u(vx, "m/s", 4)}, $v_{0y} = ${f(p.v0, 1)} \sin ${f(p.al, 3)}$ = ${u(vy, "m/s", 4)}.`),
       ans(tx`a) $h = \frac{v_{0y}^2}{2g}$ = ${u((vy * vy) / (2 * g), "m")}.`, 0, (vy * vy) / (2 * g)),
       ans(tx`b) $t_F = \frac{2 v_{0y}}{g}$ = ${u(tf, "s")}.`, 1, tf),
-      ans(tx`c) $R = v_{0x} t_F$ = ${n(vx, 4)} × ${n(tf, 4)} m = ${u(vx * tf, "m")}.`, 2, vx * tf),
+      ans(tx`c) $R = v_{0x} t_F$ = ${n(vx, 4)} m/s × ${n(tf, 4)} s = ${u(vx * tf, "m")}.`, 2, vx * tf),
       ans(tx`d) $v_y = ${n(vy, 4)} - 9.81 * ${f(p.t1, 1)}$ = ${u(vy1, "m/s", 4)}; $v = \sqrt{${n(vx, 4)}^2 + ${n(vy1, 4)}^2}$ = ${u(hyp(vx, vy1), "m/s")}, $\phi = \arctan\frac{v_y}{v_x}$ = ${u(Math.atan2(vy1, vx), "rad")}.`, 3, hyp(vx, vy1), 0),
     ];
   },
   ranges: { 0: [5, 180], 1: [2, 12], 2: [60, 380] },
 };
 
-const projFig = () => {
+const projFig = (p: Record<string, number>) => {
+  const angle = rad(p.a);
+  const span = Math.min(244, 400 / Math.tan(angle));
+  const ox = 42;
+  const oy = 178;
+  const vx = Math.cos(angle);
+  const vy = Math.sin(angle);
   const body =
-    arrow(20, 140, 300, 140, "fig-axis") +
-    arrow(20, 150, 20, 14, "fig-axis") +
-    text(296, 132, sym("x"), "end", "fig-label") +
-    text(28, 22, sym("y"), "start", "fig-label") +
-    path("M20 140 Q 150 -40 280 140", "fig-curve", true) +
-    arrow(20, 140, 74, 86, "fig-accent") +
-    text(78, 84, sym("v", "0"), "start", "fig-label") +
-    path("M48 140 A 28 28 0 0 0 40 120", "fig-axis-line") +
-    text(54, 132, "α", "start", "fig-label");
-  return svgFig(310, 160, body, "A projectile launched at speed v0 and angle alpha from the origin");
+    arrow(ox, oy, 302, oy, "fig-axis") +
+    arrow(ox, oy + 9, ox, 9, "fig-axis") +
+    text(302, 197, "x (m)", "end", "fig-small") +
+    text(ox + 5, 14, "y (m)", "start", "fig-small") +
+    text(ox - 6, oy + 15, "0", "end", "fig-small") +
+    path(`M${ox} ${oy} Q${ox + span / 2} ${oy - span * Math.tan(angle) / 2} ${ox + span} ${oy}`, "fig-curve", true) +
+    arrow(ox, oy, ox + 58 * vx, oy - 58 * vy, "fig-accent") +
+    text(ox + 58 * vx, oy - 58 * vy - 8, sym("v", "0"), "middle", "fig-label") +
+    path(`M${ox + 28} ${oy} A28 28 0 0 0 ${ox + 28 * vx} ${oy - 28 * vy}`, "fig-axis-line") +
+    text(ox + 40, oy - 9, `α = ${f(p.a)}°`, "start", "fig-small");
+  return svgFig(320, 204, body, `A projectile launched at ${f(p.v0, 1)} m/s and ${f(p.a)}° from the origin`);
 };
 
 export const t17: Twin = {

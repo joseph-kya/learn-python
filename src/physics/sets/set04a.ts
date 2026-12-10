@@ -91,7 +91,7 @@ const forceGraph = (p: P) => {
   }
   body += arrow(left, Y(0), W - 6, Y(0), "fig-axis") + arrow(left, H - 4, left, 4, "fig-axis");
   body += text(W - 6, Y(0) - 7, "x (m)", "end", "fig-small") + text(left + 6, 12, "Fₓ (N)", "start", "fig-small");
-  const pts: [number, number][] = [[0, 0], [p.x1, p.F1], [v.x2, p.F1], [v.x4, -p.F2], [v.x5, -p.F2], [v.X + 0.5, (p.F2 * 0.5) / p.r3]];
+  const pts: [number, number][] = [[0, 0], [p.x1, p.F1], [v.x2, p.F1], [v.x4, -p.F2], [v.x5, -p.F2], [v.X, 0]];
   body += path(pts.map(([x, y], i) => `${i ? "L" : "M"}${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join(" "), "fig-curve");
   return svgFig(W, H, body, "Force against position: a ramp up, a plateau, a straight drop through zero to a negative plateau, then back up to zero.");
 };
@@ -164,7 +164,7 @@ const coasterFig = (p: P) => {
     text(255, Y(p.h4) - 8, "4", "middle", "fig-label") +
     line(30, Y(p.h1), 70, Y(p.h1), "fig-grid", true) +
     arrow(30, base, 30, Y(p.h1) + 1, "fig-axis") +
-    text(26, (base + Y(p.h1)) / 2, `${f(p.h1)} m`, "end", "fig-small") +
+    text(36, (base + Y(p.h1)) / 2, `${f(p.h1)} m`, "start", "fig-small") +
     line(195, Y(p.h3), W - 40, Y(p.h3), "fig-grid", true) +
     arrow(W - 40, base, W - 40, Y(p.h3) + 1, "fig-axis") +
     text(W - 36, (base + Y(p.h3)) / 2 - 10, `${f(p.h3)} m`, "start", "fig-small") +

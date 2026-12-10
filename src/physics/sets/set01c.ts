@@ -16,23 +16,23 @@ const sprayFig = (p: P) => {
   const th = Math.atan2(a, b);
   const W = 320;
   const H = 200;
-  // slope from bottom-left to the nozzle at the top-right
-  const x0 = 20;
-  const y0 = 180;
-  const len = 260;
-  const nx = x0 + len * Math.cos(th);
-  const ny = y0 - len * Math.sin(th);
-  // landing point R along the slope below the nozzle
-  const Rlen = 170;
-  const lx = nx - Rlen * Math.cos(th);
-  const ly = ny + Rlen * Math.sin(th);
+  // The horizontal coordinate advances uniformly, so the Bézier control
+  // point lies halfway across and on the launch tangent.
+  const dx = Math.min(115, 145 / (Math.tan(th) + 1 / Math.tan(th)));
+  const dy = dx * Math.tan(th);
+  const nx = 206;
+  const ny = 144 - dy;
+  const lx = nx - dx;
+  const ly = ny + dy;
+  const cx = nx - dx / 2;
+  const cy = ny - dx / (2 * Math.tan(th));
   const vdx = -Math.sin(th);
   const vdy = -Math.cos(th);
   const body =
-    line(x0, y0, Math.min(W - 6, nx + 20 * Math.cos(th)), ny - 20 * Math.sin(th), "fig-ground") +
-    path(`M${nx} ${ny} Q ${nx + vdx * 150} ${ny + vdy * 150} ${lx} ${ly}`, "fig-curve", true) +
-    arrow(nx, ny, nx + vdx * 55, ny + vdy * 55, "fig-accent") +
-    text(nx + vdx * 55 - 4, ny + vdy * 55 - 6, `${sym("v", "B")} = ${f(p.v)} m/s`, "end", "fig-label") +
+    line(lx - 26 * Math.cos(th), ly + 26 * Math.sin(th), nx + 20 * Math.cos(th), ny - 20 * Math.sin(th), "fig-ground") +
+    path(`M${nx} ${ny} Q ${cx} ${cy} ${lx} ${ly}`, "fig-curve", true) +
+    arrow(nx, ny, nx + vdx * 40, ny + vdy * 40, "fig-accent") +
+    text(nx + vdx * 40 - 4, ny + vdy * 40 - 6, `${sym("v", "B")} = ${f(p.v)} m/s`, "end", "fig-label") +
     dot(nx, ny, 3.5) +
     dot(lx, ly, 3) +
     text((nx + lx) / 2 + 10 * Math.sin(th) + 4, (ny + ly) / 2 + 12 * Math.cos(th) + 6, sym("R"), "start", "fig-label") +
@@ -61,7 +61,7 @@ export const t18: Twin = {
   usesG: true,
   params: { v: { min: 12, max: 30, step: 1 }, tri: { pick: [0, 1, 2, 3] } },
   sheetValues: { v: 20 },
-  prompt: (p) => tx`Water is sprayed at an angle of 90 deg from the slope at ${f(p.v)} m/s. Determine the range $R$. The slope rises ${tri(p)[0]} for every ${tri(p)[1]} across (see figure).`,
+  prompt: (p) => tx`Water is sprayed at an angle of 90° from the slope at ${f(p.v)} m/s. Determine the range $R$. The slope rises ${tri(p)[0]} for every ${tri(p)[1]} across (see figure).`,
   figure: sprayFig,
   parts: [
     {
@@ -544,13 +544,13 @@ const balloonFig = (p: P) => {
   const body =
     arrow(30, 160, W - 6, 160, "fig-axis") +
     arrow(30, 170, 30, 8, "fig-axis") +
-    text(W - 8, 152, sym("x"), "end", "fig-label") +
-    text(38, 16, sym("y"), "start", "fig-label") +
+    text(W - 8, 152, "x (m)", "end", "fig-small") +
+    text(38, 16, "y (m)", "start", "fig-small") +
     path(d, "fig-curve") +
     dot(X(xB), Y((xB * xB) / p.k), 4) +
     text(X(xB) - 8, Y((xB * xB) / p.k) - 8, "B", "end", "fig-label") +
     text(X(xm * 0.62), Y((xm * 0.62) ** 2 / p.k) - 20, `y = x²/${f(p.k)}`, "end", "fig-label") +
-    text(34, 176, "A", "start", "fig-small");
+    text(34, 176, "A (0, 0)", "start", "fig-small");
   return svgFig(W, H + 4, body, `A balloon follows the path y = x squared over ${f(p.k)}`);
 };
 

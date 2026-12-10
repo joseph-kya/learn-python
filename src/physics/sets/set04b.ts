@@ -380,9 +380,9 @@ const parcel = (p: P) => {
 const slideFig = (p: P) => {
   const th = rad(p.phi);
   const base = 150;
-  const H = 95;
-  const x0 = 40;
-  const x1 = x0 + H / Math.tan(th);
+  const x0 = 62;
+  const x1 = 190;
+  const H = (x1 - x0) * Math.tan(th);
   const body =
     line(x0, base - H, x1, base, "fig-ground") +
     line(x1, base, 290, base, "fig-ground") +
@@ -390,7 +390,7 @@ const slideFig = (p: P) => {
     arrow(x0 - 10, base, x0 - 10, base - H + 1, "fig-axis") +
     text(x0 - 14, base - H / 2, `${f(p.h, 1)} m`, "end", "fig-small") +
     text(x1 - 34, base - 6, `${f(p.phi)}°`, "end", "fig-small") +
-    rect(x0 + 10, base - H - 6, 14, 12, "fig-box", { deg: p.phi, cx: x0 + 17, cy: base - H }) +
+    rect(x0 - 4, base - H - 12, 14, 12, "fig-box", { deg: p.phi, cx: x0 - 4, cy: base - H }) +
     text(x0 + 30, base - H - 8, sym("m"), "start", "fig-label") +
     rect(220, base - 34, 40, 34) +
     text(240, base - 13, sym("M"), "middle", "fig-label");

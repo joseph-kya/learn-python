@@ -63,7 +63,7 @@ function exampleBlock(ex: Example, i: number, cleanups: (() => void)[]): HTMLEle
 }
 
 export function unitPage(unit: Unit | undefined, cleanups: (() => void)[], prefetch?: (href: string) => void): HTMLElement {
-  if (!unit) return h("div", { class: "unit-page" }, h("h1", { tabindex: "-1" }, "Unit not found"), h("p", null, h("a", { href: "#/" }, "All units")));
+  if (!unit) return h("div", { class: "unit-page" }, h("h1", { tabindex: "-1" }, "Unit not found"), h("p", null, h("a", { class: "btn small", href: "#/" }, "All units")));
   const list = ordered(unit);
   const firstOpen = list.find((e) => !store.get(e.id).solved) ?? list[0];
   if (prefetch) prefetch(`#/e/${firstOpen.id}`);

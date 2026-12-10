@@ -17,7 +17,7 @@
   --raised: light-dark(#f7f7f9, #222226);
   --ink: light-dark(#1c1c1e, #f2f2f4);
   --muted: light-dark(#636368, #a3a3a9);
-  --faint: light-dark(#a1a1a6, #5f5f65);
+  --faint: light-dark(#65656b, #96969d);
   --hairline: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.09));
   --hairline-strong: light-dark(rgba(0, 0, 0, 0.14), rgba(255, 255, 255, 0.16));
   --accent: light-dark(#2259d6, #6b96ff);
@@ -35,7 +35,7 @@
   --code-keyword: light-dark(#3a3fb0, #a4acff);
   --code-string: light-dark(#9a5800, #e8bb6a);
   --code-number: light-dark(#0a7584, #6fd3dd);
-  --code-comment: light-dark(#86868b, #7b7b82);
+  --code-comment: light-dark(#65656b, #96969d);
   --code-function: light-dark(#1d5f99, #8fcaf2);
   --code-builtin: light-dark(#94336e, #eba0cd);
 
@@ -1979,7 +1979,7 @@ dialog[open] {
     min-height: 80px;
   }
   .ex-page {
-    padding-bottom: calc(72px + var(--s4) + env(safe-area-inset-bottom));
+    padding-bottom: calc(72px + var(--s4) + env(safe-area-inset-bottom) + var(--kb, 0px));
   }
   /* focus and scrollIntoView keep fields clear of the bottom bar */
   html:has(> body[data-page="e"]) {
@@ -2068,7 +2068,7 @@ dialog[open] {
   .hint.explain,
   .settings-popover,
   dialog[open] {
-    animation-name: fade;
+    animation: none;
   }
   .btn:active,
   .icon-btn:active,
@@ -2080,11 +2080,7 @@ dialog[open] {
     transition: none;
   }
 }
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
+
 
 /* ================================================================ physics course */
 

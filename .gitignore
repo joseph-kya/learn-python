@@ -15,3 +15,5 @@ ui-debug.log
 __pycache__/
 *.pyc
 shots/
+
+docs/audit-shots/

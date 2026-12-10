@@ -206,8 +206,8 @@ Ignore air resistance.`,
   ],
   steps: (p) => [
     st(tx`Axis down, origin at the start, $v_0 = 0$, $a = g$ = 9.81 m/s².`),
-    ans(tx`a) $v = g t$: at ${f(p.T)} s, $v$ = 9.81 × ${f(p.T)} m/s = ${u(g * p.T, "m/s")}. The speed graph is a straight line up to this value.`, 0, g * p.T),
-    ans(tx`b) $d = \frac{1}{2} g t^2$ = ½ × 9.81 × ${f(p.T)}² m = ${u((g * p.T * p.T) / 2, "m")}. The distance graph is a parabola: twice the time, four times the distance.`, 1, 0.5 * g * p.T ** 2),
+    ans(tx`a) $v = g t$: at ${f(p.T)} s, $v$ = 9.81 m/s² × ${f(p.T)} s = ${u(g * p.T, "m/s")}. The speed graph is a straight line up to this value.`, 0, g * p.T),
+    ans(tx`b) $d = \frac{1}{2} g t^2$ = ½ × 9.81 m/s² × (${f(p.T)} s)² = ${u((g * p.T * p.T) / 2, "m")}. The distance graph is a parabola: twice the time, four times the distance.`, 1, 0.5 * g * p.T ** 2),
   ],
   ranges: { 0: [15, 90], 1: [15, 420] },
 };
@@ -225,16 +225,14 @@ const cliffFig = (p: Record<string, number>) => {
     line(edge - 16, top - 25, edge - 16, top - 10, "fig-ink") +
     line(edge - 16, top - 10, edge - 22, top, "fig-ink") +
     line(edge - 16, top - 10, edge - 10, top, "fig-ink") +
-    line(edge - 16, top - 20, edge - 6, top - 30, "fig-ink") +
-    // path of the ball
-    path(`M${edge - 6} ${top - 32} Q ${edge + 20} ${top - 95} ${edge + 34} ${top - 30} T ${edge + 70} ${base - 4}`, "fig-curve", true) +
-    arrow(edge - 6, top - 32, edge - 2, top - 62, "fig-accent") +
-    text(edge + 4, top - 58, sym("v", "0"), "start", "fig-label") +
-    // coordinate system at the hand
-    arrow(edge - 60, top - 32, edge - 60, top - 72, "fig-axis") +
-    arrow(edge - 60, top - 32, edge - 25, top - 32, "fig-axis") +
-    text(edge - 66, top - 62, sym("y"), "end", "fig-label") +
-    text(edge - 27, top - 20, sym("x"), "end", "fig-label") +
+    line(edge - 16, top - 20, edge + 4, top - 32, "fig-ink") +
+    // The trajectory stays at a fixed horizontal coordinate.
+    line(edge + 4, top - 63, edge + 4, base - 4, "fig-grid", true) +
+    arrow(edge + 4, top - 32, edge + 4, top - 63, "fig-accent") +
+    text(edge - 15, top - 54, sym("v", "0"), "end", "fig-label") +
+    arrow(edge - 60, top - 32, edge - 60, 14, "fig-axis") +
+    text(edge - 68, 23, sym("y"), "end", "fig-label") +
+    text(edge - 67, top - 29, "0", "end", "fig-small") +
     // cliff height
     arrow(edge + 18, top + 2, edge + 18, base - 2, "fig-axis") +
     arrow(edge + 18, base - 2, edge + 18, top + 2, "fig-axis") +
