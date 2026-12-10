@@ -22,14 +22,51 @@ function load(): Progress {
 
 let state: Progress = load();
 const listeners = new Set<() => void>();
+let dirty = false;
+let flushTimer = 0;
 
-function save() {
+function writeStorage() {
+  if (!dirty) return;
+  dirty = false;
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = 0;
+  }
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
     /* storage full or blocked: progress stays in memory for this session */
   }
+}
+
+/** Synchronously flush any debounced/deferred progress write to localStorage. */
+export function flushSave() {
+  writeStorage();
+}
+
+function scheduleSave(delayMs: number) {
+  dirty = true;
+  if (delayMs === 0) {
+    if (!flushTimer) flushTimer = window.setTimeout(writeStorage, 0);
+    return;
+  }
+  if (flushTimer) clearTimeout(flushTimer);
+  flushTimer = window.setTimeout(writeStorage, delayMs);
+}
+
+function saveSync() {
+  dirty = true;
+  writeStorage();
   for (const fn of listeners) fn();
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", writeStorage);
+  window.addEventListener("beforeunload", writeStorage);
+  window.addEventListener("hashchange", writeStorage);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") writeStorage();
+  });
 }
 
 export function onChange(fn: () => void) {
@@ -45,30 +82,31 @@ export function get(id: string): ExerciseProgress {
   return state.exercises[id] ?? { solved: false, attempts: 0, hintsUsed: 0, updatedAt: 0 };
 }
 
-function update(id: string, patch: Partial<ExerciseProgress>, notify = true) {
+function update(id: string, patch: Partial<ExerciseProgress>, delayMs: number, notify = true) {
   state.exercises[id] = { ...get(id), ...patch, updatedAt: Date.now() };
   state.last = id;
-  if (notify) save();
-  else
-    try {
-      localStorage.setItem(KEY, JSON.stringify(state));
-    } catch {
-      /* ignore */
-    }
+  scheduleSave(delayMs);
+  if (notify) for (const fn of listeners) fn();
 }
 
-export const saveCode = (id: string, code: string) => update(id, { code }, false);
-export const openHint = (id: string) => update(id, { hintsUsed: get(id).hintsUsed + 1 });
-export const seeSolution = (id: string, gaveUp: boolean) => update(id, { solutionSeen: true, gaveUp: get(id).gaveUp || gaveUp });
+// Debounce keystroke saves (300 ms) so typing never blocks on JSON.stringify + localStorage.
+export const saveCode = (id: string, code: string) => update(id, { code }, 300, false);
+// Defer hint/check/solution writes to next macrotask (after paint); lifecycle hooks flush immediately on reload/nav.
+export const openHint = (id: string) => update(id, { hintsUsed: get(id).hintsUsed + 1 }, 0);
+export const seeSolution = (id: string, gaveUp: boolean) => update(id, { solutionSeen: true, gaveUp: get(id).gaveUp || gaveUp }, 0);
 
 export function recordCheck(id: string, code: string, passed: boolean) {
   const p = get(id);
-  update(id, {
-    code,
-    attempts: p.attempts + 1,
-    solved: p.solved || passed,
-    solvedAt: p.solvedAt ?? (passed ? Date.now() : undefined),
-  });
+  update(
+    id,
+    {
+      code,
+      attempts: p.attempts + 1,
+      solved: p.solved || passed,
+      solvedAt: p.solvedAt ?? (passed ? Date.now() : undefined),
+    },
+    0,
+  );
 }
 
 /** The solution unlocks after 3 checked attempts and every hint opened, or a confirmed give-up. */
@@ -79,7 +117,7 @@ export function solutionUnlocked(ex: Exercise): boolean {
 
 export function setSettings(patch: Partial<Settings>) {
   state.settings = { ...state.settings, ...patch };
-  save();
+  saveSync();
 }
 
 export function applySettings() {
@@ -94,10 +132,11 @@ export function resetAll() {
   const settings = state.settings;
   state = empty();
   state.settings = settings;
-  save();
+  saveSync();
 }
 
 export function exportJson(): string {
+  flushSave();
   return JSON.stringify({ app: "learn-python", exportedAt: new Date().toISOString(), ...state }, null, 2);
 }
 
@@ -131,5 +170,5 @@ export function parseProgress(data: unknown): Progress {
 
 export function importJson(text: string) {
   state = parseProgress(JSON.parse(text));
-  save();
+  saveSync();
 }

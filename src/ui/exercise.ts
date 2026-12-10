@@ -58,19 +58,31 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
   const runBtn = h("button", { class: "btn", type: "button", id: "run" }) as HTMLButtonElement;
   const resetBtn = h("button", { class: "btn quiet", type: "button", title: `Back to the starting code (undo with ${MOD}+Z)` }, "Reset") as HTMLButtonElement;
 
-  const isSolvedNow = () => solvedCode !== null && answer.get() === solvedCode;
-  function paintButtons() {
+  const isSolvedNow = (docVal?: string) => solvedCode !== null && (docVal !== undefined ? docVal : answer.get()) === solvedCode;
+  let lastBusy: boolean | null = null;
+  let lastNextMode: boolean | null = null;
+  function paintButtons(docVal?: string) {
     if (busy) {
-      runBtn.replaceChildren(svg(icons.stop), "Stop");
-      runBtn.classList.add("danger");
-      checkBtn.disabled = true;
+      if (lastBusy !== true) {
+        lastBusy = true;
+        runBtn.replaceChildren(svg(icons.stop), "Stop");
+        runBtn.classList.add("danger");
+        checkBtn.disabled = true;
+      }
       return;
     }
-    checkBtn.disabled = false;
-    runBtn.classList.remove("danger");
-    runBtn.replaceChildren(svg(icons.play), "Run");
-    if (isSolvedNow() && next) checkBtn.replaceChildren("Next exercise", h("kbd", null, `${MOD}↵`));
-    else checkBtn.replaceChildren("Check", h("kbd", null, `${MOD}↵`));
+    if (lastBusy !== false) {
+      lastBusy = false;
+      checkBtn.disabled = false;
+      runBtn.classList.remove("danger");
+      runBtn.replaceChildren(svg(icons.play), "Run");
+    }
+    const nextMode = Boolean(isSolvedNow(docVal) && next);
+    if (nextMode !== lastNextMode) {
+      lastNextMode = nextMode;
+      if (nextMode) checkBtn.replaceChildren("Next exercise", h("kbd", null, `${MOD}↵`));
+      else checkBtn.replaceChildren("Check", h("kbd", null, `${MOD}↵`));
+    }
   }
 
   async function doRun() {
@@ -149,7 +161,7 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
     placeholder: isPredict ? "Type the exact output here" : undefined,
     onChange: (d) => {
       store.saveCode(ex.id, d);
-      paintButtons();
+      paintButtons(d);
     },
     onPrimary: doCheck,
     onSecondary: doRun,
@@ -176,55 +188,115 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
     : null;
   if (stdinBox) stdinBox.value = (sample ?? "").replace(/\n$/, "");
 
-  // ---------- hints + solution
+  // ---------- hints + solution (incremental DOM updates; no full rebuild on hint click or check)
   const help = h("div", { class: "help", "aria-label": "Hints and solution", role: "region" });
-  const meta = h("div", { class: "ex-meta" });
+  const meta = h("div", { class: "ex-meta" }, h("span", null, KIND_LABEL[ex.kind]), difficulty(ex.difficulty));
+  let solvedBadge: HTMLElement | null = null;
   let page: HTMLElement | undefined;
 
   function paintMeta() {
+    const solved = store.get(ex.id).solved;
+    if (solved && !solvedBadge) {
+      solvedBadge = h("span", { class: "solved-badge" }, svg(icons.check), "Solved");
+      meta.append(solvedBadge);
+    }
+    page?.classList.toggle("is-solved", solved);
+  }
+
+  let renderedHints = 0;
+  let solutionRendered = false;
+  const helpRow = h("div", { class: "help-row" });
+  let lockNote: HTMLParagraphElement | null = null;
+  let hintBtn: HTMLButtonElement | null = null;
+  let hintBtnText: Text | null = null;
+  let unlockBtn: HTMLButtonElement | null = null;
+  let unlockMode: "none" | "show" | "give-up" = "none";
+  help.append(helpRow);
+
+  function makeHintEl(i: number, isNew: boolean): HTMLElement {
+    return h(
+      "div",
+      { class: isNew ? "hint is-new" : "hint" },
+      h("span", { class: "hint-label" }, `Hint ${i + 1} of ${ex.hints.length}`),
+      h("div", { class: "prose", html: md(ex.hints[i]) }),
+    );
+  }
+
+  function paintHelp(animateNew = false): HTMLElement | null {
     const p = store.get(ex.id);
-    meta.replaceChildren(h("span", null, KIND_LABEL[ex.kind]), difficulty(ex.difficulty));
-    if (p.solved) meta.append(h("span", { class: "solved-badge" }, svg(icons.check), "Solved"));
-    page?.classList.toggle("is-solved", p.solved);
+    const shown = Math.min(p.hintsUsed, ex.hints.length);
+    let newest: HTMLElement | null = null;
+    while (renderedHints < shown) {
+      const el = makeHintEl(renderedHints, animateNew);
+      help.insertBefore(el, lockNote ?? helpRow);
+      newest = el;
+      renderedHints++;
+    }
+
+    // Update or remove the Show hint button in-place (never tearing it down under the pointer while clicking).
+    if (shown < ex.hints.length) {
+      const label = shown === 0 ? "Show a hint" : `Show hint ${shown + 1}`;
+      if (!hintBtn) {
+        hintBtnText = document.createTextNode(label);
+        hintBtn = h("button", { class: "btn", type: "button", id: "hint", onclick: openNextHint }, hintBtnText, h("kbd", null, "H")) as HTMLButtonElement;
+        helpRow.prepend(hintBtn);
+      } else if (hintBtnText && hintBtnText.data !== label) {
+        hintBtnText.data = label;
+      }
+    } else if (hintBtn) {
+      hintBtn.remove();
+      hintBtn = null;
+      hintBtnText = null;
+    }
+
+    // Update lock note & solution/give-up button in-place.
+    const wantMode: "none" | "show" | "give-up" = p.solutionSeen ? "none" : store.solutionUnlocked(ex) ? "show" : "give-up";
+    if (wantMode === "give-up") {
+      const checks = Math.min(p.attempts, store.HINTS_AND_ATTEMPTS_FOR_SOLUTION);
+      const noteText = `Solution opens after ${store.HINTS_AND_ATTEMPTS_FOR_SOLUTION} checks and every hint: ${checks}/${store.HINTS_AND_ATTEMPTS_FOR_SOLUTION} checks, ${shown}/${ex.hints.length} hints.`;
+      if (!lockNote) {
+        lockNote = h("p", { class: "lock-note" }, noteText) as HTMLParagraphElement;
+        help.insertBefore(lockNote, helpRow);
+      } else if (lockNote.textContent !== noteText) {
+        lockNote.textContent = noteText;
+      }
+    } else if (lockNote) {
+      lockNote.remove();
+      lockNote = null;
+    }
+
+    if (wantMode !== unlockMode) {
+      unlockBtn?.remove();
+      unlockBtn = null;
+      unlockMode = wantMode;
+      if (wantMode === "show") {
+        unlockBtn = h("button", { class: "btn quiet", type: "button", id: "show-solution", onclick: () => reveal(false) }, "Show solution") as HTMLButtonElement;
+        helpRow.append(unlockBtn);
+      } else if (wantMode === "give-up") {
+        unlockBtn = h("button", { class: "btn quiet", type: "button", id: "give-up", onclick: async () => {
+          if (await confirmDialog("Show the solution now?", "Seeing it before you've really tried takes away the practice. You can still solve the exercise afterwards.", "Show solution")) reveal(true);
+        } }, "Give up") as HTMLButtonElement;
+        helpRow.append(unlockBtn);
+      }
+    }
+
+    if (p.solutionSeen && !solutionRendered) {
+      solutionRendered = true;
+      void paintSolution();
+    }
+    return newest;
   }
 
   function openNextHint() {
     const shown = Math.min(store.get(ex.id).hintsUsed, ex.hints.length);
     if (shown >= ex.hints.length) return;
     store.openHint(ex.id);
-    paintHelp();
-    const el = help.querySelectorAll<HTMLElement>(".hint")[shown];
-    el?.classList.add("is-new");
-    el?.setAttribute("tabindex", "-1");
-    el?.focus({ preventScroll: true });
-    el?.scrollIntoView({ block: "nearest" });
-  }
-
-  function paintHelp() {
-    const p = store.get(ex.id);
-    const shown = Math.min(p.hintsUsed, ex.hints.length);
-    const items: HTMLElement[] = ex.hints.slice(0, shown).map((text, i) =>
-      h("div", { class: "hint" }, h("span", { class: "hint-label" }, `Hint ${i + 1} of ${ex.hints.length}`), h("div", { class: "prose", html: md(text) })),
-    );
-    const row = h("div", { class: "help-row" });
-    if (shown < ex.hints.length) {
-      row.append(h("button", { class: "btn", type: "button", id: "hint", onclick: openNextHint }, shown === 0 ? "Show a hint" : `Show hint ${shown + 1}`, h("kbd", null, "H")));
+    const el = paintHelp(true);
+    if (el) {
+      el.setAttribute("tabindex", "-1");
+      el.focus({ preventScroll: true });
+      requestAnimationFrame(() => el.scrollIntoView({ block: "nearest" }));
     }
-    if (!p.solutionSeen) {
-      if (store.solutionUnlocked(ex)) {
-        row.append(h("button", { class: "btn quiet", type: "button", id: "show-solution", onclick: () => reveal(false) }, "Show solution"));
-      } else {
-        row.append(
-          h("button", { class: "btn quiet", type: "button", id: "give-up", onclick: async () => {
-            if (await confirmDialog("Show the solution now?", "Seeing it before you've really tried takes away the practice. You can still solve the exercise afterwards.", "Show solution")) reveal(true);
-          } }, "Give up"),
-        );
-        const checks = Math.min(p.attempts, store.HINTS_AND_ATTEMPTS_FOR_SOLUTION);
-        items.push(h("p", { class: "lock-note" }, `Solution opens after ${store.HINTS_AND_ATTEMPTS_FOR_SOLUTION} checks and every hint: ${checks}/${store.HINTS_AND_ATTEMPTS_FOR_SOLUTION} checks, ${shown}/${ex.hints.length} hints.`));
-      }
-    }
-    help.replaceChildren(...items, row);
-    if (p.solutionSeen) void paintSolution();
   }
 
   async function paintSolution() {
