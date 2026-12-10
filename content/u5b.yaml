@@ -1,8 +1,1148 @@
 id: u5b
-number: "x"
-title: stub
-short: stub
-vaultRef: stub
-summary: stub
-examples: []
-exercises: []
+number: "5b"
+title: "Sequence types: lists and tuples"
+short: Lists and tuples
+vaultRef: 5 Sequence Types
+summary: |
+  A `list` is a **mutable** sequence of any values: `readings = [4, 7, 1]`. It shares indexing, slicing, `len`, `in`, `+`, `*`, `min`, `max`, `count` and `index` with strings, and adds methods that **change the list in place** and return `None`: `append(x)`, `extend(t)`, `insert(i, x)`, `remove(x)`, `pop(i)` (this one returns the removed element), `sort()`, `sort(reverse=True)`, `reverse()`. So `lst = lst.append(x)` is a classic bug: `lst` becomes `None`.
+
+  Names refer to objects. After `b = a` both names refer to the **same** list: a change through `b` shows up in `a` (`a is b` is `True`). `b = a[:]` makes a (shallow) **copy**. `[row] * 3` repeats the reference, so all three rows are one list. Don't remove elements from a list while a `for` loop walks over it; build a new list instead. A **list comprehension** builds a list in one expression: `[x * x for x in range(1, 11)]`, with a filter: `[s for s in sq if s % 2 == 0]`.
+
+  A `tuple` is an **immutable** list: `(1, 2, 3)`, `()`, and `(3,)` for one element (the comma makes the tuple). Commas alone pack a tuple (`today = 2026, 12, 10`), and assignments unpack one: `year, month, day = today`, `a, b = b, a`, `first, *rest = "abc"`. `enumerate(seq)` gives `(index, element)` pairs, `zip(a, b)` pairs up two sequences. In UE tasks lists often arrive as one input line like `12, 5, 78`, read with `input().split(", ")`; an empty line means an empty list.
+examples:
+  - title: Changing a list
+    code: |
+      queue = ["scan", "move"]
+      queue.append("grab")
+      queue.insert(0, "charge")
+      done = queue.pop()
+      print(queue, done)
+      queue.sort()
+      print(queue, len(queue))
+  - title: A second name, or a copy
+    code: |
+      a = ["Hi", "there"]
+      b = a          # same list
+      c = a[:]       # a copy
+      b += ["World"]
+      print(a)
+      print(c, a is b, a is c)
+  - title: Comprehension, enumerate, zip, unpacking
+    code: |
+      sq = [x * x for x in range(1, 11)]
+      print([s for s in sq if s % 2 == 0])
+      for i, name in enumerate(["lidar", "sonar"]):
+          print(i, name)
+      for name, value in zip(["x", "y"], [3, 4]):
+          print(name, "=", value)
+      first, *middle, last = "abcdefg"
+      print(first, middle, last)
+  - title: A list from one input line
+    stdin: |
+      12, 5, 78, 34
+    code: |
+      line = input()
+      numbers = [int(x) for x in line.split(", ")] if line else []
+      print(numbers, max(numbers))
+exercises:
+  - id: u5b-ex01
+    kind: drill
+    difficulty: 1
+    title: Ends of a list
+    concepts: [indexing, len]
+    prompt: |
+      A list `readings` is already defined in the test cases. Print its first element, its last element and its length. If the list is empty, print `Empty list!`.
+
+      | Test | Result |
+      | --- | --- |
+      | `readings = [4, 9, 1, 7]` | `First: 4`<br>`Last: 7`<br>`Length: 4` |
+      | `readings = []` | `Empty list!` |
+    starter: |
+      # readings is already defined (see the examples)
+    tests:
+      - pre: readings = [4, 9, 1, 7]
+        out: |
+          First: 4
+          Last: 7
+          Length: 4
+      - pre: readings = []
+        out: Empty list!
+      - pre: readings = [3.5]
+        out: |
+          First: 3.5
+          Last: 3.5
+          Length: 1
+      - pre: readings = ["a", "b"]
+        out: |
+          First: a
+          Last: b
+          Length: 2
+    hints:
+      - '`readings[-1]` is the last element.'
+      - 'An empty list is falsy: `if not readings:`.'
+    solution: |
+      if not readings:
+          print("Empty list!")
+      else:
+          print("First:", readings[0])
+          print("Last:", readings[-1])
+          print("Length:", len(readings))
+  - id: u5b-ex02
+    kind: drill
+    difficulty: 1
+    title: Collect with append
+    concepts: [append, for, input]
+    prompt: |
+      Read a count `n`, then `n` whole numbers (one per line). Collect them in a list with `append` and print the list.
+
+      | Input | Result |
+      | --- | --- |
+      | `3`<br>`5`<br>`-2`<br>`8` | `[5, -2, 8]` |
+    starter: |
+      n = int(input())  # how many values follow
+      values = []
+    tests:
+      - in: [3, 5, -2, 8]
+        out: "[5, -2, 8]"
+      - in: [1, 0]
+        out: "[0]"
+      - in: [0]
+        out: "[]"
+        msg: No values, an empty list
+      - uses: [method:append]
+        msg: Uses append
+    hints:
+      - '`for _ in range(n):` then `values.append(int(input()))`.'
+    solution: |
+      n = int(input())  # how many values follow
+      values = []
+      for _ in range(n):
+          values.append(int(input()))
+      print(values)
+  - id: u5b-ex03
+    kind: drill
+    difficulty: 2
+    title: Min, max, mean
+    concepts: [split, min, max, sum, format-spec]
+    prompt: |
+      A list of whole numbers is read from one input line, separated by `, `. Print the smallest, the largest and the average with 2 decimals. If the line is empty, print `Empty list!`.
+
+      | Input | Result |
+      | --- | --- |
+      | `12, 5, 78, 34` | `Min: 5`<br>`Max: 78`<br>`Average: 32.25` |
+    starter: |
+      line = input()  # e.g. 12, 5, 78, 34
+    tests:
+      - in: ["12, 5, 78, 34"]
+        out: |
+          Min: 5
+          Max: 78
+          Average: 32.25
+      - in: ["-3"]
+        out: |
+          Min: -3
+          Max: -3
+          Average: -3.00
+      - in: ["1, 2"]
+        out: |
+          Min: 1
+          Max: 2
+          Average: 1.50
+      - in: [""]
+        out: Empty list!
+    hints:
+      - '`numbers = [int(x) for x in line.split(", ")]`. Check for the empty line first: `"".split(", ")` is `[""]`.'
+      - '`f"Average: {sum(numbers) / len(numbers):.2f}"`'
+    solution: |
+      line = input()  # e.g. 12, 5, 78, 34
+      if line == "":
+          print("Empty list!")
+      else:
+          numbers = [int(x) for x in line.split(", ")]
+          print("Min:", min(numbers))
+          print("Max:", max(numbers))
+          print(f"Average: {sum(numbers) / len(numbers):.2f}")
+  - id: u5b-ex04
+    kind: drill
+    difficulty: 2
+    title: Centimetres to metres
+    concepts: [list-comprehension, filter]
+    prompt: |
+      A list `distances` (in centimetres) is already defined in the test cases. A distance of 0 or less means "no echo". Create a new list `metres` with every positive distance converted to metres (divide by 100), in the original order. The list is printed automatically.
+
+      Note: do not use loops outside of a list comprehension, and do not change `distances`.
+
+      | Test | Result |
+      | --- | --- |
+      | `distances = [250, 0, 75, -1]` | `[2.5, 0.75]` |
+    starter: |
+      # distances is already defined (see the examples)
+    tests:
+      - pre: distances = [250, 0, 75, -1]
+        post: print(metres)
+        out: "[2.5, 0.75]"
+      - pre: distances = [100, 300]
+        post: print(metres)
+        out: "[1.0, 3.0]"
+      - pre: distances = [0, -5]
+        post: print(metres)
+        out: "[]"
+      - pre: distances = [250, 0, 75, -1]
+        post: print(distances)
+        out: "[250, 0, 75, -1]"
+        msg: distances stays unchanged
+      - uses: [list-comprehension]
+        forbid: [for, while]
+        msg: One list comprehension, no loops
+    hints:
+      - '`[expression for d in distances if condition]`'
+      - '`[d / 100 for d in distances if d > 0]`'
+    solution: |
+      metres = [d / 100 for d in distances if d > 0]
+  - id: u5b-ex05
+    kind: drill
+    difficulty: 2
+    title: Sorted copies
+    concepts: [sort, copy, split]
+    prompt: |
+      Read part names from one line, separated by `, `. Print three lines: the list as read, the list sorted A–Z, and sorted Z–A. Use the `sort` method on **copies**, so the original stays as read.
+
+      | Input | Result |
+      | --- | --- |
+      | `servo, axle, gear` | `['servo', 'axle', 'gear']`<br>`['axle', 'gear', 'servo']`<br>`['servo', 'gear', 'axle']` |
+    starter: |
+      parts = input().split(", ")
+    tests:
+      - in: ["servo, axle, gear"]
+        out: |
+          ['servo', 'axle', 'gear']
+          ['axle', 'gear', 'servo']
+          ['servo', 'gear', 'axle']
+      - in: ["b, a"]
+        out: |
+          ['b', 'a']
+          ['a', 'b']
+          ['b', 'a']
+      - in: ["Zed, alpha, Beta"]
+        out: |
+          ['Zed', 'alpha', 'Beta']
+          ['Beta', 'Zed', 'alpha']
+          ['alpha', 'Zed', 'Beta']
+        msg: Upper-case letters sort before lower-case ones
+      - uses: [method:sort]
+        msg: Uses the sort method
+    hints:
+      - '`up = parts[:]` copies the list; `up.sort()` sorts only the copy.'
+      - '`down.sort(reverse=True)`'
+    solution: |
+      parts = input().split(", ")
+      up = parts[:]
+      up.sort()
+      down = parts[:]
+      down.sort(reverse=True)
+      print(parts)
+      print(up)
+      print(down)
+  - id: u5b-ex06
+    kind: drill
+    difficulty: 1
+    title: Where in the roster?
+    concepts: [in, index]
+    prompt: |
+      Read a roster of robot names from one line (separated by `, `), then a name. Print its position counting from 1, or `Not in list!`.
+
+      | Input | Result |
+      | --- | --- |
+      | `Ada, Bolt, Cog`<br>`Bolt` | `Position: 2` |
+    starter: |
+      roster = input().split(", ")
+      name = input()
+    tests:
+      - in: ["Ada, Bolt, Cog", Bolt]
+        out: "Position: 2"
+      - in: ["Ada, Bolt, Cog", Ada]
+        out: "Position: 1"
+      - in: ["Ada, Bolt, Cog", bolt]
+        out: Not in list!
+        msg: Case matters
+      - in: ["Ada, Bolt, Ada", Ada]
+        out: "Position: 1"
+        msg: The first occurrence counts
+    hints:
+      - '`roster.index(name)` raises an error when the name is missing, so check `name in roster` first.'
+    solution: |
+      roster = input().split(", ")
+      name = input()
+      if name in roster:
+          print("Position:", roster.index(name) + 1)
+      else:
+          print("Not in list!")
+  - id: u5b-ex07
+    kind: drill
+    difficulty: 2
+    title: Task queue, step by step
+    concepts: [insert, remove, pop, append]
+    prompt: |
+      A robot's task queue starts as `queue = ["scan", "move", "grab"]`. Read a task name and a position (int), then change the queue step by step:
+
+      1. insert the read task at the read position, print the queue
+      2. remove `"move"`, print the queue
+      3. take the last task off the queue with `pop` and print `Done: <task>`
+      4. append `"charge"`, print the queue
+
+      | Input | Result |
+      | --- | --- |
+      | `lift`<br>`1` | `['scan', 'lift', 'move', 'grab']`<br>`['scan', 'lift', 'grab']`<br>`Done: grab`<br>`['scan', 'lift', 'charge']` |
+    starter: |
+      queue = ["scan", "move", "grab"]
+      task = input()
+      position = int(input())
+    tests:
+      - in: [lift, 1]
+        out: |
+          ['scan', 'lift', 'move', 'grab']
+          ['scan', 'lift', 'grab']
+          Done: grab
+          ['scan', 'lift', 'charge']
+      - in: [wait, 0]
+        out: |
+          ['wait', 'scan', 'move', 'grab']
+          ['wait', 'scan', 'grab']
+          Done: grab
+          ['wait', 'scan', 'charge']
+      - in: [beep, 3]
+        out: |
+          ['scan', 'move', 'grab', 'beep']
+          ['scan', 'grab', 'beep']
+          Done: beep
+          ['scan', 'grab', 'charge']
+        msg: Inserting at the end changes what pop returns
+      - uses: [method:insert, method:remove, method:pop, method:append]
+        msg: Uses insert, remove, pop and append
+    hints:
+      - '`queue.insert(position, task)`, `queue.remove("move")`.'
+      - '`done = queue.pop()` removes and returns the last element.'
+    solution: |
+      queue = ["scan", "move", "grab"]
+      task = input()
+      position = int(input())
+      queue.insert(position, task)
+      print(queue)
+      queue.remove("move")
+      print(queue)
+      done = queue.pop()
+      print("Done:", done)
+      queue.append("charge")
+      print(queue)
+  - id: u5b-ex08
+    kind: drill
+    difficulty: 1
+    title: Numbered waypoints
+    concepts: [enumerate, split]
+    prompt: |
+      Read waypoint names from one line, separated by spaces. Print them numbered from 1, using `enumerate`.
+
+      | Input | Result |
+      | --- | --- |
+      | `Dock Lab Gate` | `1: Dock`<br>`2: Lab`<br>`3: Gate` |
+    starter: |
+      waypoints = input().split()
+    tests:
+      - in: [Dock Lab Gate]
+        out: |
+          1: Dock
+          2: Lab
+          3: Gate
+      - in: [Home]
+        out: "1: Home"
+      - in: [""]
+        out: ""
+        msg: No waypoints, no output
+      - uses: [call:enumerate]
+        msg: Uses enumerate
+    hints:
+      - '`for i, name in enumerate(waypoints):` starts at 0, so print `i + 1`.'
+    solution: |
+      waypoints = input().split()
+      for i, name in enumerate(waypoints):
+          print(f"{i + 1}: {name}")
+  - id: u5b-ex09
+    kind: drill
+    difficulty: 2
+    title: Pair them up
+    concepts: [zip, split, len]
+    prompt: |
+      Read sensor names from one line and their scores from the next (both separated by `, `). Print `name: score` per pair, using `zip`. If the two lines hold a different number of values, print only `Lengths do not match!`.
+
+      | Input | Result |
+      | --- | --- |
+      | `lidar, sonar`<br>`9, 6` | `lidar: 9`<br>`sonar: 6` |
+    starter: |
+      names = input().split(", ")
+      scores = input().split(", ")
+    tests:
+      - in: ["lidar, sonar", "9, 6"]
+        out: |
+          lidar: 9
+          sonar: 6
+      - in: ["cam", "10"]
+        out: "cam: 10"
+      - in: ["a, b, c", "1, 2"]
+        out: Lengths do not match!
+      - in: ["imu", "3, 4"]
+        out: Lengths do not match!
+      - uses: [call:zip]
+        msg: Uses zip
+    hints:
+      - '`zip` would silently stop at the shorter list, so compare `len(names)` and `len(scores)` first.'
+      - '`for name, score in zip(names, scores):`'
+    solution: |
+      names = input().split(", ")
+      scores = input().split(", ")
+      if len(names) != len(scores):
+          print("Lengths do not match!")
+      else:
+          for name, score in zip(names, scores):
+              print(f"{name}: {score}")
+  - id: u5b-ex10
+    kind: drill
+    difficulty: 2
+    title: Points as tuples
+    concepts: [tuple, unpacking, split]
+    prompt: |
+      Read a count `n`, then `n` points, each on one line as `x,y` (whole numbers). Store each point as a tuple in a list, print the list, then the sum of all x and the sum of all y (unpack each tuple in the loop).
+
+      | Input | Result |
+      | --- | --- |
+      | `2`<br>`3,4`<br>`-1,2` | `[(3, 4), (-1, 2)]`<br>`Sum of x: 2`<br>`Sum of y: 6` |
+    starter: |
+      n = int(input())  # number of points
+      points = []
+    tests:
+      - in: [2, "3,4", "-1,2"]
+        out: |
+          [(3, 4), (-1, 2)]
+          Sum of x: 2
+          Sum of y: 6
+      - in: [1, "0,0"]
+        out: |
+          [(0, 0)]
+          Sum of x: 0
+          Sum of y: 0
+      - in: [0]
+        out: |
+          []
+          Sum of x: 0
+          Sum of y: 0
+      - uses: [tuple-unpack]
+        msg: Unpacks the tuples
+    hints:
+      - '`x, y = input().split(",")` unpacks the two parts; convert both with `int`.'
+      - '`for x, y in points:` unpacks each tuple.'
+    solution: |
+      n = int(input())  # number of points
+      points = []
+      for _ in range(n):
+          x, y = input().split(",")
+          points.append((int(x), int(y)))
+      print(points)
+      sum_x = 0
+      sum_y = 0
+      for x, y in points:
+          sum_x += x
+          sum_y += y
+      print("Sum of x:", sum_x)
+      print("Sum of y:", sum_y)
+  - id: u5b-ex11
+    kind: drill
+    difficulty: 1
+    title: The most recent readings
+    concepts: [slicing, negative-index]
+    prompt: |
+      A list `readings` is already defined in the test cases. Read a whole number `k` (0 or more) and store the last `k` readings in a new list `recent`. It is printed automatically.
+
+      Note: do not use loops (for or while). Watch out for `k = 0`.
+
+      | Test | Input | Result |
+      | --- | --- | --- |
+      | `readings = [3, 8, 1, 9, 4]` | `2` | `[9, 4]` |
+      | `readings = [3, 8, 1, 9, 4]` | `0` | `[]` |
+    starter: |
+      # readings is already defined (see the examples)
+      k = int(input())
+    tests:
+      - pre: readings = [3, 8, 1, 9, 4]
+        in: [2]
+        post: print(recent)
+        out: "[9, 4]"
+      - pre: readings = [3, 8, 1, 9, 4]
+        in: [0]
+        post: print(recent)
+        out: "[]"
+        msg: "readings = [3, 8, 1, 9, 4]; k = 0 gives an empty list (readings[-0:] is the whole list!)"
+      - pre: readings = [3, 8, 1, 9, 4]
+        in: [5]
+        post: print(recent)
+        out: "[3, 8, 1, 9, 4]"
+      - pre: readings = [7, 7]
+        in: [9]
+        post: print(recent)
+        out: "[7, 7]"
+        msg: "readings = [7, 7]; k larger than the list gives the whole list"
+      - uses: [slice]
+        forbid: [for, while]
+        msg: Uses slicing, no loops
+    hints:
+      - '`readings[-k:]` works for k ≥ 1. For k = 0, `-0` is `0`, so you would get everything.'
+      - '`readings[len(readings) - k:]` needs care when k is larger than the list; `max(0, len(readings) - k)` fixes that.'
+    solution: |
+      k = int(input())
+      recent = readings[max(0, len(readings) - k):]
+  - id: u5b-ex12
+    kind: drill
+    difficulty: 2
+    title: A real backup
+    concepts: [aliasing, copy]
+    prompt: |
+      A list `settings` is already defined in the test cases. Make `backup` a **copy** of it. Then set the first value of `settings` to 0 and append 9 to `settings`. The test prints both lists and `backup is settings`.
+
+      | Test | Result |
+      | --- | --- |
+      | `settings = [3, 5, 7]` | `[0, 5, 7, 9]`<br>`[3, 5, 7]`<br>`False` |
+    starter: |
+      # settings is already defined (see the examples)
+      backup = settings
+    tests:
+      - pre: settings = [3, 5, 7]
+        post: |
+          print(settings)
+          print(backup)
+          print(backup is settings)
+        out: |
+          [0, 5, 7, 9]
+          [3, 5, 7]
+          False
+      - pre: settings = [1]
+        post: |
+          print(settings)
+          print(backup)
+          print(backup is settings)
+        out: |
+          [0, 9]
+          [1]
+          False
+    hints:
+      - '`backup = settings` gives the same list a second name.'
+      - '`backup = settings[:]` copies it.'
+    solution: |
+      backup = settings[:]
+      settings[0] = 0
+      settings.append(9)
+  - id: u5b-ex13
+    kind: drill
+    difficulty: 2
+    title: Occupancy grid
+    concepts: [nested-lists, split, sum, list-comprehension]
+    prompt: |
+      A 3 × 3 occupancy grid is read as three lines of `0`/`1` values separated by spaces (1 = occupied). Store it as a list of lists of ints. Print the grid, the number of occupied cells, the list of row sums, and the number (1–3) of the first fullest row.
+
+      | Input | Result |
+      | --- | --- |
+      | `0 1 0`<br>`1 1 0`<br>`0 0 0` | `[[0, 1, 0], [1, 1, 0], [0, 0, 0]]`<br>`Occupied: 3`<br>`Row sums: [1, 2, 0]`<br>`Fullest row: 2` |
+    starter: ""
+    tests:
+      - in: ["0 1 0", "1 1 0", "0 0 0"]
+        out: |
+          [[0, 1, 0], [1, 1, 0], [0, 0, 0]]
+          Occupied: 3
+          Row sums: [1, 2, 0]
+          Fullest row: 2
+      - in: ["1 1 1", "1 1 1", "0 1 1"]
+        out: |
+          [[1, 1, 1], [1, 1, 1], [0, 1, 1]]
+          Occupied: 8
+          Row sums: [3, 3, 2]
+          Fullest row: 1
+        msg: A tie goes to the first row
+      - in: ["0 0 0", "0 0 0", "0 0 0"]
+        out: |
+          [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
+          Occupied: 0
+          Row sums: [0, 0, 0]
+          Fullest row: 1
+    hints:
+      - '`row = [int(v) for v in input().split()]`, three times.'
+      - '`row_sums = [sum(row) for row in grid]`; `row_sums.index(max(row_sums)) + 1` gives the first fullest row.'
+    solution: |
+      grid = []
+      for _ in range(3):
+          grid.append([int(v) for v in input().split()])
+      row_sums = [sum(row) for row in grid]
+      print(grid)
+      print("Occupied:", sum(row_sums))
+      print("Row sums:", row_sums)
+      print("Fullest row:", row_sums.index(max(row_sums)) + 1)
+  - id: u5b-ex14
+    kind: drill
+    difficulty: 2
+    title: First, middle, last
+    concepts: [star-unpacking, split]
+    prompt: |
+      Read a line of words (separated by spaces). Unpack it with **one** assignment `first, *middle, last = …` and print the first word, the last word and how many words are in between. With fewer than 2 words print `Too few words!`.
+
+      | Input | Result |
+      | --- | --- |
+      | `scan move grab lift` | `First: scan`<br>`Last: lift`<br>`Between: 2` |
+    starter: |
+      words = input().split()
+    tests:
+      - in: [scan move grab lift]
+        out: |
+          First: scan
+          Last: lift
+          Between: 2
+      - in: [go stop]
+        out: |
+          First: go
+          Last: stop
+          Between: 0
+      - in: [alone]
+        out: Too few words!
+      - in: [""]
+        out: Too few words!
+      - uses: [tuple-unpack]
+        msg: Uses unpacking with *
+    hints:
+      - 'Check `len(words) < 2` first: unpacking would fail.'
+      - 'The starred name always receives a list, maybe an empty one.'
+    solution: |
+      words = input().split()
+      if len(words) < 2:
+          print("Too few words!")
+      else:
+          first, *middle, last = words
+          print("First:", first)
+          print("Last:", last)
+          print("Between:", len(middle))
+  - id: u5b-ex15
+    kind: predict-output
+    difficulty: 2
+    title: One list, three names
+    concepts: [aliasing, copy, is]
+    prompt: |
+      What does this print?
+    starter: ""
+    tests: []
+    hints:
+      - '`b = a` is the same list; `c = a[:]` is a copy.'
+      - '`==` compares contents, `is` compares identity.'
+    solution: |
+      a = [1, 2]
+      b = a
+      c = a[:]
+      b.append(3)
+      c.append(4)
+      print(a, b, c)
+      print(a is b, a is c, a == b)
+  - id: u5b-ex16
+    kind: predict-output
+    difficulty: 3
+    title: Repeated rows
+    concepts: [references, list-multiplication, list-comprehension]
+    prompt: |
+      What does this print?
+    starter: ""
+    tests: []
+    hints:
+      - '`[row] * 3` repeats the reference to the same list three times.'
+      - 'The comprehension creates a new list `[0]` in each pass.'
+    solution: |
+      row = [0]
+      grid = [row] * 3
+      row[0] = 5
+      print(grid)
+      grid2 = [[0] for _ in range(3)]
+      grid2[0][0] = 5
+      print(grid2)
+  - id: u5b-ex17
+    kind: predict-output
+    difficulty: 2
+    title: enumerate and zip
+    concepts: [enumerate, zip, slicing]
+    prompt: |
+      What does this print?
+    starter: ""
+    tests: []
+    hints:
+      - '`enumerate` starts at 0.'
+      - '`zip(names, names[1:])` pairs each name with the next one and stops at the shorter list.'
+    solution: |
+      names = ["lidar", "sonar", "camera"]
+      for i, n in enumerate(names):
+          print(i, n[:3], len(n))
+      for a, b in zip(names, names[1:]):
+          print(a, "->", b)
+  - id: u5b-ex18
+    kind: predict-output
+    difficulty: 2
+    title: Comprehension and tuples
+    concepts: [list-comprehension, tuple, unpacking, sort]
+    prompt: |
+      What does this print?
+    starter: ""
+    tests: []
+    hints:
+      - 'The comprehension keeps odd numbers and doubles them.'
+      - '`nums[1:4]` is `[7, 1, 8]`; `first, *rest` puts the remaining elements into a list.'
+    solution: |
+      nums = [4, 7, 1, 8, 3]
+      print([n * 2 for n in nums if n % 2 == 1])
+      t = tuple(nums[1:4])
+      first, *rest = t
+      print(t, first, rest)
+      nums.sort(reverse=True)
+      print(nums[:2], max(t) - min(t))
+  - id: u5b-ex19
+    kind: quiz
+    difficulty: 1
+    title: Packing and unpacking
+    concepts: [tuple-packing, tuple-unpacking, star]
+    prompt: |
+      Answer the questions about this code.
+    show: |
+      a = b = c = 0
+      sensors = "lidar", "sonar", "cam", "imu"
+      a, *b, c = sensors
+    parts:
+      - output: print(sensors)
+      - output: print(a)
+      - output: print(b)
+      - output: print(c)
+      - blank: The feature used in line 2 is called
+        options: [tuple packing, tuple unpacking, list comprehension, slicing, aliasing]
+        answer: [tuple packing]
+      - blank: The feature used in line 3 is called
+        options: [tuple packing, tuple unpacking, list comprehension, slicing, aliasing]
+        answer: [tuple unpacking]
+    explain: |
+      Comma-separated values without brackets are **packed** into a tuple. On the left side of `=` the tuple is **unpacked** into names; the starred name receives all elements in between as a **list**.
+    hints:
+      - 'The starred target always becomes a list, even when the right side is a tuple.'
+    starter: ""
+    tests: []
+  - id: u5b-ex20
+    kind: quiz
+    difficulty: 2
+    title: Mutable or immutable
+    concepts: [mutable, immutable, tuple, list]
+    prompt: |
+      Classify the sequence types and decide what the code does.
+    show: |
+      t = ([1, 2], [3])
+      t[0].append(9)
+    parts:
+      - blank: list
+        options: [mutable, immutable]
+        answer: [mutable]
+      - blank: tuple
+        options: [mutable, immutable]
+        answer: [immutable]
+      - blank: str
+        options: [mutable, immutable]
+        answer: [immutable]
+      - blank: bytearray
+        options: [mutable, immutable]
+        answer: [mutable]
+      - output: print(t)
+      - choice: "Why does `t[0].append(9)` work although `t` is a tuple?"
+        options:
+          - Tuples become mutable when they contain lists.
+          - The tuple still refers to the same list object; only that list changed.
+          - "`append` creates a new tuple."
+        answer: [1]
+    explain: |
+      `list` and `bytearray` are mutable, `tuple`, `str` and `bytes` are immutable. A tuple holds references: it can't be given new elements, but a mutable element (a list) can still change, and the change is visible through the tuple.
+    hints:
+      - 'What does the tuple actually store: the list''s values, or a reference to the list?'
+    starter: ""
+    tests: []
+  - id: u5b-ex21
+    kind: quiz
+    difficulty: 2
+    title: A type for each variable
+    concepts: [types, tuple, bytes, slicing]
+    prompt: |
+      Choose the data type of each variable after these statements run.
+    show: |
+      a = [4, 2]
+      b = (4, 2)
+      c = (4)
+      d = (4,)
+      e = "4" + "2"
+      f = b"42"
+      g = bytearray(b"42")
+      h = a[0] / a[1]
+      i = list("42")
+      j = b[:1]
+    parts:
+      - blank: a
+        options: [int, float, str, list, tuple, bytes, bytearray]
+        answer: [list]
+      - blank: b
+        options: [int, float, str, list, tuple, bytes, bytearray]
+        answer: [tuple]
+      - blank: c
+        options: [int, float, str, list, tuple, bytes, bytearray]
+        answer: [int]
+      - blank: d
+        options: [int, float, str, list, tuple, bytes, bytearray]
+        answer: [tuple]
+      - blank: e
+        options: [int, float, str, list, tuple, bytes, bytearray]
+        answer: [str]
+      - blank: f
+        options: [int, float, str, list, tuple, bytes, bytearray]
+        answer: [bytes]
+      - blank: g
+        options: [int, float, str, list, tuple, bytes, bytearray]
+        answer: [bytearray]
+      - blank: h
+        options: [int, float, str, list, tuple, bytes, bytearray]
+        answer: [float]
+      - blank: i
+        options: [int, float, str, list, tuple, bytes, bytearray]
+        answer: [list]
+      - blank: j
+        options: [int, float, str, list, tuple, bytes, bytearray]
+        answer: [tuple]
+    explain: |
+      Brackets alone don't make a tuple: `(4)` is just the int 4, the **comma** makes `(4,)` a tuple. A slice has the type of the sequence it came from, `/` gives a float, and `list("42")` is `['4', '2']`.
+    hints:
+      - 'Look for the commas, not the brackets.'
+    starter: ""
+    tests: []
+  - id: u5b-ex22
+    kind: fix-the-bug
+    difficulty: 2
+    title: Removing while walking
+    concepts: [remove, iteration, list-comprehension]
+    prompt: |
+      Remove all negative readings (glitches) from a list read from one line. The program misses some of them. Fix it by building a new list instead of removing while iterating.
+
+      | Input | Result |
+      | --- | --- |
+      | `3, -1, -2, 5` | `[3, 5]` |
+    starter: |
+      readings = [int(x) for x in input().split(", ")]
+      for r in readings:
+          if r < 0:
+              readings.remove(r)
+      print(readings)
+    tests:
+      - in: ["3, -1, -2, 5"]
+        out: "[3, 5]"
+      - in: ["-4, -4, -4"]
+        out: "[]"
+      - in: ["1, 2"]
+        out: "[1, 2]"
+      - in: ["-1, 0, -3, 7, -8"]
+        out: "[0, 7]"
+        msg: Zero is kept
+    hints:
+      - 'When an element is removed, the next one moves into its place, and the loop skips it.'
+      - '`readings = [r for r in readings if r >= 0]`'
+    solution: |
+      readings = [int(x) for x in input().split(", ")]
+      readings = [r for r in readings if r >= 0]
+      print(readings)
+  - id: u5b-ex23
+    kind: fix-the-bug
+    difficulty: 2
+    title: The original got sorted
+    concepts: [aliasing, sort, copy]
+    prompt: |
+      Read lap times (whole numbers, separated by `, `) and print them as read and ranked from fastest to slowest. The "original" comes out sorted too. Fix it.
+
+      | Input | Result |
+      | --- | --- |
+      | `41, 38, 45` | `Original: [41, 38, 45]`<br>`Ranked: [38, 41, 45]` |
+    starter: |
+      times = [int(x) for x in input().split(", ")]
+      ranked = times
+      ranked.sort()
+      print("Original:", times)
+      print("Ranked:", ranked)
+    tests:
+      - in: ["41, 38, 45"]
+        out: |
+          Original: [41, 38, 45]
+          Ranked: [38, 41, 45]
+      - in: ["2, 1"]
+        out: |
+          Original: [2, 1]
+          Ranked: [1, 2]
+      - in: ["7"]
+        out: |
+          Original: [7]
+          Ranked: [7]
+    hints:
+      - '`ranked = times` does not copy anything.'
+      - '`ranked = times[:]`'
+    solution: |
+      times = [int(x) for x in input().split(", ")]
+      ranked = times[:]
+      ranked.sort()
+      print("Original:", times)
+      print("Ranked:", ranked)
+  - id: u5b-ex24
+    kind: fix-the-bug
+    difficulty: 1
+    title: append returns nothing
+    concepts: [append, None]
+    prompt: |
+      Read a route of steps (separated by spaces) and collect them in upper case. The program crashes. Fix it.
+
+      | Input | Result |
+      | --- | --- |
+      | `left up up` | `['LEFT', 'UP', 'UP']` |
+    starter: |
+      path = []
+      for step in input().split():
+          path = path.append(step.upper())
+      print(path)
+    tests:
+      - in: [left up up]
+        out: "['LEFT', 'UP', 'UP']"
+      - in: [down]
+        out: "['DOWN']"
+      - in: [""]
+        out: "[]"
+    hints:
+      - 'What does `append` return? What is `path` after the first pass?'
+      - 'Call `path.append(...)` without assigning the result.'
+    solution: |
+      path = []
+      for step in input().split():
+          path.append(step.upper())
+      print(path)
+  - id: u5b-ex25
+    kind: fix-the-bug
+    difficulty: 1
+    title: Moving a point
+    concepts: [tuple, immutable]
+    prompt: |
+      A point `x,y` and a shift `dx` are read. Print the point moved by `dx` along x, as a tuple. Fix the `TypeError`.
+
+      | Input | Result |
+      | --- | --- |
+      | `3,4`<br>`2` | `(5, 4)` |
+    starter: |
+      x, y = input().split(",")
+      point = (int(x), int(y))
+      dx = int(input())
+      point[0] += dx
+      print(point)
+    tests:
+      - in: ["3,4", 2]
+        out: "(5, 4)"
+      - in: ["0,0", -1]
+        out: "(-1, 0)"
+    hints:
+      - 'A tuple cannot be changed. Make a new one.'
+      - '`point = (point[0] + dx, point[1])`'
+    solution: |
+      x, y = input().split(",")
+      point = (int(x), int(y))
+      dx = int(input())
+      point = (point[0] + dx, point[1])
+      print(point)
+  - id: u5b-ex26
+    kind: drill
+    combined: true
+    difficulty: 3
+    title: Grid robot
+    concepts: [match, tuple, list, for, boundaries]
+    prompt: |
+      A robot stands at `(0, 0)` on a 5 × 5 grid (x and y from 0 to 4). Read one line of commands, one letter each: `N` (y + 1), `S` (y − 1), `E` (x + 1), `W` (x − 1). Process them with `match`:
+
+      - A move that would leave the grid is **blocked**: the robot stays and the move is counted.
+      - Any other letter prints `Unknown command: <letter>` and is skipped.
+
+      Keep every position the robot stands on as a tuple in a list `path`, starting with `(0, 0)` (a blocked move adds nothing). At the end print the path, the end position and the number of blocked moves.
+
+      | Input | Result |
+      | --- | --- |
+      | `NNEXS` | `Unknown command: X`<br>`Path: [(0, 0), (0, 1), (0, 2), (1, 2), (1, 1)]`<br>`End: (1, 1)`<br>`Blocked: 0` |
+    starter: |
+      commands = input()
+      x, y = 0, 0
+      path = [(x, y)]
+    tests:
+      - in: [NNEXS]
+        out: |
+          Unknown command: X
+          Path: [(0, 0), (0, 1), (0, 2), (1, 2), (1, 1)]
+          End: (1, 1)
+          Blocked: 0
+      - in: [WSN]
+        out: |
+          Path: [(0, 0), (0, 1)]
+          End: (0, 1)
+          Blocked: 2
+        msg: Moves off the grid are blocked
+      - in: [EEEEEE]
+        out: |
+          Path: [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0)]
+          End: (4, 0)
+          Blocked: 2
+      - in: [""]
+        out: |
+          Path: [(0, 0)]
+          End: (0, 0)
+          Blocked: 0
+      - in: [nE]
+        out: |
+          Unknown command: n
+          Path: [(0, 0), (1, 0)]
+          End: (1, 0)
+          Blocked: 0
+      - uses: [match]
+        msg: Uses match
+    hints:
+      - 'Compute the new position `nx, ny` first, then check `0 <= nx <= 4 and 0 <= ny <= 4`.'
+      - 'For unknown letters, print and `continue` before the boundary check.'
+      - '`path.append((x, y))` adds a tuple: note the double brackets.'
+    solution: |
+      commands = input()
+      x, y = 0, 0
+      path = [(x, y)]
+      blocked = 0
+      for c in commands:
+          match c:
+              case "N":
+                  nx, ny = x, y + 1
+              case "S":
+                  nx, ny = x, y - 1
+              case "E":
+                  nx, ny = x + 1, y
+              case "W":
+                  nx, ny = x - 1, y
+              case _:
+                  print("Unknown command:", c)
+                  continue
+          if 0 <= nx <= 4 and 0 <= ny <= 4:
+              x, y = nx, ny
+              path.append((x, y))
+          else:
+              blocked += 1
+      print("Path:", path)
+      print("End:", (x, y))
+      print("Blocked:", blocked)
+  - id: u5b-ex27
+    kind: drill
+    combined: true
+    difficulty: 3
+    title: Smoothing filter
+    concepts: [list-comprehension, slicing, sum, format-spec, join]
+    prompt: |
+      A distance sensor is noisy. Read readings (decimal numbers) from one line, separated by `, `, and smooth them with a **moving average over 3 values**: for each run of 3 neighbours, the average. Print the averages with 1 decimal, separated by `, `. With fewer than 3 readings print `Not enough readings!`.
+
+      | Input | Result |
+      | --- | --- |
+      | `1, 2, 6, 4, 5` | `3.0, 4.0, 5.0` |
+    starter: |
+      line = input()
+    tests:
+      - in: ["1, 2, 6, 4, 5"]
+        out: 3.0, 4.0, 5.0
+      - in: ["10, 20, 30"]
+        out: "20.0"
+      - in: ["0.5, 0.25, 1"]
+        out: "0.6"
+      - in: ["4, 4"]
+        out: Not enough readings!
+      - in: [""]
+        out: Not enough readings!
+        msg: An empty line has no readings
+      - in: ["-3, 3, 0, 9.5"]
+        out: 0.0, 4.2
+    hints:
+      - '`values[i:i + 3]` are the three neighbours starting at `i`; `i` runs from 0 to `len(values) - 3`.'
+      - '`averages = [sum(values[i:i + 3]) / 3 for i in range(len(values) - 2)]`'
+      - '`", ".join(f"{a:.1f}" for a in averages)` formats them, or build the strings in a list first.'
+    solution: |
+      line = input()
+      values = [float(v) for v in line.split(", ")] if line else []
+      if len(values) < 3:
+          print("Not enough readings!")
+      else:
+          averages = [sum(values[i:i + 3]) / 3 for i in range(len(values) - 2)]
+          print(", ".join([f"{a:.1f}" for a in averages]))
+  - id: u5b-ex28
+    kind: drill
+    combined: true
+    difficulty: 3
+    title: Word statistics
+    concepts: [split, lower, list, in, strings]
+    prompt: |
+      Read one sentence. It may end with `.`, `!` or `?`, which is not part of the last word. Print:
+
+      1. the number of words
+      2. the longest word as written (the first one if several are equally long)
+      3. a list of the distinct words in lower case, in the order they first appear
+
+      With no words at all print `No words!`.
+
+      | Input | Result |
+      | --- | --- |
+      | `The robot saw the Robot arm.` | `Words: 6`<br>`Longest: robot`<br>`Distinct: ['the', 'robot', 'saw', 'arm']` |
+    starter: |
+      sentence = input()
+    tests:
+      - in: [The robot saw the Robot arm.]
+        out: |
+          Words: 6
+          Longest: robot
+          Distinct: ['the', 'robot', 'saw', 'arm']
+      - in: [Go!]
+        out: |
+          Words: 1
+          Longest: Go
+          Distinct: ['go']
+      - in: [Sensors fail sometimes?]
+        out: |
+          Words: 3
+          Longest: sometimes
+          Distinct: ['sensors', 'fail', 'sometimes']
+      - in: [""]
+        out: No words!
+      - in: ["!"]
+        out: No words!
+      - in: [Arm ARM arm]
+        out: |
+          Words: 3
+          Longest: Arm
+          Distinct: ['arm']
+        msg: No final punctuation; ties keep the first word
+    hints:
+      - 'Cut the last character off if it is one of `.!?` (`sentence[-1] in ".!?"`), then `split()`.'
+      - 'Longest: keep the best word so far and replace it only when a word is strictly longer.'
+      - 'Distinct: loop over the lower-case words and `append` those not yet `in` the list.'
+    solution: |
+      sentence = input()
+      if sentence and sentence[-1] in ".!?":
+          sentence = sentence[:-1]
+      words = sentence.split()
+      if not words:
+          print("No words!")
+      else:
+          longest = words[0]
+          distinct = []
+          for w in words:
+              if len(w) > len(longest):
+                  longest = w
+              if w.lower() not in distinct:
+                  distinct.append(w.lower())
+          print("Words:", len(words))
+          print("Longest:", longest)
+          print("Distinct:", distinct)
