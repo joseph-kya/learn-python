@@ -896,10 +896,12 @@ main {
 
 /* ---------------- exercise workbench ---------------- */
 
-body[data-page="e"] main {
+body[data-page="e"] main,
+body[data-page="p-twin"] main {
   min-height: 0;
 }
-body[data-page="e"] .topbar-inner {
+body[data-page="e"] .topbar-inner,
+body[data-page="p-twin"] .topbar-inner {
   max-width: none;
   padding: 0 var(--s4);
 }
@@ -2082,4 +2084,26 @@ dialog[open] {
   from {
     opacity: 0;
   }
+}
+
+/* ================================================================ physics course */
+
+/* course switch on Home: a calm two-option segmented control */
+.course-switch {
+  margin-bottom: var(--s6);
+}
+.has-mesh .course-switch {
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+.has-mesh .course-switch button {
+  color: rgba(255, 255, 255, 0.82);
+}
+.has-mesh .course-switch button[aria-pressed="true"] {
+  background: #fff;
+  color: #13286b;
+  box-shadow: none;
+}
+body[data-course="physics"] .py-status {
+  display: none;
 }

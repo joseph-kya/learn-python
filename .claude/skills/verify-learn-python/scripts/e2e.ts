@@ -528,6 +528,92 @@ const journeys: Journey[] = [
       }
     },
   },
+  {
+    id: "physics",
+    title: "Physics at 390 px: course switch → Sheet 1 → a twin with a unit answer: right answer passes, New numbers changes the numbers and clears the box",
+    async run({ browser, dir, note }) {
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 3,
+        isMobile: true,
+        hasTouch: true,
+        userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      });
+      const page = await context.newPage();
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      const shot = (name: string) => page.screenshot({ path: join(dir, `physics--${name}.png`) });
+      type Hook = { id: string; seed: number; p: Record<string, number>; answers: string[][] };
+      const hook = () => page.evaluate(() => (window as unknown as { __physics: Hook }).__physics);
+      try {
+        await page.goto(BASE);
+        await page.waitForSelector(".course-switch");
+        expect((await page.textContent("h1"))?.includes("Python reps"), "Python home first");
+        await page.tap('.course-switch button:has-text("Physics")');
+        await page.waitForSelector('h1:has-text("Physics reps")');
+        expect((await page.locator('.course-switch button[aria-pressed="true"]').textContent()) === "Physics", "Physics is selected");
+        await expectNoOverflow(page, "physics home", note);
+        expect((await page.locator(".course-switch button").first().boundingBox())!.height >= 44, "course switch buttons are 44 px tall");
+        await shot("home");
+        // the choice is remembered
+        await page.reload();
+        await page.waitForSelector('h1:has-text("Physics reps")');
+        note("course choice survives a reload");
+        await page.tap('a.unit-row:has-text("Kinematics")');
+        await page.waitForSelector(".tw-row");
+        expect((await page.locator(".tw-row").count()) === 27, "27 twins on sheet 1");
+        expect((await page.textContent(".aside-head h2"))?.includes("Sheet 1: 0/27"), "progress reads Sheet 1: 0/27");
+        await expectNoOverflow(page, "sheet 1", note);
+        await shot("sheet");
+        await page.tap('.tw-row:has-text("Vertical Motion")');
+        await page.waitForSelector(".tw-part");
+        expect((await page.textContent(".ex-meta"))?.includes("Twin of Set 01 / 5"), "header names the sheet problem");
+        const before = await hook();
+        expect(before.id === "p01-t05", "hook is on twin 5");
+        const ymax = (before.p.v0 * before.p.v0) / (2 * 9.81);
+        const typed = `${ymax.toFixed(3).replace(".", ",")}m`;
+        await page.tap("#in-0-0");
+        await page.keyboard.insertText(typed);
+        const preview = await page.textContent("#pv-0-0");
+        note(`typed ${JSON.stringify(typed)}; preview: ${preview}`);
+        expect(preview?.startsWith("Read as") && preview.includes(" m"), "live preview reads the number and unit");
+        expect((await px(page, "#in-0-0", "font-size")) >= 16, "answer box is at least 16 px");
+        const bar = await page.locator(".tw-answers .toolbar").evaluate((el) => ({ pos: getComputedStyle(el).position, bottom: Math.round(el.getBoundingClientRect().bottom) }));
+        expect(bar.pos === "fixed" && bar.bottom >= 844 - 2, `New numbers / Check sit in a bottom bar (${bar.pos}, bottom ${bar.bottom})`);
+        await page.tap("#check");
+        await page.waitForSelector('[data-part="0"][data-state="pass"]');
+        note(`after Check: part a ${await page.textContent('[data-part="0"] .tw-result')}; summary: ${await page.textContent(".tw-summary")}`);
+        await expectNoOverflow(page, "twin after Check", note);
+        await shot("twin-pass");
+        const prompt1 = await page.textContent(".tw-prompt");
+        await page.tap("#new-numbers");
+        await page.waitForFunction((seed) => (window as unknown as { __physics: { seed: number } }).__physics.seed !== seed, before.seed);
+        const after = await hook();
+        const prompt2 = await page.textContent(".tw-prompt");
+        note(`new numbers: v0 ${before.p.v0} → ${after.p.v0}, H ${before.p.H} → ${after.p.H}`);
+        expect(JSON.stringify(after.p) !== JSON.stringify(before.p) && prompt1 !== prompt2, "the numbers in the prompt changed");
+        expect((await page.inputValue("#in-0-0")) === "", "the answer box was reset");
+        expect((await page.locator('[data-part="0"][data-state="pass"]').count()) === 0, "the old verdict is gone");
+        await expectNoOverflow(page, "twin after New numbers", note);
+        await shot("twin-new-numbers");
+        // every twin (figures, vector boxes, long labels) fits at the narrowest and widest phone
+        const slugs = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "E1", "E2"];
+        for (const [w, hgt] of [[360, 780], [430, 932]]) {
+          await page.setViewportSize({ width: w, height: hgt });
+          for (const slug of slugs) {
+            await page.goto(BASE + `#/p/sheet1/t${slug}`);
+            await page.waitForSelector(".tw-part");
+            const o = await phoneOverflow(page);
+            expect(o.scrollWidth <= o.clientWidth && o.bad.length === 0, `${w} px, twin ${slug}: nothing sticks out (${o.bad.join(", ")})`);
+          }
+          note(`${w}x${hgt}: all 27 twin pages fit without sideways overflow`);
+        }
+        expect(errors.length === 0, `no page errors (${errors.join(" | ")})`);
+      } finally {
+        await context.close();
+      }
+    },
+  },
 ];
 
 // ---------------------------------------------------------------- main

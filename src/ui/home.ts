@@ -3,11 +3,12 @@ import { h, svg } from "../dom.ts";
 import { icons } from "../icons.ts";
 import * as store from "../store.ts";
 import { solvedCount } from "./common.ts";
+import { courseSwitch } from "./course.ts";
 
 let cachedMesh: HTMLCanvasElement | null = null;
 
 /** Render the 5-blob grainy mesh once onto a low-res canvas and reuse it (GPU texture scale on scroll/resize). */
-function meshCanvas(): HTMLCanvasElement {
+export function meshCanvas(): HTMLCanvasElement {
   if (cachedMesh) return cachedMesh;
   const w = 480;
   const hgt = 200;
@@ -110,6 +111,7 @@ export function homePage(cleanups: (() => void)[], prefetch?: (href: string) => 
       h(
         "div",
         { class: "home-band-inner" },
+        courseSwitch("python"),
         h("h1", { tabindex: "-1" }, "Python reps"),
         h("p", { class: "lede" }, "Small programs in the style of the Programming 1 task sheets. Hidden tests check your output character by character, like CodeRunner."),
         h("p", { class: "tally" }, h("strong", null, String(solved)), ` of ${total} solved`),

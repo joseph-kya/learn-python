@@ -1,0 +1,533 @@
+"""Independent recomputation of every physics twin's answers with SymPy (CPython).
+
+Reads the TypeScript verifier's draws from stdin: [{id, seed, p, answers, options}], where answers[i] is a list of
+numbers (number/vector parts), an expression string (expr parts), [index] (choice parts) or null (self-check).
+
+Each twin is re-derived here once, symbolically, from its equations of motion (sympy.solve, diff, integrate,
+numerical integration for the speed-dependent drag in twin 12) with its parameters as symbols, not from the TypeScript closed forms. The derived formulas are lambdified and
+evaluated at every draw's parameters. Where an equation has several roots, all are derived and the physical one
+(positive time, the landing after launch) is picked numerically per draw.
+Prints {"mismatches": [...], "checked": n, "twins": k}.
+"""
+
+import functools
+import json
+import math
+import random
+import re
+import sys
+
+import sympy as sp
+
+G = sp.Rational(981, 100)
+g_ = 9.81
+t = sp.Symbol("t", positive=True)
+tau_ = sp.Symbol("tau_", positive=True)
+
+
+def S(names):
+    return sp.symbols(names, positive=True)
+
+
+def lam(args, expr):
+    return sp.lambdify(args, expr, "math")
+
+
+def roots_lam(args, eq, var):
+    """All roots of eq = 0 in var, as lambdified functions of args."""
+    return [sp.lambdify(args, r, "cmath") for r in sp.solve(eq, var)]
+
+
+def first_positive(fns, *vals):
+    out = []
+    for f in fns:
+        try:
+            r = complex(f(*vals))
+        except (ValueError, ZeroDivisionError):
+            continue
+        if abs(r.imag) < 1e-9 and r.real > 1e-9:
+            out.append(r.real)
+    return min(out)
+
+
+def ang(y, x_):
+    return math.degrees(math.atan2(y, x_))
+
+
+# ---------------------------------------------------------------- derivations (once per twin)
+
+
+@functools.cache
+def d01():
+    v0, a0 = S("v0 a0")
+    xt = v0 * t - a0 * t**2 / 2
+    vt = sp.diff(xt, t)
+    t1 = sp.solve(sp.Eq(vt, 0), t)[0]
+    xmax = sp.simplify(xt.subs(t, t1))
+    t2 = [r for r in sp.solve(xt, t) if r != 0][0]
+    v2 = sp.simplify(vt.subs(t, t2))
+    return str(xmax), str(t1), str(t2), str(v2), lam((v0, a0), xmax)
+
+
+def t01(p):
+    xmax, t1, t2, v2, f = d01()
+    return [xmax, t1, t2, v2, [f(p["v0"], p["a0"])]]
+
+
+@functools.cache
+def d02():
+    L, vt, vc = S("L vt vc")
+    tt = sp.solve(sp.Eq(vt * t, vc / sp.Rational(36, 10) * t + L), t)[0]  # the train's front gains L on the car
+    return lam((L, vt, vc), tt), lam((L, vt, vc), vt * tt)
+
+
+def t02(p):
+    ft, fs = d02()
+    a = (p["L"], p["vt"], p["vc"])
+    return [[ft(*a)], [fs(*a)]]
+
+
+def t03(p):
+    k, vv, c = sp.nsimplify(p["k"]), sp.nsimplify(p["v"]), sp.nsimplify(p["c"])
+    v1 = sp.diff(k * t**2, t)
+    s2 = vv * t - c
+    return [str(v1), [float(sp.diff(v1, t))], [float(sp.diff(s2, t))], [float(sp.diff(s2, t, 2))], None]
+
+
+@functools.cache
+def d04():
+    vt = sp.integrate(G, (tau_, 0, t))
+    dt = sp.integrate(vt.subs(t, tau_), (tau_, 0, t))
+    return lam((t,), vt), lam((t,), dt)
+
+
+def t04(p):
+    fv, fd = d04()
+    return [[fv(p["T"])], [fd(p["T"])], None]
+
+
+@functools.cache
+def d05():
+    v0, H = S("v0 H")
+    y = v0 * t - G * t**2 / 2
+    ttop = sp.solve(sp.diff(y, t), t)[0]
+    return lam((v0, H), y.subs(t, ttop)), roots_lam((v0, H), y + H, t)
+
+
+def t05(p):
+    fy, land = d05()
+    ymax = fy(p["v0"], p["H"])
+    return [[ymax], [first_positive(land, p["v0"], p["H"])], [2 * ymax + p["H"]]]
+
+
+@functools.cache
+def d06():
+    hh, d = S("h d")
+    a = sp.Symbol("a", real=True)
+    v1sq = 2 * G * hh  # time-free law for the fall (axis down)
+    return lam((hh, d), sp.solve(sp.Eq(0, v1sq + 2 * a * d), a)[0])
+
+
+def t06(p):
+    acc = d06()(p["h"], p["d"])
+    return [[abs(acc)], [0 if acc < 0 else 1]]
+
+
+@functools.cache
+def d07():
+    D, ta, v, hh = S("D ta v h")
+    v1 = sp.solve(sp.Eq(D, v * ta + G * ta**2 / 2), v)[0]
+    return lam((D, ta), sp.solve(sp.Eq(v1**2, 2 * G * hh), hh)[0])
+
+
+def t07(p):
+    return [[d07()(p["D"], p["tau"] / 1000)]]
+
+
+@functools.cache
+def d08():
+    H = sp.Symbol("H", positive=True)
+    y = -G * t**2 / 2
+    return roots_lam((H,), y + H, t), lam((t,), y), lam((t,), sp.diff(y, t))
+
+
+def t08(p):
+    land, fy, fv = d08()
+    tf = first_positive(land, p["H"])
+    return [[tf], [fy(s) for s in (1, 2, 3)], [abs(fv(tf))], [abs(fv(s)) for s in (1, 2, 3)], [1]]
+
+
+@functools.cache
+def d09():
+    x0, v = S("x0 v")
+    xt = x0 - v * t
+    vt = sp.diff(xt, t)
+    return lam((x0, v), vt), lam((x0, v), sp.diff(vt, t)), lam((x0, v, t), xt), roots_lam((x0, v), xt, t)
+
+
+def t09(p):
+    fv, fa, fx, zero = d09()
+    a = (p["x0"], p["v"])
+    return [[fv(*a)], [fa(*a)], [fx(*a, 0)], [fx(*a, p["td"])], [first_positive(zero, *a)]]
+
+
+@functools.cache
+def d10():
+    A, B, C = S("A B C")
+    return lam((A, B, C, t), sp.diff(A + B * t - C * t**3, t))
+
+
+def t10(p):
+    return [[d10()(p["A"], p["B"], p["C"], p["T"])], [1]]
+
+
+@functools.cache
+def d11():
+    a, b, c, d, e, ff = S("a b c d e ff")
+    X = a + b * t - c * t**2
+    Y = d - e * t + ff * t**2
+    args = (a, b, c, d, e, ff, t)
+    return [(lam(args, sp.diff(X, t, k)), lam(args, sp.diff(Y, t, k))) for k in range(3)]
+
+
+def t11(p):
+    out = []
+    for fx, fy in d11():
+        a = (p["a"], p["b"], p["c"], p["d"], p["e"], p["ff"], p["T"])
+        cx, cy = fx(*a), fy(*a)
+        out.append([cx, cy, math.hypot(cx, cy), ang(cy, cx)])
+    return out
+
+
+@functools.cache
+def d12():
+    k, v = S("k v")
+    vterm = sp.solve(sp.Eq(G * (1 - k * v**2), 0), v)[0]
+    return lam((k, v), G * (1 - k * v**2)), lam((k,), vterm)
+
+
+def t12(p):
+    """v(T) by numerical integration of dv/dt = a(v) (RK4, dt = 1 ms): independent of the closed form tanh law."""
+    acc, fterm = d12()
+    k = p["k"] * 1e-4
+    n = int(round(p["T"] / 1e-3))
+    dt = p["T"] / n
+    vv = 0.0
+    for _ in range(n):
+        k1 = acc(k, vv)
+        k2 = acc(k, vv + dt * k1 / 2)
+        k3 = acc(k, vv + dt * k2 / 2)
+        k4 = acc(k, vv + dt * k3)
+        vv += dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6
+    return [[vv], [fterm(k)]]
+
+
+def t13(p):
+    A, B, C, D = (sp.nsimplify(p[k]) for k in "ABCD")
+    x21 = sp.expand((C + D * t**2) - (A + B * t))
+    v21 = sp.diff(x21, t)
+    over = min(float(r) for r in sp.solve(x21, t) if r.is_real and r > 0)
+    return [str(x21), str(v21), [float(sp.diff(v21, t))], [over], [0]]
+
+
+@functools.cache
+def d14():
+    v, th, vr = S("v th vr")
+    # seen from the car the rain moves (-v, -vr); its angle with the horizontal is th
+    return lam((v, th), sp.solve(sp.Eq(sp.tan(th), vr / v), vr)[0])
+
+
+def t14(p):
+    return [[0, -d14()(p["v"], math.radians(p["th"]))]]
+
+
+@functools.cache
+def d15():
+    vpw, wy = S("vpw wy")
+    px, py = sp.symbols("px py", real=True)
+    sols = sp.solve([sp.Eq(py + wy, 0), sp.Eq(px**2 + py**2, vpw**2)], [px, py], dict=True)
+    return [(lam((vpw, wy), s[px]), lam((vpw, wy), s[py])) for s in sols]
+
+
+def t15(p):
+    wx = p["vw"] * math.sin(math.radians(p["phi"]))
+    wy = p["vw"] * math.cos(math.radians(p["phi"]))
+    for fx, fy in d15():
+        px, py = fx(p["vpw"], wy), fy(p["vpw"], wy)
+        if px > 0:
+            return [None, [px + wx], [math.degrees(math.atan2(-py, px))], [0]]
+    raise ValueError("no eastward solution")
+
+
+@functools.cache
+def d16():
+    v0, al = S("v0 al")
+    vx, vy = v0 * sp.cos(al), v0 * sp.sin(al)
+    y = vy * t - G * t**2 / 2
+    ttop = sp.solve(sp.diff(y, t), t)[0]
+    land = [r for r in sp.solve(y, t) if r != 0][0]
+    vyt = sp.diff(y, t)
+    args = (v0, al)
+    return lam(args, y.subs(t, ttop)), lam(args, land), lam(args, vx * land), lam(args + (t,), sp.sqrt(vx**2 + vyt**2)), lam(args + (t,), sp.atan2(vyt, vx))
+
+
+def t16(p):
+    fh, ft, fr, fs, fphi = d16()
+    a = (p["v0"], p["al"])
+    return [[fh(*a)], [ft(*a)], [fr(*a)], [fs(*a, p["t1"]), fphi(*a, p["t1"])]]
+
+
+@functools.cache
+def d17():
+    v0, alpha, g, x = S("v0 alpha g x")
+    X = v0 * sp.cos(alpha) * t
+    Y = v0 * sp.sin(alpha) * t - g * t**2 / 2
+    path = sp.simplify(Y.subs(t, sp.solve(sp.Eq(X, x), t)[0]))
+    theta = sp.atan(sp.diff(Y, t) / sp.diff(X, t))
+    tf = [r for r in sp.solve(Y, t) if r != 0][0]
+    rng = sp.simplify(X.subs(t, tf))
+    best = [b for b in sp.solve(sp.diff(rng, alpha), alpha) if 0 < float(b) < float(sp.pi / 2)][0]
+    return str(path), str(theta), str(rng), math.degrees(float(best)), lam((v0, alpha, g), rng)
+
+
+def t17(p):
+    path, theta, rng, best, f = d17()
+    return [path, theta, rng, [best], [f(p["v0"], math.radians(p["a"]), g_)]]
+
+
+TRIPLES = [(5, 12, 13), (8, 15, 17), (7, 24, 25), (20, 21, 29), (9, 40, 41)]
+
+
+@functools.cache
+def d18():
+    v, s, c, m = S("v s c m")  # m = slope rise/run
+    X = -v * s * t
+    Y = v * c * t - G * t**2 / 2
+    land = [r for r in sp.solve(Y - m * X, t) if r != 0][0]
+    return lam((v, s, c, m), sp.sqrt(X.subs(t, land) ** 2 + Y.subs(t, land) ** 2))
+
+
+def t18(p):
+    ra, rb, rc = TRIPLES[int(p["tri"])]
+    return [[d18()(p["v"], ra / rc, rb / rc, ra / rb)]]
+
+
+@functools.cache
+def d19():
+    vA, T, th, xB, dB = S("vA T th xB dB")  # dB = depth of B below A
+    sols = sp.solve([sp.Eq(vA * sp.cos(th) * T, xB), sp.Eq(vA * sp.sin(th) * T - G * T**2 / 2, -dB)], [vA, T], dict=True)
+    vy = vA * sp.sin(th) - G * T
+    speed = sp.sqrt((vA * sp.cos(th)) ** 2 + vy**2)
+    return [(lam((th, xB, dB), s0[vA]), lam((th, xB, dB), s0[T]), lam((th, xB, dB), speed.subs(s0))) for s0 in sols]
+
+
+def t19(p):
+    ra, rb, rc = TRIPLES[int(p["tri"])]
+    a = (math.radians(p["th"]), p["L"] * rb / rc, p["h"] + p["L"] * ra / rc)
+    for fa, ft, fb in d19():
+        if fa(*a) > 0 and ft(*a) > 0:  # the physical root: forward take-off, landing after launch
+            return [[fa(*a)], [fb(*a)]]
+    raise ValueError("no physical root")
+
+
+def t20(p):
+    vv = p["v"] / 3.6
+    return [[vv**2 / (p["r"] * 1000) / g_]]  # compared with the value of the chosen option
+
+
+@functools.cache
+def d21():
+    R, T = S("R T")
+    return lam((R, T), (2 * sp.pi / T) ** 2 * R)
+
+
+def t21(p):
+    return [[d21()(p["R"] * 1000, p["T"] * 3600)]]
+
+
+@functools.cache
+def d22():
+    R, vA, T = S("R vA T")
+    at = sp.Symbol("at", real=True)
+    # along the arc: s = vA T + at T^2/2 = pi R and 0 = vA + at T
+    sol = sp.solve([sp.Eq(vA * T + at * T**2 / 2, sp.pi * R), sp.Eq(vA + at * T, 0)], [at, T], dict=True)[0]
+    a = sp.Symbol("a")
+    acc = sp.solve(sp.Eq(2 * R, a * sol[T] ** 2 / 2), a)[0]
+    return lam((R, vA), sol[at]), lam((R, vA), sol[T]), lam((R, vA), acc)
+
+
+def t22(p):
+    a = (p["R"], p["vA"])
+    return [[f(*a)] for f in d22()]
+
+
+B_ANGLES = [(1, 2), (1, 1), (5, 4), (4, 3), (5, 3), (7, 4)]
+
+
+@functools.cache
+def d23():
+    R, al, thB = S("R al thB")
+    tAB = sp.solve(sp.Eq(al * t**2 / 2, thB), t)[0]
+    wB = al * tAB
+    a2 = sp.Symbol("a2")
+    al2 = sp.solve(sp.Eq(0, wB**2 + 2 * a2 * (2 * sp.pi - thB)), a2)[0]
+    args = (R, al, thB)
+    return lam(args, tAB), lam(args, R * wB**2), lam(args, R * al2)
+
+
+def t23(p):
+    nn, dd = B_ANGLES[int(p["b"])]
+    a = (p["R"], p["al"], math.pi * nn / dd)
+    return [[f(*a)] for f in d23()]
+
+
+@functools.cache
+def d24():
+    R, al1 = S("R al1")
+    t1 = sp.solve(sp.Eq(al1 * t**2 / 2, sp.pi), t)[0]
+    w1 = al1 * t1
+    a2 = sp.Symbol("a2")
+    al2 = sp.solve(sp.Eq(0, w1**2 + 2 * a2 * sp.pi), a2)[0]
+    ttot = sp.simplify(t1 + w1 / -al2)
+    return lam((R, al1), al2), lam((R, al1), ttot), lam((R, al1), R * (2 * sp.pi / ttot) ** 2)
+
+
+def t24(p):
+    return [[f(p["R"], p["al"])] for f in d24()]
+
+
+@functools.cache
+def d25():
+    w, tup = S("w tup")
+    al = w / tup
+    phi = sp.integrate(sp.integrate(al, (tau_, 0, t)), (t, 0, tup))
+    return lam((w, tup), al), lam((w, tup), phi / (2 * sp.pi))
+
+
+def t25(p):
+    fal, frev = d25()
+    al = fal(p["w"], p["tup"])
+    win = p["vs"] / (p["rin"] / 1000)
+    wout = p["vs"] / (p["rout"] / 1000)
+    return [[al], [frev(p["w"], p["tup"])], [(p["D"] / 2000) * al], [win], [wout * 60 / (2 * math.pi)], [(wout - win) / (p["tau"] * 60)]]
+
+
+@functools.cache
+def dE1():
+    c, k = S("c k")
+    X = c * t
+    Y = X**2 / k
+    return [lam((c, k, t), sp.diff(e, t, n)) for n in (1, 2) for e in (X, Y)]
+
+
+def tE1(p):
+    fvx, fvy, fax, fay = dE1()
+    a = (p["c"], p["k"], p["T"])
+    vx, vy, ax, ay = fvx(*a), fvy(*a), fax(*a), fay(*a)
+    return [[math.hypot(vx, vy), ang(vy, vx)], [math.hypot(ax, ay), ang(ay, ax)]]
+
+
+@functools.cache
+def dE2():
+    A, B, C = S("A B C")
+    r = sp.Matrix([A * (t - sp.sin(t)), B * t**2 - C])
+    vv = r.diff(t)
+    aa = r.diff(t, 2)
+    speed = sp.sqrt(vv.dot(vv))
+    a_t = vv.dot(aa) / speed
+    a_n = sp.Abs(vv[0] * aa[1] - vv[1] * aa[0]) / speed  # |v × a| / |v|: another route than sqrt(a² − a_t²)
+    args = (A, B, C, t)
+    return lam(args, speed), lam(args, a_t), lam(args, a_n)
+
+
+def tE2(p):
+    a = (p["A"], p["B"], p["C"], p["T"])
+    return [[f(*a)] for f in dE2()]
+
+
+FUNCS = {
+    f"p01-{fn.__name__}": fn
+    for fn in (t01, t02, t03, t04, t05, t06, t07, t08, t09, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, t21, t22, t23, t24, t25, tE1, tE2)
+}
+IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+FUNC_NAMES = {"sqrt", "sin", "cos", "tan", "atan", "asin", "acos", "exp", "log", "ln", "pi", "abs"}
+
+# ---------------------------------------------------------------- comparison
+
+
+@functools.cache
+def expr_equal(ts_src, py_src):
+    """Symbolic equality, with a numeric fallback at random points (atan forms do not always simplify)."""
+    names = sorted((set(IDENT.findall(ts_src)) | set(IDENT.findall(py_src))) - FUNC_NAMES)
+    syms = {nm: sp.Symbol(nm, positive=True) for nm in names}
+    a_ = sp.sympify(ts_src.replace("^", "**"), locals=syms)
+    b_ = sp.sympify(py_src.replace("^", "**"), locals=syms)
+    if sp.simplify(a_ - b_) == 0:
+        return True
+    rnd = random.Random(1)
+    for _ in range(12):
+        vals = {syms[nm]: rnd.uniform(0.3, 1.2) for nm in names}
+        if abs(complex(sp.N((a_ - b_).subs(vals)))) > 1e-9 * max(1.0, abs(complex(sp.N(b_.subs(vals))))):
+            return False
+    return True
+
+
+def close(got, want, rel=1e-6, absol=1e-9):
+    return abs(got - want) <= max(absol, rel * abs(want))
+
+
+def close_angle(got, want):
+    d = abs((got - want + 180) % 360 - 180)
+    return d < 1e-6 or close(got, want)
+
+
+def is_angle(tid, j):
+    return (tid == "p01-t11" and j == 3) or (tid == "p01-tE1" and j == 1)
+
+
+def main():
+    records = json.load(sys.stdin)
+    mismatches = []
+    checked = 0
+    twins = set()
+    for rec in records:
+        tid = rec["id"]
+        fn = FUNCS.get(tid)
+        if fn is None:
+            mismatches.append(f"{tid}: no SymPy reference")
+            continue
+        twins.add(tid)
+        p = rec["p"]
+        ref = fn(p)
+        if len(ref) != len(rec["answers"]):
+            mismatches.append(f"{tid}: {len(rec['answers'])} parts in TS, {len(ref)} in SymPy")
+            continue
+        for i, (ts, py) in enumerate(zip(rec["answers"], ref)):
+            if py is None or ts is None:
+                if (py is None) != (ts is None):
+                    mismatches.append(f"{tid} part {i}: one side has no answer")
+                continue
+            if isinstance(ts, str):
+                checked += 1
+                if not expr_equal(ts, py):
+                    mismatches.append(f"{tid} seed {rec['seed']} part {i}: TS {ts} ≠ SymPy {py}")
+                continue
+            if tid == "p01-t20":
+                values = rec["options"][i]
+                checked += 1
+                if not close(values[int(ts[0])], py[0]):
+                    mismatches.append(f"{tid} seed {rec['seed']}: chosen option {values[int(ts[0])]} ≠ SymPy {py[0]}")
+                continue
+            if len(ts) != len(py):
+                mismatches.append(f"{tid} part {i}: {len(ts)} values in TS, {len(py)} in SymPy")
+                continue
+            for j, (u, w) in enumerate(zip(ts, py)):
+                checked += 1
+                ok = close_angle(u, w) if is_angle(tid, j) else close(u, float(w))
+                if not ok:
+                    mismatches.append(f"{tid} seed {rec['seed']} part {i} field {j}: TS {u} ≠ SymPy {w} (p = {p})")
+    print(json.dumps({"mismatches": mismatches, "checked": checked, "twins": len(twins)}))
+
+
+if __name__ == "__main__":
+    main()

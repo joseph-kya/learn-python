@@ -6,8 +6,9 @@
   "scripts": {
     "postinstall": "node scripts/copy-pyodide.ts",
     "dev": "vite",
-    "check": "tsc --noEmit && node scripts/check.ts",
-    "test": "node --test tests/sync-merge.test.ts",
+    "check": "tsc --noEmit && node scripts/check.ts && node scripts/check-physics.ts",
+    "check:physics": "node scripts/check-physics.ts",
+    "test": "node --test tests/sync-merge.test.ts tests/physics-answers.test.ts",
     "test:emulator": "firebase emulators:exec --only auth,firestore --project demo-learn-python \"node --test tests/sync-emulator.test.ts\"",
     "build": "npm run check && node scripts/copy-pyodide.ts && vite build",
     "preview": "vite preview --port 4173",

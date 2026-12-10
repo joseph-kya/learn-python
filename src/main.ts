@@ -3,6 +3,7 @@ import { findMeta, getCachedUnit, loadExercise, loadUnit, ordered, prefetchUnit,
 import { h, svg } from "./dom.ts";
 import { icons } from "./icons.ts";
 import { runner, type RunnerState } from "./py/runner.ts";
+import { getCourse, setCourse } from "./physics/progress.ts";
 import { applySettings, onRemoteSync, progress } from "./store.ts";
 import { readAccountHint } from "./sync/authRecovery.ts";
 import { firebaseSetup } from "./sync/config.ts";
@@ -111,6 +112,7 @@ function settingsControl(): HTMLElement {
 }
 
 const main = h("main", { id: "main" });
+const wordmarkText = document.createTextNode("Python reps");
 document.body.append(
   h("a", { class: "skip", href: "#main", onclick: (e: Event) => { e.preventDefault(); main.querySelector<HTMLElement>("h1")?.focus(); } }, "Skip to content"),
   h(
@@ -119,13 +121,18 @@ document.body.append(
     h(
       "div",
       { class: "topbar-inner" },
-      h("a", { class: "wordmark", href: "#/" }, svg(icons.logo), "Python reps"),
+      h("a", { class: "wordmark", href: "#/" }, svg(icons.logo), wordmarkText),
       status,
       settingsControl(),
     ),
   ),
   main,
 );
+
+type PhysicsMod = typeof import("./ui/physics.ts");
+let physicsMod: PhysicsMod | undefined;
+let physicsModP: Promise<PhysicsMod> | undefined;
+const getPhysicsMod = () => (physicsMod ? Promise.resolve(physicsMod) : (physicsModP ??= import("./ui/physics.ts").then((m) => (physicsMod = m))));
 
 type UnitMod = typeof import("./ui/unit.ts");
 type ExerciseMod = typeof import("./ui/exercise.ts");
@@ -161,15 +168,19 @@ let cleanups: (() => void)[] = [];
 let routed = false;
 let routeSeq = 0;
 
-function mountPage(path: string, page: HTMLElement, silent = false) {
-  document.body.dataset.page = path === "/" || !/^\/(u|e|settings)/.test(path) ? "home" : path.split("/")[1];
+function mountPage(path: string, page: HTMLElement, silent = false, physicsPage?: "p-home" | "p-sheet" | "p-twin") {
+  document.body.dataset.page = physicsPage === "p-home" ? "home" : physicsPage ?? (path === "/" || !/^\/(u|e|settings)/.test(path) ? "home" : path.split("/")[1]);
+  const physics = physicsPage !== undefined;
+  document.body.dataset.course = physics ? "physics" : "python";
+  wordmarkText.data = physics ? "Physics reps" : "Python reps";
+  const brand = physics ? "Physics reps" : "Python reps";
   if (progress().settings.homeGradient) document.body.dataset.mesh = "";
   else delete document.body.dataset.mesh;
   main.replaceChildren(page);
   if (!silent) {
     window.scrollTo(0, 0);
     const title = page.querySelector("h1")?.textContent;
-    document.title = title && path !== "/" ? `${title} – Python reps` : "Python reps";
+    document.title = title && path !== "/" && physicsPage !== "p-home" ? `${title} – ${brand}` : brand;
     // Move focus to the page heading for screen readers, but not on first load.
     if (routed) page.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
     routed = true;
@@ -221,6 +232,26 @@ function route(silent = false) {
     return;
   }
 
+  // physics: #/p (home), #/p/sheet1, #/p/sheet1/t05; "#/" shows the physics home when Physics is the chosen course
+  const physicsHome = path === "/p" || (path === "/" && getCourse() === "physics");
+  if (physicsHome || /^\/p\//.test(path)) {
+    if (path === "/p") setCourse("physics");
+    const sheetM = path.match(/^\/p\/(sheet\d+)$/);
+    const twinM = path.match(/^\/p\/sheet(\d+)\/(t[\w]+)$/);
+    const render = (mod: PhysicsMod) => {
+      if (physicsHome) mountPage(path, mod.physicsHome(cleanups), silent, "p-home");
+      else if (sheetM) mountPage(path, mod.sheetPage(mod.sheetById(sheetM[1])), silent, "p-sheet");
+      else if (twinM) mountPage(path, mod.twinPage(`p${twinM[1].padStart(2, "0")}-${twinM[2]}`, cleanups), silent, "p-twin");
+      else mountPage(path, mod.sheetPage(undefined), silent, "p-sheet");
+    };
+    if (physicsMod) render(physicsMod);
+    else
+      void getPhysicsMod().then((mod) => {
+        if (seq === routeSeq) render(mod);
+      });
+    return;
+  }
+
   if (path === "/settings") {
     if (settingsMod) {
       mountPage(path, settingsMod.settingsPage(cleanups), silent);
@@ -239,7 +270,7 @@ function route(silent = false) {
 onRemoteSync(() => {
   if (progress().settings.homeGradient) document.body.dataset.mesh = "";
   else delete document.body.dataset.mesh;
-  if (document.body.dataset.page !== "e") route(true);
+  if (document.body.dataset.page !== "e" && document.body.dataset.page !== "p-twin") route(true);
 });
 
 window.addEventListener("hashchange", () => route());
