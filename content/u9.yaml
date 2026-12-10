@@ -1,0 +1,1205 @@
+id: u9
+number: "9"
+title: Exception handling
+short: Exceptions
+vaultRef: 9 Exception Handling
+summary: |
+  When an operation cannot go on, Python **raises an exception**: an object such as `ValueError` (`int("seven")`: right type, impossible value), `ZeroDivisionError` (`/`, `//` or `%` by zero), `IndexError` (a position outside a list, tuple or string), `KeyError` (a missing key in a dictionary, chapter 8) or `TypeError` (`"7" + 3`: types that don't fit together). If nothing handles it, the program stops with a **traceback**; read it from the bottom: the last line names the exception and its message.
+
+  Put the lines that may fail in a **protected block** `try:` and add one **handler** per kind of problem: `except ValueError:`. Python tries the handlers **top to bottom** and runs the first that fits; `except (ValueError, IndexError):` covers several kinds, `except ValueError as e:` gives you the exception object (`print(e)` shows its message, `type(e).__name__` its class name), and a bare `except:` catches everything and must come last. **`else:`** runs only if the `try` block raised nothing, **`finally:`** runs in every case. After a handler the program continues **behind the whole `try` statement**, never at the failing line (the *termination model*). To ask again after bad input, put the `try` inside a loop.
+
+  You can raise exceptions yourself: `raise ValueError("speed must be positive")`. A bare `raise` inside a handler **re-raises** the exception it is handling, for someone further out to deal with. Your own exception class is two lines: `class SensorError(Exception): pass`. In CodeRunner tasks the rule is often "don't check with `if` or `len()`, catch the exception", and the message to print is given exactly (`Input is invalid!`). Reference: [docs.python.org: Errors and Exceptions](https://docs.python.org/3/tutorial/errors.html).
+examples:
+  - title: Specific handlers
+    stdin: |
+      0
+    code: |
+      try:
+          d = int(d_str := input())
+          print("12 /", d, "=", 12 / d)
+      except ZeroDivisionError:
+          print("Division by zero is not possible!")
+      except ValueError as e:
+          print("Not a whole number:", e)
+      print("Done.")
+    note: Change the input to `4`, then to `four`.
+  - title: else and finally
+    code: |
+      for text in ["2.5", "abc"]:
+          try:
+              value = float(text)
+          except ValueError:
+              print(text, "-> handler")
+          else:
+              print(text, "-> else:", value * 2)
+          finally:
+              print(text, "-> finally")
+  - title: Ask until the input is valid, with raise
+    stdin: |
+      many
+      12
+      3
+    code: |
+      while True:
+          text = input()
+          try:
+              n = int(text)
+              if not 1 <= n <= 5:
+                  raise ValueError(f"{n} is not between 1 and 5")
+          except ValueError as e:
+              print("Try again:", e)
+          else:
+              break
+      print("Got", n)
+exercises:
+  - id: u9-ex01
+    kind: drill
+    difficulty: 1
+    title: Whole number or not
+    concepts: [try, except, ValueError, int]
+    prompt: |
+      Read one line and convert it to `int` inside a `try` block. If that works, print twice the number as `Twice: <value>`. If `int()` raises a `ValueError`, print `Not a whole number!`.
+
+      | Input | Result |
+      | --- | --- |
+      | `21` | `Twice: 42` |
+      | `3.5` | `Not a whole number!` |
+    starter: |
+      text = input()
+    tests:
+      - in: ["21"]
+        out: "Twice: 42"
+      - in: ["3.5"]
+        out: Not a whole number!
+      - in: ["-4"]
+        out: "Twice: -8"
+      - in: ["seven"]
+        out: Not a whole number!
+      - in: [""]
+        out: Not a whole number!
+        msg: An empty line is not a number either
+      - in: [" 8 "]
+        out: "Twice: 16"
+        msg: int() ignores spaces around the number
+      - uses: [try, "except:ValueError"]
+        msg: Uses try and except ValueError
+    hints:
+      - 'Put `n = int(text)` and the `print` in the `try` block.'
+      - '`except ValueError:` followed by the message.'
+    solution: |
+      text = input()
+      try:
+          n = int(text)
+          print(f"Twice: {2 * n}")
+      except ValueError:
+          print("Not a whole number!")
+  - id: u9-ex02
+    kind: drill
+    difficulty: 1
+    title: Sharing the charge
+    concepts: [try, except, ZeroDivisionError, floor-division]
+    prompt: |
+      Read the stored energy `total` in Wh and the number of robots `robots` (both whole numbers). Each robot gets `total // robots` Wh: print `Each robot gets <share> Wh`. If there are no robots, print `No robots to charge!`.
+
+      Note: do not check `robots` with `if`. Let the division fail and catch the `ZeroDivisionError`.
+
+      | Input | Result |
+      | --- | --- |
+      | `500`<br>`3` | `Each robot gets 166 Wh` |
+      | `500`<br>`0` | `No robots to charge!` |
+    starter: |
+      total = int(input())
+      robots = int(input())
+    tests:
+      - in: [500, 3]
+        out: Each robot gets 166 Wh
+      - in: [500, 0]
+        out: No robots to charge!
+      - in: [0, 4]
+        out: Each robot gets 0 Wh
+      - in: [7, 7]
+        out: Each robot gets 1 Wh
+      - uses: [try, "except:ZeroDivisionError"]
+        forbid: [if]
+        msg: Catches ZeroDivisionError, no if
+    hints:
+      - 'The line `share = total // robots` is the one that can fail.'
+      - '`try:` … `except ZeroDivisionError:` `print("No robots to charge!")`'
+    solution: |
+      total = int(input())
+      robots = int(input())
+      try:
+          share = total // robots
+          print(f"Each robot gets {share} Wh")
+      except ZeroDivisionError:
+          print("No robots to charge!")
+  - id: u9-ex03
+    kind: drill
+    difficulty: 2
+    title: Average speed
+    concepts: [try, except, ValueError, ZeroDivisionError, float, format-spec]
+    prompt: |
+      Read a distance in metres and a time in seconds (both `float`). Print the average speed with two decimals: `Speed: <v> m/s`.
+
+      - If an input is not a number, print `Please enter numbers only.`
+      - If the time is zero, print `Time must not be zero.`
+
+      Use one `try` block with two `except` clauses.
+
+      | Input | Result |
+      | --- | --- |
+      | `10`<br>`4` | `Speed: 2.50 m/s` |
+      | `7.5`<br>`0` | `Time must not be zero.` |
+      | `ten`<br>`2` | `Please enter numbers only.` |
+    starter: |
+      # Write your code here
+    tests:
+      - in: [10, 4]
+        out: "Speed: 2.50 m/s"
+      - in: [7.5, 0]
+        out: Time must not be zero.
+      - in: [ten, 2]
+        out: Please enter numbers only.
+      - in: [12, fast]
+        out: Please enter numbers only.
+        msg: The second value is checked too
+      - in: [-3, 2]
+        out: "Speed: -1.50 m/s"
+      - in: [0, 0.0]
+        out: Time must not be zero.
+      - uses: [try, "except:ValueError", "except:ZeroDivisionError"]
+        msg: Two specific handlers
+    hints:
+      - 'Read both values inside the `try` block, so a bad second value is caught too.'
+      - '`except ValueError:` and `except ZeroDivisionError:`, each with its own message.'
+    solution: |
+      try:
+          distance = float(input())
+          time = float(input())
+          print(f"Speed: {distance / time:.2f} m/s")
+      except ValueError:
+          print("Please enter numbers only.")
+      except ZeroDivisionError:
+          print("Time must not be zero.")
+  - id: u9-ex04
+    kind: drill
+    difficulty: 2
+    title: Sensor at a position
+    concepts: [try, except, IndexError, ValueError, negative-index]
+    prompt: |
+      A list `sensors` is already defined in the test cases. Read a position and print `Sensor <position>: <name>`. Negative positions count from the end, as usual in Python.
+
+      - If the position is not a whole number, print `Position must be a whole number.`
+      - If there is no element at that position, print `No sensor at position <position>.`
+
+      Note: do not check the position with `if` or `len()`. Try the access and catch the exception.
+
+      | Test | Input | Result |
+      | --- | --- | --- |
+      | `sensors = ["lidar", "sonar", "imu"]` | `1` | `Sensor 1: sonar` |
+      | `sensors = ["lidar", "sonar", "imu"]` | `3` | `No sensor at position 3.` |
+      | `sensors = ["lidar", "sonar", "imu"]` | `-1` | `Sensor -1: imu` |
+    starter: |
+      # sensors is already defined (see the examples)
+    tests:
+      - pre: sensors = ["lidar", "sonar", "imu"]
+        in: [1]
+        out: "Sensor 1: sonar"
+      - pre: sensors = ["lidar", "sonar", "imu"]
+        in: [3]
+        out: No sensor at position 3.
+      - pre: sensors = ["lidar", "sonar", "imu"]
+        in: [-1]
+        out: "Sensor -1: imu"
+      - pre: sensors = ["lidar", "sonar", "imu"]
+        in: [-4]
+        out: No sensor at position -4.
+      - pre: sensors = ["lidar", "sonar", "imu"]
+        in: [one]
+        out: Position must be a whole number.
+      - pre: sensors = []
+        in: [0]
+        out: No sensor at position 0.
+        msg: "sensors = []; even position 0 does not exist"
+      - uses: [try, "except:IndexError", "except:ValueError"]
+        forbid: [if, "call:len"]
+        msg: Catches IndexError and ValueError, no if or len()
+    hints:
+      - '`sensors[i]` raises `IndexError` when `i` is too large or too negative.'
+      - 'The `int()` conversion raises `ValueError`; give it its own handler.'
+    solution: |
+      try:
+          i = int(input())
+          print(f"Sensor {i}: {sensors[i]}")
+      except ValueError:
+          print("Position must be a whole number.")
+      except IndexError:
+          print(f"No sensor at position {i}.")
+  - id: u9-ex05
+    kind: drill
+    difficulty: 2
+    title: Kelvin with else and finally
+    concepts: [try, except, else, finally, float, format-spec]
+    prompt: |
+      Read a temperature in °C. Keep only the conversion in the `try` block.
+
+      - In the `else` block, print the temperature in Kelvin (°C + 273.15) with two decimals: `Kelvin: <k>`.
+      - If the conversion fails, print `Unreadable value`.
+      - In a `finally` block, print `Reading done.` (always).
+
+      | Input | Result |
+      | --- | --- |
+      | `21.5` | `Kelvin: 294.65`<br>`Reading done.` |
+      | `warm` | `Unreadable value`<br>`Reading done.` |
+    starter: |
+      text = input()
+    tests:
+      - in: ["21.5"]
+        out: |
+          Kelvin: 294.65
+          Reading done.
+      - in: [warm]
+        out: |
+          Unreadable value
+          Reading done.
+      - in: ["-273.15"]
+        out: |
+          Kelvin: 0.00
+          Reading done.
+      - in: ["0"]
+        out: |
+          Kelvin: 273.15
+          Reading done.
+      - uses: [try, try-else, finally, "except:ValueError"]
+        msg: Uses try, except ValueError, else and finally
+    hints:
+      - 'The order is `try:` → `except ValueError:` → `else:` → `finally:`.'
+      - 'Only `celsius = float(text)` goes in the `try` block.'
+    solution: |
+      text = input()
+      try:
+          celsius = float(text)
+      except ValueError:
+          print("Unreadable value")
+      else:
+          print(f"Kelvin: {celsius + 273.15:.2f}")
+      finally:
+          print("Reading done.")
+  - id: u9-ex06
+    kind: drill
+    difficulty: 2
+    title: Ask until it fits
+    concepts: [while, try, except, break, input-loop]
+    prompt: |
+      Set a motor speed level between 1 and 10 (inclusive). Keep reading lines until one is valid:
+
+      - not a whole number → print `Not a number, try again.`
+      - a whole number outside 1–10 → print `Out of range, try again.`
+
+      When a valid level is read, print `Speed set to <level>.` and stop.
+
+      | Input | Result |
+      | --- | --- |
+      | `fast`<br>`15`<br>`7` | `Not a number, try again.`<br>`Out of range, try again.`<br>`Speed set to 7.` |
+    starter: |
+      # Write your code here
+    tests:
+      - in: [fast, 15, 7]
+        out: |
+          Not a number, try again.
+          Out of range, try again.
+          Speed set to 7.
+      - in: [1]
+        out: Speed set to 1.
+      - in: [0, 11, 10]
+        out: |
+          Out of range, try again.
+          Out of range, try again.
+          Speed set to 10.
+        msg: 0 and 11 are just outside, 10 is inside
+      - in: ["", "2.5", "-3", "4"]
+        out: |
+          Not a number, try again.
+          Not a number, try again.
+          Out of range, try again.
+          Speed set to 4.
+      - uses: [try, while]
+        msg: A try inside a while loop
+    hints:
+      - '`while True:` around the `try`; `break` once the level is valid.'
+      - 'After `level = int(input())` succeeds, check the range with `if 1 <= level <= 10:`.'
+    solution: |
+      while True:
+          try:
+              level = int(input())
+          except ValueError:
+              print("Not a number, try again.")
+              continue
+          if 1 <= level <= 10:
+              break
+          print("Out of range, try again.")
+      print(f"Speed set to {level}.")
+  - id: u9-ex07
+    kind: drill
+    difficulty: 2
+    title: Skip the bad lines
+    concepts: [walrus, input-loop, try, except, accumulator]
+    prompt: |
+      Read odometer readings, one per line, until an empty line. Add up the lines that are whole numbers and count the lines that are not. Print `Sum: <sum>` and `Skipped: <count>`.
+
+      | Input | Result |
+      | --- | --- |
+      | `4`<br>`x`<br>`-2`<br>`3.5`<br>(empty line) | `Sum: 2`<br>`Skipped: 2` |
+    starter: |
+      total = 0
+      skipped = 0
+    tests:
+      - in: [4, x, -2, "3.5", ""]
+        out: |
+          Sum: 2
+          Skipped: 2
+      - in: [""]
+        out: |
+          Sum: 0
+          Skipped: 0
+        msg: Empty input right away
+      - in: [ten, eleven, ""]
+        out: |
+          Sum: 0
+          Skipped: 2
+      - in: [100, 250, ""]
+        out: |
+          Sum: 350
+          Skipped: 0
+      - uses: [try, "except:ValueError"]
+        msg: Uses try and except ValueError
+    hints:
+      - '`while (line := input()) != "":` reads until the empty line.'
+      - 'Inside the loop: `try: total += int(line)` / `except ValueError: skipped += 1`.'
+    solution: |
+      total = 0
+      skipped = 0
+      while (line := input()) != "":
+          try:
+              total += int(line)
+          except ValueError:
+              skipped += 1
+      print(f"Sum: {total}")
+      print(f"Skipped: {skipped}")
+  - id: u9-ex08
+    kind: drill
+    difficulty: 2
+    title: Raise it yourself
+    concepts: [raise, ValueError, as, try, except]
+    prompt: |
+      Read a gripper force in N (a whole number). Valid forces are 0 to 200 (inclusive). Inside a `try` block, convert the input, and for a force outside that range **raise** a `ValueError` with the message `force must be between 0 and 200`. If everything is fine, print `Force set to <force> N`.
+
+      Catch the `ValueError` with `as e` and print `Input is invalid! (<message>)`, where `<message>` is the text of the exception (yours or the one from `int()`).
+
+      | Input | Result |
+      | --- | --- |
+      | `120` | `Force set to 120 N` |
+      | `250` | `Input is invalid! (force must be between 0 and 200)` |
+      | `soft` | `Input is invalid! (invalid literal for int() with base 10: 'soft')` |
+    starter: |
+      # Write your code here
+    tests:
+      - in: [120]
+        out: Force set to 120 N
+      - in: [250]
+        out: Input is invalid! (force must be between 0 and 200)
+      - in: [soft]
+        out: "Input is invalid! (invalid literal for int() with base 10: 'soft')"
+      - in: [0]
+        out: Force set to 0 N
+      - in: [200]
+        out: Force set to 200 N
+      - in: [-1]
+        out: Input is invalid! (force must be between 0 and 200)
+      - in: [201]
+        out: Input is invalid! (force must be between 0 and 200)
+      - uses: [raise, "except:ValueError"]
+        msg: Uses raise and except ValueError
+    hints:
+      - '`raise ValueError("force must be between 0 and 200")` inside an `if` in the `try` block.'
+      - '`except ValueError as e:` then `print(f"Input is invalid! ({e})")`.'
+    solution: |
+      try:
+          force = int(input())
+          if not 0 <= force <= 200:
+              raise ValueError("force must be between 0 and 200")
+          print(f"Force set to {force} N")
+      except ValueError as e:
+          print(f"Input is invalid! ({e})")
+  - id: u9-ex09
+    kind: drill
+    difficulty: 2
+    title: Where is the station?
+    concepts: [KeyError, try, except, dict]
+    prompt: |
+      A dictionary `stations` is already defined in the test cases: it maps a place name to a grid position, e.g. `{"home": (0, 0), "dock": (4, 2)}`. `stations[name]` looks a name up and raises a `KeyError` if the name is not a key (chapter 8).
+
+      Read a name and print `<name> is at <position>`. If the name is unknown, print `Unknown place: <name>`.
+
+      Note: do not use `if`. Catch the `KeyError`.
+
+      | Test | Input | Result |
+      | --- | --- | --- |
+      | `stations = {"home": (0, 0), "dock": (4, 2)}` | `dock` | `dock is at (4, 2)` |
+      | `stations = {"home": (0, 0), "dock": (4, 2)}` | `lab` | `Unknown place: lab` |
+    starter: |
+      # stations is already defined (see the examples)
+      name = input()
+    tests:
+      - pre: 'stations = {"home": (0, 0), "dock": (4, 2)}'
+        in: [dock]
+        out: dock is at (4, 2)
+      - pre: 'stations = {"home": (0, 0), "dock": (4, 2)}'
+        in: [lab]
+        out: "Unknown place: lab"
+      - pre: 'stations = {"home": (0, 0), "dock": (4, 2)}'
+        in: [Home]
+        out: "Unknown place: Home"
+        msg: Keys are case-sensitive
+      - pre: 'stations = {}'
+        in: [home]
+        out: "Unknown place: home"
+      - uses: [try, "except:KeyError"]
+        forbid: [if]
+        msg: Catches KeyError, no if
+    hints:
+      - 'Put `print(f"{name} is at {stations[name]}")` in the `try` block.'
+      - '`except KeyError:` prints the other message.'
+    solution: |
+      name = input()
+      try:
+          print(f"{name} is at {stations[name]}")
+      except KeyError:
+          print(f"Unknown place: {name}")
+  - id: u9-ex10
+    kind: drill
+    difficulty: 2
+    title: One handler, three errors
+    concepts: [except-tuple, IndexError, ZeroDivisionError, ValueError, split]
+    prompt: |
+      Read a list of whole-number scale factors from one line (separated by `, `) and then an index. Print `Result: <value>`, where the value is `100 / factors[index]`.
+
+      Whatever goes wrong (a factor or the index is not a number, the index does not exist, the factor is 0), print `Input is invalid!`. Use **one** `except` clause that names the three exception types in a tuple, and no `if`.
+
+      | Input | Result |
+      | --- | --- |
+      | `4, 0, 5`<br>`0` | `Result: 25.0` |
+      | `4, 0, 5`<br>`1` | `Input is invalid!` |
+      | `4, 0, 5`<br>`-1` | `Result: 20.0` |
+    starter: |
+      # Write your code here
+    tests:
+      - in: ["4, 0, 5", 0]
+        out: "Result: 25.0"
+      - in: ["4, 0, 5", 1]
+        out: Input is invalid!
+      - in: ["4, 0, 5", -1]
+        out: "Result: 20.0"
+      - in: ["4, 0, 5", 3]
+        out: Input is invalid!
+      - in: ["4, x", 0]
+        out: Input is invalid!
+      - in: ["8", two]
+        out: Input is invalid!
+      - in: ["", 0]
+        out: Input is invalid!
+        msg: An empty line gives [''], and int('') fails
+      - uses: [try, "except:ValueError", "except:IndexError", "except:ZeroDivisionError"]
+        forbid: [if]
+        msg: One handler for ValueError, IndexError and ZeroDivisionError, no if
+    hints:
+      - 'Read and convert both inputs inside the `try` block.'
+      - '`except (ValueError, IndexError, ZeroDivisionError):`'
+    solution: |
+      try:
+          factors = [int(x) for x in input().split(", ")]
+          index = int(input())
+          print(f"Result: {100 / factors[index]}")
+      except (ValueError, IndexError, ZeroDivisionError):
+          print("Input is invalid!")
+  - id: u9-ex11
+    kind: drill
+    difficulty: 2
+    title: Name the error
+    concepts: [as, type, except-tuple, IndexError, ValueError]
+    prompt: |
+      Read a word and a position. Print the character at that position in upper case. If that fails, print the **name of the exception class**, a colon and the exception's message, e.g. `IndexError: string index out of range`.
+
+      | Input | Result |
+      | --- | --- |
+      | `servo`<br>`1` | `E` |
+      | `servo`<br>`9` | `IndexError: string index out of range` |
+      | `servo`<br>`two` | `ValueError: invalid literal for int() with base 10: 'two'` |
+    starter: |
+      word = input()
+    tests:
+      - in: [servo, 1]
+        out: E
+      - in: [servo, 9]
+        out: "IndexError: string index out of range"
+      - in: [servo, two]
+        out: "ValueError: invalid literal for int() with base 10: 'two'"
+      - in: [servo, -5]
+        out: S
+      - in: ["", 0]
+        out: "IndexError: string index out of range"
+      - uses: [try, "except:ValueError", "except:IndexError"]
+        msg: Handles ValueError and IndexError
+    hints:
+      - '`except (ValueError, IndexError) as e:` gives you the exception object `e`.'
+      - '`type(e).__name__` is the class name as a string; `print(f"{type(e).__name__}: {e}")`.'
+    solution: |
+      word = input()
+      try:
+          position = int(input())
+          print(word[position].upper())
+      except (ValueError, IndexError) as e:
+          print(f"{type(e).__name__}: {e}")
+  - id: u9-ex12
+    kind: drill
+    difficulty: 3
+    title: Three tries for the code
+    concepts: [for-else, try, except, raise, break]
+    prompt: |
+      A maintenance hatch opens with a 4-digit code (a whole number from 1000 to 9999). Read at most **3** lines. For each line:
+
+      - if it is not a whole number in that range, print `Invalid code!` and read the next line,
+      - otherwise print `Code accepted after <k> attempt(s).` and stop.
+
+      If all 3 lines were invalid, print `Locked!` at the end. Inside the `try` block, `raise` a `ValueError` for a number outside the range, so one handler deals with both problems.
+
+      | Input | Result |
+      | --- | --- |
+      | `12a4`<br>`4711` | `Invalid code!`<br>`Code accepted after 2 attempt(s).` |
+      | `999`<br>`x`<br>`10000` | `Invalid code!`<br>`Invalid code!`<br>`Invalid code!`<br>`Locked!` |
+    starter: |
+      # Write your code here
+    tests:
+      - in: ["12a4", 4711]
+        out: |
+          Invalid code!
+          Code accepted after 2 attempt(s).
+      - in: [999, x, 10000]
+        out: |
+          Invalid code!
+          Invalid code!
+          Invalid code!
+          Locked!
+      - in: [1000]
+        out: Code accepted after 1 attempt(s).
+      - in: ["", "", 9999]
+        out: |
+          Invalid code!
+          Invalid code!
+          Code accepted after 3 attempt(s).
+        msg: The third attempt still counts; 9999 is valid
+      - in: [-1234, 5000, 6000]
+        out: |
+          Invalid code!
+          Code accepted after 2 attempt(s).
+        msg: Stop reading after the accepted code
+      - uses: [raise, "except:ValueError", for]
+        msg: A for loop, raise and except ValueError
+    hints:
+      - '`for attempt in range(1, 4):` with `try`/`except ValueError` inside; `break` when accepted.'
+      - 'A `for … else` block runs only if the loop did not `break`: put `print("Locked!")` there.'
+    solution: |
+      for attempt in range(1, 4):
+          try:
+              code = int(input())
+              if not 1000 <= code <= 9999:
+                  raise ValueError("code out of range")
+          except ValueError:
+              print("Invalid code!")
+          else:
+              print(f"Code accepted after {attempt} attempt(s).")
+              break
+      else:
+          print("Locked!")
+  - id: u9-ex13
+    kind: drill
+    difficulty: 2
+    title: Log it, then pass it on
+    concepts: [raise, re-raise, float, as]
+    prompt: |
+      Read a battery voltage as a `float` and print `Voltage: <v> V`. If the conversion fails, the program can't fix it: print `Bad voltage reading: <text>` (the text as read) and then **re-raise** the same exception with a bare `raise`, so the program stops with the `ValueError`.
+
+      | Input | Result |
+      | --- | --- |
+      | `3.3` | `Voltage: 3.3 V` |
+      | `abc` | `Bad voltage reading: abc`<br>`ValueError: could not convert string to float: 'abc'` |
+
+      The last line of the second example is the end of the traceback: the program stops there.
+    starter: |
+      text = input()
+      try:
+          volts = float(text)
+          print(f"Voltage: {volts} V")
+      except ValueError:
+          print(f"Bad voltage reading: {text}")
+    tests:
+      - in: ["3.3"]
+        out: "Voltage: 3.3 V"
+      - in: [abc]
+        out: "Bad voltage reading: abc"
+        raises: "ValueError: could not convert string to float: 'abc'"
+      - in: ["12"]
+        out: "Voltage: 12.0 V"
+      - in: ["3,7"]
+        out: "Bad voltage reading: 3,7"
+        raises: "ValueError: could not convert string to float: '3,7'"
+        msg: A comma is not a decimal point in Python
+      - uses: [raise]
+        msg: Uses raise
+    hints:
+      - 'The starter catches the error and then carries on as if nothing happened.'
+      - 'Add a line with just `raise` at the end of the `except` block.'
+    solution: |
+      text = input()
+      try:
+          volts = float(text)
+          print(f"Voltage: {volts} V")
+      except ValueError:
+          print(f"Bad voltage reading: {text}")
+          raise
+  - id: u9-ex14
+    kind: drill
+    difficulty: 2
+    title: A custom exception
+    concepts: [custom-exception, raise, except, as]
+    prompt: |
+      An ultrasonic sensor measures 2 to 400 cm. The class `SensorError` is already defined in the starter (`class SensorError(Exception): pass` makes a new kind of exception).
+
+      Read a distance as a `float`. If it is outside 2–400 (inclusive), raise `SensorError` with the message `<d> cm is outside 2-400 cm` (`<d>` as the float). Otherwise print `Distance: <d> cm` with one decimal.
+
+      - `SensorError` → print `Sensor problem: <message>`
+      - not a number → print `Input is invalid!`
+
+      | Input | Result |
+      | --- | --- |
+      | `57.25` | `Distance: 57.2 cm` |
+      | `500` | `Sensor problem: 500.0 cm is outside 2-400 cm` |
+      | `far` | `Input is invalid!` |
+    starter: |
+      class SensorError(Exception):
+          pass
+    tests:
+      - in: ["57.25"]
+        out: "Distance: 57.2 cm"
+      - in: [500]
+        out: "Sensor problem: 500.0 cm is outside 2-400 cm"
+      - in: [far]
+        out: Input is invalid!
+      - in: [2]
+        out: "Distance: 2.0 cm"
+      - in: [400]
+        out: "Distance: 400.0 cm"
+      - in: ["1.9"]
+        out: "Sensor problem: 1.9 cm is outside 2-400 cm"
+      - uses: [raise, "except:SensorError", "except:ValueError"]
+        msg: Raises SensorError and handles both kinds
+    hints:
+      - '`raise SensorError(f"{d} cm is outside 2-400 cm")` inside the `try` block.'
+      - 'Two handlers: `except SensorError as e:` and `except ValueError:`.'
+    solution: |
+      class SensorError(Exception):
+          pass
+
+      try:
+          d = float(input())
+          if not 2 <= d <= 400:
+              raise SensorError(f"{d} cm is outside 2-400 cm")
+          print(f"Distance: {d:.1f} cm")
+      except SensorError as e:
+          print("Sensor problem:", e)
+      except ValueError:
+          print("Input is invalid!")
+  - id: u9-ex15
+    kind: predict-output
+    difficulty: 1
+    title: Where does it go on?
+    concepts: [termination-model, else, finally]
+    prompt: |
+      What does this print?
+    starter: ""
+    tests: []
+    hints:
+      - 'After the error, the rest of the `try` block is skipped for good.'
+      - '`else` runs only without an exception; `finally` always runs.'
+    solution: |
+      try:
+          print("A")
+          x = int("4x")
+          print("B")
+      except ValueError:
+          print("C")
+      else:
+          print("D")
+      finally:
+          print("E")
+      print("F")
+  - id: u9-ex16
+    kind: predict-output
+    difficulty: 2
+    title: A loop full of handlers
+    concepts: [try, except, for, ZeroDivisionError, ValueError]
+    prompt: |
+      What does this print?
+    starter: ""
+    tests: []
+    hints:
+      - 'Each pass of the loop has its own `try`; one error doesn''t stop the loop.'
+      - '`16 // int("0")` raises ZeroDivisionError, `int("x")` raises ValueError.'
+    solution: |
+      for v in ["8", "0", "x", "-3"]:
+          try:
+              print(16 // int(v))
+          except ZeroDivisionError:
+              print("zero")
+          except ValueError:
+              print("bad", v)
+      print("end")
+  - id: u9-ex17
+    kind: predict-output
+    difficulty: 2
+    title: finally and continue
+    concepts: [finally, continue, for]
+    prompt: |
+      What does this print?
+    starter: ""
+    tests: []
+    hints:
+      - '`finally` runs even when the `try` block is left with `continue`.'
+    solution: |
+      for i in range(3):
+          try:
+              if i == 1:
+                  continue
+              print("try", i)
+          finally:
+              print("finally", i)
+      print("done")
+  - id: u9-ex18
+    kind: predict-output
+    difficulty: 3
+    title: Inside out
+    concepts: [nested-try, IndexError, ZeroDivisionError, traceback]
+    prompt: |
+      What does this print? If the program stops with an uncaught exception, the last line of the output is the last line of the traceback (e.g. `KeyError: 'x'`).
+    starter: ""
+    tests: []
+    hints:
+      - 'The inner handler only catches `IndexError`; the `ZeroDivisionError` goes outward, but the inner `finally` runs first.'
+      - 'The last line is outside every `try`.'
+    solution: |
+      data = [3, 0]
+      try:
+          try:
+              print(10 // data[1])
+          except IndexError:
+              print("inner")
+          finally:
+              print("inner finally")
+      except ZeroDivisionError:
+          print("outer")
+      print(data[0])
+      print(data[2])
+  - id: u9-ex19
+    kind: fix-the-bug
+    difficulty: 1
+    title: The catch-all comes last
+    concepts: [bare-except, handler-order, SyntaxError]
+    prompt: |
+      Read the number of boxes and the total weight in kg, and print the weight per box: `Per box: <w> kg`. With zero boxes print `No boxes!`; any other problem prints `Input is invalid!`. The program does not even start. Fix it.
+
+      | Input | Result |
+      | --- | --- |
+      | `4`<br>`10` | `Per box: 2.5 kg` |
+      | `0`<br>`10` | `No boxes!` |
+    starter: |
+      boxes = input()
+      weight = input()
+      try:
+          print(f"Per box: {int(weight) / int(boxes)} kg")
+      except:
+          print("Input is invalid!")
+      except ZeroDivisionError:
+          print("No boxes!")
+    tests:
+      - in: [4, 10]
+        out: "Per box: 2.5 kg"
+      - in: [0, 10]
+        out: No boxes!
+      - in: [x, 3]
+        out: Input is invalid!
+      - in: [2, heavy]
+        out: Input is invalid!
+    hints:
+      - 'Read the SyntaxError: which handler must be the last one?'
+      - 'Swap the two `except` blocks: specific first, catch-all last.'
+    solution: |
+      boxes = input()
+      weight = input()
+      try:
+          print(f"Per box: {int(weight) / int(boxes)} kg")
+      except ZeroDivisionError:
+          print("No boxes!")
+      except:
+          print("Input is invalid!")
+  - id: u9-ex20
+    kind: fix-the-bug
+    difficulty: 1
+    title: Outside the protection
+    concepts: [try, ValueError, scope-of-try]
+    prompt: |
+      Read the number of crates and print how many of 100 items go into each crate (`100 // crates`): `<k> items per crate`. For a bad input, print `Input is invalid!`. With `abc` the program still crashes. Fix it.
+
+      | Input | Result |
+      | --- | --- |
+      | `8` | `12 items per crate` |
+      | `abc` | `Input is invalid!` |
+    starter: |
+      crates = int(input())
+      try:
+          print(f"{100 // crates} items per crate")
+      except (ValueError, ZeroDivisionError):
+          print("Input is invalid!")
+    tests:
+      - in: [8]
+        out: 12 items per crate
+      - in: [abc]
+        out: Input is invalid!
+      - in: [0]
+        out: Input is invalid!
+      - in: [-30]
+        out: -4 items per crate
+    hints:
+      - 'Only errors raised *inside* the `try` block are caught.'
+      - 'Move the line with `int(input())` into the `try` block.'
+    solution: |
+      try:
+          crates = int(input())
+          print(f"{100 // crates} items per crate")
+      except (ValueError, ZeroDivisionError):
+          print("Input is invalid!")
+  - id: u9-ex21
+    kind: fix-the-bug
+    difficulty: 1
+    title: The wrong exception
+    concepts: [ValueError, TypeError]
+    prompt: |
+      Read a tank level in percent and print it with one decimal: `Tank level: <x> %`. For text that is not a number print `Input is invalid!`. With `full` the program crashes. Fix it.
+
+      | Input | Result |
+      | --- | --- |
+      | `73.25` | `Tank level: 73.2 %` |
+      | `full` | `Input is invalid!` |
+    starter: |
+      try:
+          level = float(input())
+          print(f"Tank level: {level:.1f} %")
+      except TypeError:
+          print("Input is invalid!")
+    tests:
+      - in: ["73.25"]
+        out: "Tank level: 73.2 %"
+      - in: [full]
+        out: Input is invalid!
+      - in: ["100"]
+        out: "Tank level: 100.0 %"
+      - in: [""]
+        out: Input is invalid!
+    hints:
+      - 'Look at the last line of the traceback: which exception does `float("full")` raise?'
+      - 'A string is the right *type* for `float()`; only its *value* is wrong.'
+    solution: |
+      try:
+          level = float(input())
+          print(f"Tank level: {level:.1f} %")
+      except ValueError:
+          print("Input is invalid!")
+  - id: u9-ex22
+    kind: fix-the-bug
+    difficulty: 2
+    title: Only when it worked
+    concepts: [else, NameError, try]
+    prompt: |
+      Read a number of steps and print the distance at 0.75 m per step with two decimals: `Distance: <d> m`. For bad input, print **only** `Input is invalid!`. With `lots` the program prints the message and then crashes. Fix it.
+
+      | Input | Result |
+      | --- | --- |
+      | `12` | `Distance: 9.00 m` |
+      | `lots` | `Input is invalid!` |
+    starter: |
+      try:
+          steps = int(input())
+      except ValueError:
+          print("Input is invalid!")
+      print(f"Distance: {steps * 0.75:.2f} m")
+    tests:
+      - in: [12]
+        out: "Distance: 9.00 m"
+      - in: [lots]
+        out: Input is invalid!
+      - in: [0]
+        out: "Distance: 0.00 m"
+      - in: ["7.5"]
+        out: Input is invalid!
+    hints:
+      - 'After the handler, the program goes on behind the `try` statement, where `steps` was never assigned.'
+      - 'Put the `print` into an `else:` block (or into the `try` block).'
+    solution: |
+      try:
+          steps = int(input())
+      except ValueError:
+          print("Input is invalid!")
+      else:
+          print(f"Distance: {steps * 0.75:.2f} m")
+  - id: u9-ex23
+    kind: quiz
+    difficulty: 1
+    title: Which exception?
+    concepts: [ValueError, TypeError, IndexError, KeyError, ZeroDivisionError, NameError]
+    prompt: |
+      Choose what each statement raises when it runs on its own (`speed` is not defined anywhere).
+    parts:
+      - blank: '`int("12.5")`'
+        options: [ValueError, TypeError, IndexError, KeyError, ZeroDivisionError, NameError, no exception]
+        answer: [ValueError]
+      - blank: '`float("12.5")`'
+        options: [ValueError, TypeError, IndexError, KeyError, ZeroDivisionError, NameError, no exception]
+        answer: [no exception]
+      - blank: '`"7" + 3`'
+        options: [ValueError, TypeError, IndexError, KeyError, ZeroDivisionError, NameError, no exception]
+        answer: [TypeError]
+      - blank: '`(4, 5)[2]`'
+        options: [ValueError, TypeError, IndexError, KeyError, ZeroDivisionError, NameError, no exception]
+        answer: [IndexError]
+      - blank: '`{"x": 1}["y"]`'
+        options: [ValueError, TypeError, IndexError, KeyError, ZeroDivisionError, NameError, no exception]
+        answer: [KeyError]
+      - blank: '`10 % 0`'
+        options: [ValueError, TypeError, IndexError, KeyError, ZeroDivisionError, NameError, no exception]
+        answer: [ZeroDivisionError]
+      - blank: '`"robot"[2:40]`'
+        options: [ValueError, TypeError, IndexError, KeyError, ZeroDivisionError, NameError, no exception]
+        answer: [no exception]
+      - blank: '`print(speed)`'
+        options: [ValueError, TypeError, IndexError, KeyError, ZeroDivisionError, NameError, no exception]
+        answer: [NameError]
+    explain: |
+      `ValueError`: the type is fine but the value makes no sense (`int` does not accept a decimal point). `TypeError`: the operation doesn't work for these types. `IndexError` is a missing **position**, `KeyError` a missing dictionary **key**. Slices never raise: `"robot"[2:40]` is just `"bot"`.
+    hints:
+      - 'Right type, wrong value → ValueError. Wrong type → TypeError.'
+    starter: ""
+    tests: []
+  - id: u9-ex24
+    kind: quiz
+    difficulty: 2
+    title: Rules of try
+    concepts: [try, except, else, finally, raise, handler-order]
+    prompt: |
+      Answer the questions about the `try` statement.
+    parts:
+      - choice: Select all statements that are true.
+        multi: true
+        options:
+          - "`else` runs only if the `try` block raised no exception."
+          - "`finally` runs whether or not an exception was raised."
+          - "After an `except` block has run, Python continues with the line after the one that failed."
+          - "A bare `except:` must be the last handler."
+          - "An exception raised inside the `else` block is caught by the handlers of the same `try` statement."
+          - "`except (ValueError, IndexError):` handles both kinds of exception."
+          - "`raise ValueError` without parentheses raises an exception with an empty message."
+        answer: [0, 1, 3, 5, 6]
+      - choice: "The handlers are, in this order, `except ArithmeticError:`, `except Exception:`, `except ValueError:`. Which one handles `int(\"x\")`?"
+        options:
+          - "`except ArithmeticError:`"
+          - "`except Exception:`"
+          - "`except ValueError:`"
+          - none, the program crashes
+        answer: [1]
+      - blank: Execution never goes back to the line that raised. This is called the … model.
+        options: [termination, resumption, interpreter, exception]
+        answer: [termination]
+    explain: |
+      Handlers are tried **top to bottom** and the first that fits wins; `except Exception` fits every ordinary error, so the `ValueError` clause after it is never reached. Code in `else` is not protected by the handlers of its own `try`. After a handler, execution continues behind the whole `try` statement (termination model); to try again, put the `try` in a loop.
+    hints:
+      - '`ValueError` is a kind of `Exception`, but not a kind of `ArithmeticError`.'
+    starter: ""
+    tests: []
+  - id: u9-ex25
+    kind: quiz
+    difficulty: 2
+    title: Console output with handlers
+    concepts: [try, except, else, finally, as, IndexError]
+    prompt: |
+      Type the console output of each statement, run after this code.
+    show: |
+      log = []
+      for raw in ["5", "0", "five", "-1"]:
+          try:
+              q = 10 // int(raw)
+          except ZeroDivisionError:
+              log.append("Z")
+          except ValueError as e:
+              log.append(type(e).__name__)
+          else:
+              log.append(q)
+          finally:
+              log.append("|")
+    parts:
+      - output: print(log)
+      - output: print(len(log), log.count("|"))
+      - output: print([1, 2][2])
+    explain: |
+      `10 // -1` is `-10`. Every pass adds `"|"` in `finally`, so there are 4 of them. The last statement is not protected: it stops with `IndexError: list index out of range`, and that line is its console output.
+    hints:
+      - 'For each of the four values, decide which block runs, then add the `"|"`.'
+    starter: ""
+    tests: []
+  - id: u9-ex26
+    kind: drill
+    combined: true
+    difficulty: 3
+    title: Robust command log
+    concepts: [match, split, input-loop, IndexError, ValueError, f-string]
+    prompt: |
+      A linear robot starts at position 0 cm. Read commands, one per line, until an empty line. Use `match` on the first word:
+
+      - `forward <cm>` adds the whole number `<cm>`, `back <cm>` subtracts it,
+      - `home` sets the position to 0,
+      - anything else prints `Line <k>: unknown command`.
+
+      A missing number prints `Line <k>: value missing` (catch the `IndexError`); a number that is not whole prints `Line <k>: value is not a whole number` (catch the `ValueError`). Lines are numbered from 1; a bad line changes nothing. At the end print `Position: <p> cm` and `Errors: <n>`.
+
+      | Input | Result |
+      | --- | --- |
+      | `forward 30`<br>`back`<br>`jump 2`<br>`back 4.5`<br>`back 12`<br>(empty line) | `Line 2: value missing`<br>`Line 3: unknown command`<br>`Line 4: value is not a whole number`<br>`Position: 18 cm`<br>`Errors: 3` |
+    starter: |
+      position = 0
+      errors = 0
+    tests:
+      - in: ["forward 30", back, "jump 2", "back 4.5", "back 12", ""]
+        out: |
+          Line 2: value missing
+          Line 3: unknown command
+          Line 4: value is not a whole number
+          Position: 18 cm
+          Errors: 3
+      - in: [""]
+        out: |
+          Position: 0 cm
+          Errors: 0
+      - in: ["forward 5", home, "back 7", ""]
+        out: |
+          Position: -7 cm
+          Errors: 0
+      - in: [forward, "forward ten", "Forward 3", ""]
+        out: |
+          Line 1: value missing
+          Line 2: value is not a whole number
+          Line 3: unknown command
+          Position: 0 cm
+          Errors: 3
+        msg: Commands are case-sensitive
+      - uses: [match, "except:IndexError", "except:ValueError"]
+        msg: Uses match and handles IndexError and ValueError
+    hints:
+      - 'Count lines with a variable; `parts = line.split()`; put the whole `match parts[0]:` in a `try` block.'
+      - '`int(parts[1])` raises `IndexError` if there is no second word and `ValueError` if it is not a whole number.'
+      - 'In `case _:` print the message and count the error yourself.'
+    solution: |
+      position = 0
+      errors = 0
+      line_no = 0
+      while (line := input()) != "":
+          line_no += 1
+          parts = line.split()
+          try:
+              match parts[0]:
+                  case "forward":
+                      position += int(parts[1])
+                  case "back":
+                      position -= int(parts[1])
+                  case "home":
+                      position = 0
+                  case _:
+                      print(f"Line {line_no}: unknown command")
+                      errors += 1
+          except IndexError:
+              print(f"Line {line_no}: value missing")
+              errors += 1
+          except ValueError:
+              print(f"Line {line_no}: value is not a whole number")
+              errors += 1
+      print(f"Position: {position} cm")
+      print(f"Errors: {errors}")
+  - id: u9-ex27
+    kind: drill
+    combined: true
+    difficulty: 3
+    title: Cleaning a sensor log
+    concepts: [split, list, append, float, ZeroDivisionError, format-spec]
+    prompt: |
+      Read sensor values from one line, separated by `, ` (an empty line means no values). Convert each value with `float()`: collect the valid ones as floats in `valid` and the unreadable ones as the original text in `invalid`. Print both lists and the mean of the valid values with two decimals, `Mean: <m>`.
+
+      If there are no valid values, print `Mean: no valid values`. Compute the mean with `sum(valid) / len(valid)` and catch the `ZeroDivisionError` instead of checking with `if`.
+
+      | Input | Result |
+      | --- | --- |
+      | `3.5, x, 4, , 2.5` | `Valid: [3.5, 4.0, 2.5]`<br>`Invalid: ['x', '']`<br>`Mean: 3.33` |
+      | `a, b` | `Valid: []`<br>`Invalid: ['a', 'b']`<br>`Mean: no valid values` |
+    starter: |
+      line = input()
+      valid = []
+      invalid = []
+    tests:
+      - in: ["3.5, x, 4, , 2.5"]
+        out: |
+          Valid: [3.5, 4.0, 2.5]
+          Invalid: ['x', '']
+          Mean: 3.33
+      - in: ["a, b"]
+        out: |
+          Valid: []
+          Invalid: ['a', 'b']
+          Mean: no valid values
+      - in: [""]
+        out: |
+          Valid: []
+          Invalid: []
+          Mean: no valid values
+        msg: An empty line means no values at all (not one empty value)
+      - in: ["-1, 1"]
+        out: |
+          Valid: [-1.0, 1.0]
+          Invalid: []
+          Mean: 0.00
+      - uses: [try, "except:ValueError", "except:ZeroDivisionError"]
+        msg: Handles ValueError and ZeroDivisionError
+    hints:
+      - '`items = line.split(", ") if line else []` handles the empty line.'
+      - 'In the loop: `try: valid.append(float(item))` / `except ValueError: invalid.append(item)`.'
+      - 'A second `try` around the mean: `except ZeroDivisionError:`.'
+    solution: |
+      line = input()
+      valid = []
+      invalid = []
+      items = line.split(", ") if line else []
+      for item in items:
+          try:
+              valid.append(float(item))
+          except ValueError:
+              invalid.append(item)
+      print("Valid:", valid)
+      print("Invalid:", invalid)
+      try:
+          print(f"Mean: {sum(valid) / len(valid):.2f}")
+      except ZeroDivisionError:
+          print("Mean: no valid values")

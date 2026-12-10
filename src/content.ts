@@ -7,8 +7,9 @@ import u4 from "../content/u4.yaml";
 import u5a from "../content/u5a.yaml";
 import u5b from "../content/u5b.yaml";
 import u5c from "../content/u5c.yaml";
+import u9 from "../content/u9.yaml";
 
-export const units: Unit[] = [u1, u2, u3, u4, u5a, u5b, u5c];
+export const units: Unit[] = [u1, u2, u3, u4, u5a, u5b, u5c, u9];
 
 export const GROUPS: { key: string; title: string; test: (e: Exercise) => boolean }[] = [
   { key: "drill", title: "Drills", test: (e) => e.kind === "drill" && !e.combined },
