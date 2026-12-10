@@ -19,6 +19,8 @@ export interface NumberField {
   abs?: number; // absolute, in `unit` (near zero)
   signless?: boolean; // "how fast": the size counts, either sign is accepted
   angle?: boolean; // compare modulo a full turn
+  /** Require a coherent SI unit (unit factor = 1), so unit-conversion problems don't accept the unconverted input. */
+  requireSI?: boolean;
   slips?: (p: P) => Slip[];
 }
 
@@ -59,13 +61,15 @@ export interface ExprPart extends PartBase {
 
 export interface UnitPart extends PartBase {
   kind: "unit";
-  answer: string; // any unit with this SI factor and dimension is right
+  answer: string | ((p: P) => string); // any unit with this SI factor and dimension is right
 }
 
 export interface ChoicePart extends PartBase {
   kind: "choice";
   options: (p: P) => string[];
   answer: (p: P) => number;
+  /** Optional per-option reason shown when a wrong choice is selected. */
+  reasons?: (p: P) => (string | undefined)[];
   /** For the verifier: the numeric value each option stands for (when options are numbers). */
   optionValues?: (p: P) => number[];
 }
@@ -85,6 +89,7 @@ export interface Step {
   field?: number;
   value?: number;
   expr?: string;
+  unit?: string;
 }
 
 export interface Twin {

@@ -19,6 +19,7 @@ export const st = (text: string): Step => ({ text });
 /** A step that yields the answer of part `part` (field `field` for vectors), value in the part's unit. */
 export const ans = (text: string, part: number, value: number, field?: number): Step => ({ text, part, value, field });
 export const ansExpr = (text: string, part: number, expr: string): Step => ({ text, part, expr });
+export const ansUnit = (text: string, part: number, unit: string): Step => ({ text, part, unit });
 
 /** Pythagorean triples used for slopes (rise, run, hypotenuse); the sheet's 3-4-5 is never used. */
 export const TRIPLES: [number, number, number][] = [

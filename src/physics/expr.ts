@@ -75,6 +75,11 @@ export function tokenize(src: string, opts: { units: boolean }): Tok[] {
       i++;
       continue;
     }
+    if (c === "%" && opts.units) {
+      out.push({ t: "id", v: "%" });
+      i++;
+      continue;
+    }
     if (GREEK[c]) {
       // a Greek letter is a whole name on its own, optionally followed by a subscript (θ_A, ω0)
       const rest = /^[_0-9A-Za-z]*/.exec(s.slice(i + 1))![0];
@@ -91,8 +96,18 @@ export function tokenize(src: string, opts: { units: boolean }): Tok[] {
     }
     const id = /^[A-Za-z_][A-Za-z_0-9]*/.exec(s.slice(i));
     if (id) {
-      out.push({ t: "id", v: id[0] });
-      i += id[0].length;
+      const raw = id[0];
+      if (opts.units) {
+        // allow compact powers on units such as "kg/m3", "m/s2", "g/cm3", "km/h2"
+        const m = /^([A-Za-z]+)(\d+)$/.exec(raw);
+        if (m && lookupUnit(m[1])) {
+          out.push({ t: "id", v: m[1] }, { t: "op", v: "^" }, { t: "num", v: parseInt(m[2], 10), s: m[2] });
+          i += raw.length;
+          continue;
+        }
+      }
+      out.push({ t: "id", v: raw });
+      i += raw.length;
       continue;
     }
     if (c === "'" || c === '"' || c === "=") throw new ReadError(`“${c}” is not needed here`);

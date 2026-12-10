@@ -58,7 +58,7 @@ export function q(x: number, unit: string, sig = 3): string {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 const GREEK: Record<string, string> = {
-  alpha: "α", beta: "β", gamma: "γ", delta: "δ", Delta: "Δ", theta: "θ", phi: "φ", varphi: "φ", omega: "ω", tau: "τ", pi: "π", rho: "ρ", mu: "μ", lambda: "λ",
+  alpha: "α", beta: "β", gamma: "γ", delta: "δ", Delta: "Δ", theta: "θ", phi: "φ", varphi: "φ", omega: "ω", tau: "τ", pi: "π", rho: "ρ", mu: "μ", lambda: "λ", sigma: "σ",
 };
 
 /** Math inside $…$: identifiers italic (numbers and units upright), _x / _{xy} subscripts, ^x / ^{xy} superscripts,
@@ -99,14 +99,20 @@ function mathHtml(src: string): string {
     } else if ((m = /^\\hat\{([^}]*)\}/.exec(rest))) {
       out += `<b class="mv">${esc(m[1])}̂</b>`;
       i += m[0].length;
+    } else if ((m = /^\\bar\{([^}]*)\}/.exec(rest))) {
+      out += `<span class="mbar">${mathHtml(m[1])}</span>`;
+      i += m[0].length;
     } else if ((m = /^\\sqrt\{([^}]*)\}/.exec(rest))) {
       out += `√<span class="ov">${mathHtml(m[1])}</span>`;
       i += m[0].length;
     } else if ((m = /^\\frac\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/.exec(rest))) {
       out += `<span class="fr"><span>${mathHtml(m[1])}</span><span>${mathHtml(m[2])}</span></span>`;
       i += m[0].length;
-    } else if ((m = /^\\(sin|cos|tan|arctan|arcsin|arccos|ln|exp|lim|max|min)\b/.exec(rest))) {
+    } else if ((m = /^\\(sin|cos|tan|arctan|arcsin|arccos|ln|exp|lim|max|min|asinh)\b/.exec(rest))) {
       out += m[1];
+      i += m[0].length;
+    } else if ((m = /^\\(times|cdot|angle|int|pm)\b/.exec(rest))) {
+      out += { times: "×", cdot: "·", angle: "∠", int: "∫", pm: "±" }[m[1]]!;
       i += m[0].length;
     } else if ((m = /^\\([A-Za-z]+)/.exec(rest))) {
       out += GREEK[m[1]] ? `<i>${GREEK[m[1]]}</i>` : esc(m[1]);
