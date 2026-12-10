@@ -4,11 +4,145 @@ title: Control structures I
 short: Control structures
 vaultRef: 4 Control Structures I
 summary: |
-  `if condition:` runs its indented body only when the condition is true; `else:` catches the rest. For several cases write `if … elif … elif … else`: Python tests the conditions **top to bottom and runs only the first true branch**, so order matters (put the most specific case first, the invalid case last). When you choose by **value**, `match` is the clearer tool: each `case 1:` compares with one value, `case 1 | 2:` with several, and `case _:` catches everything else. Inside an expression, `x if condition else y` picks one of two values.
+  **Control structures** steer which statements run (**branching**) and how many times they repeat (**repetition**). With `if`/`match` and `while`/`for`, you can express any algorithm from Unit 1 in clean Python.
 
-  `while condition:` repeats while the condition holds and may run zero times. Something in the body must eventually make the condition false, or the loop never ends (the site stops it after 5 seconds; the Stop button ends it at once). `for i in range(start, stop, step):` counts for you: `stop` is **not** included, `range(n)` is `0 … n-1`, a negative step counts down. A loop that reads until an empty line is a common exam task: `while (line := input()) != "":`.
+  ## Branching: `if`, `elif`, and `else`
 
-  `break` leaves the innermost loop at once, `continue` skips to the next pass. A loop's `else:` part runs only if the loop ended normally, not through `break`, which answers "did I find it?". `assert condition, "message"` stops the program when something that must be true is false (never use it to check user input). `pass` does nothing where a statement is required.
+  `if condition:` runs its indented body when the condition is truthy; `else:` (no condition) catches everything else. In an `if … elif … else` chain, Python checks conditions **top to bottom** and runs **only the first true branch**.
+
+  - Put the **most specific** condition first (e.g., equilateral before isosceles; higher thresholds before lower ones) and use `else` for invalid input or the final bucket.
+  - Use **chained comparisons** for inclusive ranges: `0 <= level <= 19`.
+  - Use **separate `if`s** (not `elif`) only when *several* cases can apply in one run (e.g., an ATM checking 100s, then also 50s).
+
+  ```python
+  level = 72
+  if level < 0 or level > 100:
+      print("Input is invalid!")
+  elif level >= 80:
+      print("Full")
+  elif level >= 20:
+      print("Medium")
+  else:
+      print("Low")
+  ```
+
+  Output: `Medium`
+
+  ## Value-based branching: `match` / `case`
+
+  When one expression is compared against fixed values (grades, commands, slot numbers), `match` is cleaner than a long `elif` chain (requires Python 3.10+). Python checks `case` clauses top to bottom and runs **only the first match** — no fall-through and no `break` needed.
+
+  - Group several values with an **or-pattern**: `case 1 | 2:`.
+  - Catch everything else with the wildcard **`case _:`** (must come last).
+  - Converting `match` ↔ `if`/`elif`/`else`: `case 1 | 2:` becomes `if x == 1 or x == 2:`, and `case _:` becomes `else:`. Use `if`/`elif` whenever you need ranges (`<`, `<=`).
+
+  ```python
+  slot = 2
+  match slot:
+      case 1 | 2:
+          print("Fast charger")
+      case 3 | 4 | 5 | 6:
+          print("Standard charger")
+      case _:
+          print("No such slot!")
+  ```
+
+  Output: `Fast charger`
+
+  ## Conditional expression (`x if condition else y`)
+
+  A **ternary expression** chooses one of two values *inside* an expression. The `else` part is mandatory, and `elif` is not allowed. Because it has very low precedence, wrap it in parentheses when combining it with other operators: `1 + (2 if ok else 10)`.
+
+  ```python
+  a, b = 4, 9
+  larger = a if a >= b else b
+  print("Larger:", larger)
+  ```
+
+  Output: `Larger: 9`
+
+  ## `while` loops and input loops
+
+  `while condition:` is **head-controlled**: Python checks the condition *before* each pass, so the body may run zero times. Something in the body must eventually make the condition false (e.g., updating a counter), or the loop runs forever (press **Stop** or wait for the 5 s limit).
+
+  Two exam patterns to recognize:
+
+  - **Read until empty line:** `while (line := input()) != "":` — parentheses around `:=` are required!
+  - **Peel off digits of a whole number:** `n % 10` gives the last digit, `n //= 10` removes it.
+
+  ```python
+  n = 3
+  while n > 0:
+      print(n, end=" ")
+      n -= 1
+  print("Liftoff!")
+  ```
+
+  Output: `3 2 1 Liftoff!`
+
+  ## `for` loops and `range()`
+
+  Use `for` when you know what sequence to walk through — the **loop variable** advances automatically, so you cannot forget the update.
+
+  - `range(n)` → `0, 1, …, n - 1`
+  - `range(start, stop)` → `start, …, stop - 1` (**`stop` is always excluded**)
+  - `range(start, stop, step)` → moves by `step`; a negative step counts down (`range(5, 0, -1)` → `5, 4, 3, 2, 1`).
+  - Use `_` when you only care about the repetition count (`for _ in range(5):`), and nest two `for` loops for rows × columns.
+
+  ```python
+  total = 0
+  for i in range(1, 5):
+      total += i
+  print("Sum:", total, "last i:", i)
+  ```
+
+  Output: `Sum: 10 last i: 4`
+
+  ## `break`, `continue`, loop `else`, `assert`, and `pass`
+
+  - **`break`** exits the innermost loop immediately.
+  - **`continue`** skips the rest of the current pass and jumps back to the loop header.
+  - **Loop `else:`** (aligned with `for` or `while`) runs **only if the loop finished normally without hitting `break`** — read it as *"no break happened"* (ideal for search loops: "found" uses `break`, "not found" sits in `else`).
+  - **`assert condition, "msg"`** checks something that *must* be true if your program has no bugs. It can be disabled with `python3 -O`, so **never use `assert` to validate user input** — use `if`/`while` for bad input.
+  - **`pass`** is the null statement: does nothing where Python requires an indented block.
+
+  ```python
+  for x in [2, 4, 7, 8]:
+      if x % 2 == 0:
+          continue
+      print("first odd:", x)
+      break
+  else:
+      print("none found")
+  ```
+
+  Output: `first odd: 7`
+
+  ## Common traps
+
+  - **`if cmd == 1 or 2:` always runs:** Python reads `(cmd == 1) or 2` → `2` (truthy). Write `if cmd == 1 or cmd == 2:` or `match cmd: case 1 | 2:`.
+  - **Wrong `elif` order:** testing `speed > 0` before `speed > 50` catches `60` in the first branch and never reaches `Fast`.
+  - **Separate `if`s with a final `else`:** that `else` pairs *only* with the immediately preceding `if`, not the earlier ones.
+  - **Exclusive vs. inclusive boundaries:** "10 to 30 inclusive" is `10 <= temp <= 30`, not `10 < temp < 30`.
+  - **Forgetting the counter update in `while`:** missing `i += 1` creates an infinite loop.
+  - **Off-by-one in `range()`:** `range(1, n)` stops at `n - 1`; use `range(1, n + 1)` to include `n`.
+  - **Missing parentheses around walrus:** `while n := int(input()) > 0:` stores `True`/`False` in `n`. Write `while (n := int(input())) > 0:`.
+  - **Misreading loop `else:`:** it runs whenever `break` did *not* execute (even if the loop ran 0 times), and must be indented to match `for`/`while`, not an inner `if`.
+  - **Using `assert` for user input:** assertions are for programmer bugs and vanish under `python3 -O`.
+
+  ## Cheat-sheet
+
+  | Construct | Behaviour |
+  | --- | --- |
+  | `if … elif … else` | Tests top to bottom; runs only the first true branch |
+  | `match x: case 1 \| 2: … case _:` | Value equality; first match wins; `_` is catch-all (last) |
+  | `a if cond else b` | Ternary expression; `else` mandatory; wrap in `()` inside larger expressions |
+  | `while cond:` | Head-controlled (0+ passes); body must move `cond` toward `False` |
+  | `while (s := input()) != "":` | Reads lines until empty line (parentheses required) |
+  | `for i in range(a, b, step):` | Walks `a` up to (not including) `b` by `step` |
+  | `break` / `continue` | Leave innermost loop / skip to next pass |
+  | `for/while … else:` | Runs only if the loop ended without `break` |
+  | `assert cond, "msg"` / `pass` | Catch code bugs (never user input) / empty-block placeholder |
 examples:
   - title: if / elif / else, first true branch wins
     stdin: |
@@ -23,6 +157,7 @@ examples:
           print("Medium")
       else:
           print("Low")
+    note: Move `elif level >= 20:` above `elif level >= 80:` and watch `90` print `Medium` — order matters.
   - title: match by value
     code: |
       command = "L"
@@ -33,7 +168,8 @@ examples:
               print("turn")
           case _:
               print("unknown")
-  - title: while, for and break
+    note: Only the first matching `case` runs; `case _:` catches every other value.
+  - title: while, for, break and loop else
     code: |
       n = 5
       factorial = 1
@@ -41,12 +177,13 @@ examples:
           factorial *= i
       print(n, "! =", factorial)
 
-      x = 1
-      while True:
-          x *= 3
-          if x > 100:
+      for x in [2, 4, 6]:
+          if x % 2 != 0:
+              print("found odd:", x)
               break
-      print("first power of 3 above 100:", x)
+      else:
+          print("no odd number found")
+    note: Add an odd number like `7` to the list and run again — `break` skips the loop's `else:`.
 exercises:
   - id: u4-ex01
     kind: drill

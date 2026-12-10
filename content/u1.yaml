@@ -4,11 +4,144 @@ title: Foundations of programming
 short: Foundations
 vaultRef: 1 Foundations of Programming
 summary: |
-  An **algorithm** is a precise, step-by-step description of how to solve a problem. To count as one it must fit in a finite text, every step must be executable, it needs only finite memory at any moment, and it must stop after finitely many steps. Same input → same result (*determinacy*) and exactly one next step at every point (*determinism*) are extra, practical demands: the Nim program flips a coin and is still an algorithm.
+  A **program** is an **algorithm** (precise step-by-step instructions) working on **data** — Wirth's formula: *algorithms + data structures = programs*. These ideas are language-independent: learn to trace assignments, branches, loops, and subroutines here, and every Python unit that follows will click immediately.
 
-  Every algorithm is built from a few kinds of statements: **assignment** (`x ← 10 * 6 + 7`: evaluate the right side with the *current* values, then overwrite `x`), **sequence** (one statement after the other), **branching** (two-way `condition?` yes/no, or multiway `value = ?`), **repetition** and **subroutine calls**. A **head-controlled** loop (`While …` above the body) checks first and may run zero times; a **foot-controlled** loop (body, then `While …`) always runs at least once.
+  ## How code reaches the hardware
 
-  The exercises here are traces: read the pseudocode the way the structograms in the VO write it, keep a small table with one column per variable, and predict what is printed. `Output a, b` prints the values on one line separated by one space, like Python's `print(a, b)`. Each `Output` starts a new line. The examples show the same ideas in Python, so you can run and change them.
+  A computer's **CPU** (ALU, control unit, and registers) reads both data and instructions from **main memory (RAM)** as binary bits (`0`/`1`) — the **von Neumann architecture**. How your source text becomes CPU work depends on the language:
+
+  - **Compiled (C, C++):** a **compiler** translates the whole source file once into native **machine code**, a linker builds a standalone executable, and the CPU runs it directly. Fast, but tied to one platform.
+  - **Interpreted (Bash):** an **interpreter** reads and runs the source code step by step at runtime. Flexible and portable, but slower.
+  - **Hybrid (Python, Java):** a compiler first turns source code into platform-independent **bytecode** (cached as `.pyc` in `__pycache__` for imported modules), and a platform-specific **virtual machine** (interpreter) executes that bytecode.
+
+  ## Variables, literals, constants, and data types
+
+  In the classical model, a **variable** is a named data container in memory with three parts: an **address** (its name/identifier), a **data type**, and a **value** (which can change at runtime). A **literal** is a raw value written directly in code (`17`, `"stop"`). A **constant** is a variable whose value is never supposed to change (`PI`, written in capitals in Python by convention).
+
+  Memory stores only raw bits; the **data type** tells the computer how to read them. The same 8 bits `01000011` mean the whole number `67` as an integer and the letter `'C'` as a character. A data type fixes four things: how bits are interpreted, the **allowed values** (range), the **size in memory**, and the **allowed operations** — blocking nonsense like `5 + "A"` (**type safety**).
+
+  ```python
+  print(bin(17))          # 17 in binary: 16 + 1
+  print(ord("C"), chr(67))  # same code 67 read as int vs character
+  ```
+
+  Output:
+
+  ```text
+  0b10001
+  67 C
+  ```
+
+  ## What counts as an algorithm
+
+  To qualify as an **algorithm** (VO definition), a description must satisfy **four core properties**:
+
+  1. **Finiteness:** fits in a finite text for a chosen processor model.
+  2. **Executability:** every step can actually be carried out by that processor.
+  3. **Dynamic finiteness:** needs only finite memory at any point during the run.
+  4. **Termination:** stops after finitely many steps.
+
+  Two **extra practical restrictions** are often wanted, but are *not* part of the definition: **determinacy** (same input → same result) and **determinism** (one unique next step at every point). The Nim game flips a coin and is still an algorithm.
+
+  **Böhm & Jacopini (1966)** proved that **command sequence**, **(two-way) branching**, and **repetition** are enough to compute anything computable — no free jump (`goto`) needed. Programs built only from these single-entry, single-exit blocks are called **structured programming**, drawn visually as **structograms** (Nassi–Shneiderman boxes) or **flowcharts** (boxes and arrows).
+
+  ## Assignment and tracing
+
+  In `x ← 10 * 6 + 7`, the left side is the **l-value** (the variable to overwrite) and the right side is the **r-value** (the expression to evaluate). Always evaluate the right side using the *current* values first, then overwrite the left variable.
+
+  ```python
+  a = 5
+  b = a * 2      # reads a (5) -> b becomes 10
+  a = a + b      # reads a (5) and b (10) -> overwrites a with 15
+  print(a, b)
+  ```
+
+  Output: `15 10`
+
+  ## Branching: two-way and multiway
+
+  A **two-way branch** (`condition ?`) runs either the `yes` path or the `no` path. A **multiway branch** (`value = ?`) compares one value against fixed cases and runs the single matching case (or `otherwise`).
+
+  ```python
+  c = 5 % 4      # 5 mod 4 = 1 (remainder)
+  if c == 0:
+      text = "stop"
+  elif c == 1:
+      text = "forward"
+  else:
+      text = "turn"
+  print(c, text)
+  ```
+
+  Output: `1 forward`
+
+  ## Repetition: head-controlled vs. foot-controlled loops
+
+  - **Head-controlled loop** (`While …` at the top): tests the condition *before* each pass, so its body runs **0 or more times**. Python's `while` is head-controlled.
+  - **Foot-controlled loop** (`Repeat … While …` at the bottom): tests *after* the body, so its body runs **1 or more times** (at least once). Python has no built-in foot-controlled loop; emulate it with `while True:` and `break`.
+
+  ```python
+  x, n = 0.5, 0
+  while x > 1:             # head-controlled: condition fails at once
+      x = x / 2
+      n = n + 1
+  print("head:", n, x)
+
+  x, n = 0.5, 0
+  while True:              # foot-controlled: runs body before checking
+      x = x / 2
+      n = n + 1
+      if not (x > 1):
+          break
+  print("foot:", n, x)
+  ```
+
+  Output:
+
+  ```text
+  head: 0 0.5
+  foot: 1 0.25
+  ```
+
+  ## Subroutines and reading the trace exercises
+
+  A **subroutine** packages reusable steps under a name: a **call** passes **arguments** in, and **return** sends control (and optionally a result) back. Three kinds: **functions** return a value (`Factorial(n)`), **procedures** cause an effect without returning a value (printing), and **methods** operate on a specific value (`"John F. Kennedy".find(" ")` → `4`).
+
+  ```python
+  def factorial(n):
+      fac = 1
+      for i in range(2, n + 1):
+          fac = fac * i
+      return fac
+
+  print(factorial(4), factorial(0))
+  ```
+
+  Output: `24 1`
+
+  For the trace exercises on the right, keep a tiny table with one column per variable and step through each line top to bottom. `Output a, b` prints values separated by one space (like Python's `print(a, b)`), one line per `Output`. `a mod b` is the remainder of dividing `a` by `b`.
+
+  ## Common traps
+
+  - **Reading `←` or `=` as a math equation:** `x ← x + 1` means "read the old `x`, add 1, overwrite `x`" — never an equation to solve.
+  - **Thinking `b ← a * 2` links `b` to `a`:** changing `a` on a later line never updates `b`.
+  - **Mixing up head- and foot-controlled loops:** when the condition starts false, a head-controlled loop runs **0** times; a foot-controlled loop still runs **once**.
+  - **Saying "Python isn't compiled":** Python is **hybrid** — it compiles source code to **bytecode** first, then interprets the bytecode.
+  - **Requiring determinism for an algorithm:** randomness (like Nim's coin flip) breaks determinacy and determinism, not the four core properties of an algorithm.
+
+  ## Cheat-sheet
+
+  | Concept | Key rule |
+  | --- | --- |
+  | Program (Wirth) | Algorithms + data structures = programs |
+  | Translation | Compiled → native machine code; Interpreted → step by step; Hybrid (Python) → bytecode + VM |
+  | Variable (classical) | Address (name), data type (values, size, operations), value (changes at runtime) |
+  | Algorithm (4 required) | Finiteness, executability, dynamic finiteness, termination |
+  | Algorithm (2 optional) | Determinacy (same result), determinism (unique next step) |
+  | Structured programming | Sequence, branching, repetition — no `goto` (Böhm & Jacopini, 1966) |
+  | Assignment `l ← r` | Evaluate **r-value** with current values, overwrite **l-value** |
+  | Head vs. foot loop | Head: 0 or more passes; Foot: 1 or more passes |
+  | Subroutines | Function (returns value), procedure (effect only), method (belongs to a data type) |
 examples:
   - title: Tracing assignments
     code: |
@@ -17,7 +150,7 @@ examples:
       a = a + b      # uses the values at this moment: 5 + 10
       print(a, b)
     note: The right side is evaluated first, with the old values. Changing `a` later does not change `b`.
-  - title: A head-controlled loop
+  - title: Head-controlled vs. foot-controlled loop
     code: |
       x = 20
       n = 0
@@ -25,8 +158,8 @@ examples:
           x = x / 2
           n = n + 1
       print(n, x)
-    note: Change `x = 20` to `x = 0.5` and run again. The loop body never runs.
-  - title: A subroutine
+    note: Change `x = 20` to `x = 0.5` and run again. The body never runs (`n` stays `0`).
+  - title: Calling a subroutine
     code: |
       def factorial(n):
           fac = 1
@@ -35,7 +168,7 @@ examples:
           return fac
 
       print(factorial(4), factorial(0))
-    note: The same subroutine is called twice with different arguments. Functions get their own chapter later.
+    note: The same subroutine runs twice with different arguments. For `0`, the loop runs 0 times and returns `1`.
 exercises:
   - id: u1-ex01
     kind: predict-output

@@ -4,11 +4,131 @@ title: Exception handling
 short: Exceptions
 vaultRef: 9 Exception Handling
 summary: |
-  When an operation cannot go on, Python **raises an exception**: an object such as `ValueError` (`int("seven")`: right type, impossible value), `ZeroDivisionError` (`/`, `//` or `%` by zero), `IndexError` (a position outside a list, tuple or string), `KeyError` (a missing key in a dictionary, chapter 8) or `TypeError` (`"7" + 3`: types that don't fit together). If nothing handles it, the program stops with a **traceback**; read it from the bottom: the last line names the exception and its message.
+  When an operation cannot continue (bad input, dividing by zero, missing index), Python **raises an exception** instead of returning error codes or quitting blindly. Exception handling separates the normal algorithm from error recovery and lets the outer code with enough context decide how to react.
 
-  Put the lines that may fail in a **protected block** `try:` and add one **handler** per kind of problem: `except ValueError:`. Python tries the handlers **top to bottom** and runs the first that fits; `except (ValueError, IndexError):` covers several kinds, `except ValueError as e:` gives you the exception object (`print(e)` shows its message, `type(e).__name__` its class name), and a bare `except:` catches everything and must come last. **`else:`** runs only if the `try` block raised nothing, **`finally:`** runs in every case. After a handler the program continues **behind the whole `try` statement**, never at the failing line (the *termination model*). To ask again after bad input, put the `try` inside a loop.
+  ## Built-in exceptions and reading tracebacks
 
-  You can raise exceptions yourself: `raise ValueError("speed must be positive")`. A bare `raise` inside a handler **re-raises** the exception it is handling, for someone further out to deal with. Your own exception class is two lines: `class SensorError(Exception): pass`. In CodeRunner tasks the rule is often "don't check with `if` or `len()`, catch the exception", and the message to print is given exactly (`Input is invalid!`). Reference: [docs.python.org: Errors and Exceptions](https://docs.python.org/3/tutorial/errors.html).
+  If nothing catches a raised exception, Python stops with a **traceback**. Read it **from the bottom up**: the last line names the exception class and message; the lines above show the call chain leading to the failing line.
+
+  Exception classes form a family tree under `Exception` — a handler for a parent class also catches every subclass under it:
+
+  - **`ValueError`:** right type, unusable value (`int("12.5")`, `float("full")`).
+  - **`TypeError`:** wrong types for the operation (`"7" + 3`, `"Hi" / 10`).
+  - **`ZeroDivisionError`** (under `ArithmeticError`): `/`, `//`, or `%` by `0`.
+  - **`IndexError`** (under `LookupError`): position outside a list, tuple, or string (`(4, 5)[2]`). Slices never raise `IndexError`.
+  - **`KeyError`** (under `LookupError`): missing key in a dictionary (`{"x": 1}["y"]`).
+  - **`NameError`:** variable name not defined. **`EOFError`:** `input()` hits end of input.
+
+  ```python
+  try:
+      n = int("12.5")
+  except ValueError as e:
+      print(type(e).__name__, "->", e)
+  ```
+
+  Output: `ValueError -> invalid literal for int() with base 10: '12.5'`
+
+  ## Protected block (`try`) and specific handlers (`except`)
+
+  Put the risky lines inside a **protected block** (`try:`) and attach one **handler** (`except …:`) per error kind:
+
+  - **Top to bottom, first match wins:** put specific classes before general ones (`ArithmeticError`, `Exception`), and any bare `except:` **last** (putting bare `except:` earlier is a `SyntaxError`).
+  - **Multiple errors in one handler:** `except (ValueError, IndexError, ZeroDivisionError):`.
+  - **Inspecting the exception:** `except ValueError as e:` stores the exception object in `e`; `print(e)` shows its message and `type(e).__name__` gives its class name (`"ValueError"`).
+
+  ```python
+  for raw in ["4", "0", "four"]:
+      try:
+          q = 12 / int(raw)
+          print(raw, "->", q)
+      except ZeroDivisionError:
+          print(raw, "-> division by zero")
+      except ValueError as e:
+          print(raw, "->", type(e).__name__)
+  ```
+
+  Output:
+
+  ```text
+  4 -> 3.0
+  0 -> division by zero
+  four -> ValueError
+  ```
+
+  ## `else`, `finally`, and the termination model
+
+  The full statement order is `try:` → `except:` (0 or more) → `else:` (optional) → `finally:` (optional; required if there is no `except`):
+
+  - **`else:`** runs **only when `try` raised no exception**. Keep `try` tight (only what can fail) and put follow-up code in `else` so it isn't accidentally caught or run on missing variables.
+  - **`finally:`** runs **always** — after normal completion, after a handler, and even right before `continue` or `return` (used to release resources).
+  - **Termination model:** after a handler finishes, Python continues **behind the whole `try` statement**, never back at the failing line. To retry after bad input, put `try` **inside a loop**.
+  - **Searching outward:** if no handler fits in an inner `try`, Python searches enclosing `try` blocks and walks back up the dynamic function call chain until one matches (or crashes).
+
+  ```python
+  for text in ["2.5", "abc"]:
+      try:
+          v = float(text)
+      except ValueError:
+          print(text, "bad")
+      else:
+          print(text, "ok:", v * 2)
+      finally:
+          print(text, "done")
+  ```
+
+  Output:
+
+  ```text
+  2.5 ok: 5.0
+  2.5 done
+  abc bad
+  abc done
+  ```
+
+  ## Raising, re-raising, and custom exception classes
+
+  - **Raise with a message:** `raise ValueError("Force out of range")` (or `raise ValueError` for an empty message).
+  - **Re-raise inside a handler:** a bare `raise` logs or cleans up locally, then passes the *same* exception outward so higher-level code still sees it.
+  - **Custom exception class:** `class SensorError(Exception): pass` creates a dedicated error type so `except SensorError:` catches *only* your problem and never swallows unrelated bugs.
+  - **CodeRunner rule:** when a task says *"catch the exception, don't check with `if` or `len()`"*, let Python raise `ValueError`/`IndexError`/`KeyError`/`ZeroDivisionError` inside `try` and print the exact required message in `except`. Reference: [docs.python.org: Errors and Exceptions](https://docs.python.org/3/tutorial/errors.html).
+
+  ```python
+  class SensorError(Exception):
+      pass
+
+  try:
+      dist = 500
+      if not 2 <= dist <= 400:
+          raise SensorError("Out of range")
+  except SensorError as e:
+      print("Sensor failed:", e)
+  ```
+
+  Output: `Sensor failed: Out of range`
+
+  ## Common traps
+
+  - **Putting the risky line *before* `try:`:** `crates = int(input())` above `try:` leaves `int()` unprotected, so `"abc"` still crashes.
+  - **Mixing up `ValueError` and `TypeError`:** `float("full")` is a **`ValueError`** (right type, bad value), not `TypeError` (`"7" + 3`).
+  - **Using a variable after `try`/`except` without `else:`:** if `steps = int(input())` fails, `steps` was never assigned — printing `steps * 0.75` afterwards crashes with `NameError`. Put success-only code in `else:` or inside `try:`.
+  - **Wrong handler order:** `except Exception:` before `except ValueError:` catches `ValueError` first; bare `except:` anywhere except last is a `SyntaxError`.
+  - **Swallowing bugs with bare `except:`:** catches typos (`NameError`) and Ctrl-C (`KeyboardInterrupt`). Name specific exceptions, or use `except Exception as e:` last.
+  - **Expecting resumption:** Python uses the **termination model** — lines left in `try` after the error never run. Wrap `try` in a loop to retry.
+  - **Forgetting `finally` runs on `continue`/`return`:** cleanup in `finally` always runs before jumping or returning.
+  - **Swallowing instead of re-raising:** printing in `except` stops the exception; add bare `raise` when outer code must still receive it.
+
+  ## Cheat-sheet
+
+  | Clause / Exception | Meaning / When it runs |
+  | --- | --- |
+  | `try:` | Protected block — put every line that may raise here |
+  | `except (A, B) as e:` | Runs on first matching class (top to bottom); `e` = message, `type(e).__name__` = class name |
+  | `else:` | Runs only if `try` raised nothing (unprotected) |
+  | `finally:` | Runs always (even on `continue` or `return`) |
+  | `raise ValueError("msg")` / `raise` | Signal a new error / re-raise the active error inside `except` |
+  | `class MyError(Exception): pass` | Custom exception class |
+  | `ValueError` vs. `TypeError` | Bad value of right type (`int("x")`) vs. incompatible types (`"7" + 3`) |
+  | `ZeroDivisionError` / `IndexError` / `KeyError` | `/0`, `//0`, `%0` / bad sequence index / missing dict key |
 examples:
   - title: Specific handlers
     stdin: |
@@ -22,7 +142,7 @@ examples:
       except ValueError as e:
           print("Not a whole number:", e)
       print("Done.")
-    note: Change the input to `4`, then to `four`.
+    note: Try replacing `d = int(d_str := input())` with `d = 4` or `d = int("four")` to trigger each branch.
   - title: else and finally
     code: |
       for text in ["2.5", "abc"]:
@@ -34,6 +154,7 @@ examples:
               print(text, "-> else:", value * 2)
           finally:
               print(text, "-> finally")
+    note: "`else` runs only when `try` succeeded; `finally` runs on both iterations."
   - title: Ask until the input is valid, with raise
     stdin: |
       many
@@ -51,6 +172,7 @@ examples:
           else:
               break
       print("Got", n)
+    note: One `except ValueError` catches both bad text from `int()` and out-of-range values raised by your own `raise`.
 exercises:
   - id: u9-ex01
     kind: drill

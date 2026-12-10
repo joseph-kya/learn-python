@@ -4,11 +4,138 @@ title: "Slicing and list comprehensions"
 short: Slicing and comprehensions
 vaultRef: 5 Sequence Types
 summary: |
-  A **slice** `seq[start:stop:step]` makes a new sequence of the same type: from `start` (inclusive) up to `stop` (**exclusive**), every `step`-th element. Each part may be left out: `start` defaults to the beginning, `stop` to the end, `step` to 1. Negative indices count from the end (`readings[-3:]` are the last three). With a **negative step** the slice walks backwards, so `start` should be the larger index: `seq[::-1]` is the whole sequence reversed, `seq[7:2:-2]` takes indices 7, 5, 3. Slices never raise `IndexError`: out-of-range bounds are clipped, and an impossible range is just empty (`seq[5:2]` is `[]`). Watch `k = 0`: `seq[-0:]` is `seq[0:]`, the whole list.
+  **Slicing** cuts, copies, and rearranges sequences in one expression; **list comprehensions** build transformed or filtered lists in one expression without mutating the original. Both are core UE Task Sheet 5–6 skills, and many tasks explicitly forbid `for`/`while` loops outside a comprehension.
 
-  Because a slice is a **new** list, `seq[:]` is a copy and the original is never changed. `reverse()` and `sort()` change the list in place and return `None`; `seq[::-1]` and `sorted(seq)` leave it alone. Joining slices with `+` rearranges a list: `ring[k:] + ring[:k]` rotates it by `k`.
+  ## Slice anatomy: `seq[start:stop:step]`
 
-  A **list comprehension** builds a list in one expression: `[expression for x in seq]`, optionally with a filter at the end: `[x * x for x in nums if x % 2 == 0]`. To choose between two values for every element, put a **conditional expression** in front: `[x if x >= 0 else 0 for x in nums]` (the `if … else` goes before `for`, a filter `if` after it). Several `for` clauses are read like nested loops, the first one outermost: `[(r, c) for r in range(2) for c in range(3)]`. Comprehensions also work on strings: `"".join([c for c in word if c not in "aeiou"])`. In UE tasks, "do not use loops outside of list comprehension" means: no `for`/`while` statement, only the `for` inside `[…]`. Reference: [docs.python.org: List comprehensions](https://docs.python.org/3/tutorial/datastructures.html#list-comprehensions).
+  A slice always creates a **new sequence of the same type** (`list` → `list`, `tuple` → `tuple`, `str` → `str`) and leaves the original untouched:
+
+  - **`start`** is inclusive (default `0`), **`stop`** is **exclusive** (default `len(seq)`), **`step`** is the stride (default `1`).
+  - Negative indices count from the right (`-1` is the last element).
+  - Out-of-range bounds are **clipped** — slices never raise `IndexError`. An impossible range just returns an empty sequence (`nums[4:1]` → `[]`).
+  - Even a 1-element slice keeps the sequence type: `(10, 20, 30)[2:3]` is `(30,)` (`tuple`), not `30`.
+
+  ```python
+  nums = [10, 20, 30, 40, 50, 60]
+  print(nums[1:4], nums[:2], nums[-2:])
+  print(nums[::2], nums[4:99], nums[4:1])
+  ```
+
+  Output:
+
+  ```text
+  [20, 30, 40] [10, 20] [50, 60]
+  [10, 30, 50] [50, 60] []
+  ```
+
+  ## Negative steps and reversing
+
+  With a negative `step`, Python walks **right to left**, so `start` must sit to the right of `stop` (and the defaults flip: `start` = last element, `stop` = before index `0`).
+
+  - `seq[::-1]` returns a **reversed copy** without touching `seq` (unlike `seq.reverse()`, which mutates in place and returns `None`).
+  - `seq[4:1:-1]` takes indices `4, 3, 2` — stopping *before* index `1`.
+
+  ```python
+  t = (10, 20, 30, 40, 50, 60)
+  print(t[::-1])
+  print(t[::-2], t[4:1:-1])
+  ```
+
+  Output:
+
+  ```text
+  (60, 50, 40, 30, 20, 10)
+  (60, 40, 20) (50, 40, 30)
+  ```
+
+  ## Rearranging with slices: copy, rotate, trim
+
+  Joining slices with `+` rearranges a list without any loop:
+
+  - **Shallow copy:** `seq[:]` (`a[:] is a` is `False`).
+  - **Rotate left by `k`:** `ring[k:] + ring[:k]`. If `k` can exceed `len(ring)` (and `ring` is non-empty), reduce first with `k = k % len(ring)`.
+  - **Trim `k` from both ends:** `data[k:len(data) - k]` — safe even when `k == 0`.
+  - **Last `k` elements:** `log[-k:] if k > 0 else []` (guard `k == 0` because `-0 == 0`!).
+
+  ```python
+  ring = ["a", "b", "c", "d", "e"]
+  k = 7 % len(ring)
+  print(ring[k:] + ring[:k])
+  print(ring[1:len(ring) - 1])
+  ```
+
+  Output:
+
+  ```text
+  ['c', 'd', 'e', 'a', 'b']
+  ['b', 'c', 'd']
+  ```
+
+  ## List comprehensions: map, filter, and conditional expressions
+
+  Mental model: read `[expr for x in seq if cond]` as **"collect `expr`, for every `x` in `seq`, if `cond` holds"**. It always builds a **new list**.
+
+  - **Filter (`if` *after* `for`):** drops elements that fail `cond` (result may be shorter).
+  - **Conditional expression (`a if cond else b` *before* `for`):** transforms *every* element, picking between two values (same length).
+  - **Both together:** filter after `for`, pick value before `for`: `["fast" if s >= 50 else "slow" for s in speeds if 0 <= s <= 100]`.
+  - **On strings:** join the resulting character list back with `"".join([c for c in text if c.isalnum()])`.
+  - **UE rule:** *"do not use loops outside of list comprehension"* means no `for`/`while` statement — only the `for` inside `[…]`. Reference: [docs.python.org: List comprehensions](https://docs.python.org/3/tutorial/datastructures.html#list-comprehensions).
+
+  ```python
+  nums = [-3, 4, 5, 0, 6]
+  print([n * n for n in nums if n > 0])
+  print([n if n > 0 else 0 for n in nums])
+  print("".join([c for c in "a-b 1" if c.isalnum()]))
+  ```
+
+  Output:
+
+  ```text
+  [16, 25, 36]
+  [0, 4, 5, 0, 6]
+  ab1
+  ```
+
+  ## Multiple `for` clauses (nested loops)
+
+  Write multiple `for` clauses in the **exact order of nested loops**: the **leftmost `for` is the outer loop**, the rightmost is the inner loop.
+
+  - **Row-by-row grid:** `[(r, c) for r in range(rows) for c in range(cols)]` visits `(0, 0), (0, 1), …` first.
+  - **Flatten a 2D list:** `[cell for row in grid for cell in row]`.
+
+  ```python
+  grid = [[1, 0], [0, 1]]
+  print([(r, c) for r in range(2) for c in range(2)])
+  print([cell for row in grid for cell in row])
+  ```
+
+  Output:
+
+  ```text
+  [(0, 0), (0, 1), (1, 0), (1, 1)]
+  [1, 0, 0, 1]
+  ```
+
+  ## Common traps
+
+  - **Off-by-one inclusive end:** `temps[a:b]` stops *before* `b`. For indices `a` through `b` inclusive, write `temps[a:b + 1]`.
+  - **`k = 0` with negative slice bounds:** `seq[-0:]` is `seq[0:]` (the *entire* list, not `[]`), and `data[0:-0]` is `data[0:0]` (`[]`, not the entire list). Guard `k == 0`, or write `data[k:len(data) - k]`.
+  - **`backwards = path.reverse()`:** mutates `path` and sets `backwards` to `None`. Use `path[::-1]` for a reversed copy.
+  - **Putting `else` after `for`:** `[v * 2 for v in values if v > 0 else 0]` is a `SyntaxError`. A conditional expression (`if … else`) goes **before** `for`; a plain filter `if` goes **after** `for`.
+  - **Swapped nested `for` order:** `[(r, c) for c in range(cols) for r in range(rows)]` iterates column by column instead of row by row. Put the outer loop (`for r …`) first.
+  - **Expecting a slice to raise `IndexError`:** `s[2:100]` clips silently; only single-element indexing `s[100]` raises `IndexError`.
+
+  ## Cheat-sheet
+
+  | Pattern | Result |
+  | --- | --- |
+  | `s[a:b]` / `s[a:b + 1]` | `a` up to `b - 1` / `a` through `b` inclusive |
+  | `s[::k]` / `s[::-1]` | Every `k`-th item / reversed copy (`s` unchanged) |
+  | `s[-k:] if k > 0 else []` | Last `k` items (safe for `k = 0`) |
+  | `s[k:] + s[:k]` | Rotate left by `k` (use `k %= len(s)` when `s` is non-empty) |
+  | `[expr for x in s if cond]` | Transform and **filter** (filter `if` goes **after** `for`) |
+  | `[a if cond else b for x in s]` | Transform with **conditional expression** (`if…else` **before** `for`) |
+  | `[cell for row in grid for cell in row]` | Nested `for`: outer loop on the left, inner on the right |
 examples:
   - title: Slices with start, stop, step
     code: |
@@ -17,6 +144,7 @@ examples:
       print(nums[::2], nums[1::3])
       print(nums[::-1], nums[5:1:-2])
       print(nums[4:100], nums[5:2])
+    note: Out-of-range slice bounds are clipped silently, and an impossible range gives `[]`.
   - title: Rearranging with slices
     code: |
       ring = ["a", "b", "c", "d", "e"]
@@ -25,7 +153,8 @@ examples:
       mid = len(ring) // 2
       print(ring[:mid], ring[mid], ring[mid + 1:])
       print(ring)                          # unchanged
-  - title: Comprehensions with if and if … else
+    note: Every slice makes a new list, so `ring` is untouched.
+  - title: Comprehensions with if, if … else, and nested for
     code: |
       nums = [-3, 4, 5, 0, 6]
       print([n * n for n in nums])
@@ -33,6 +162,7 @@ examples:
       print([n if n > 0 else 0 for n in nums])
       print([(r, c) for r in range(2) for c in range(3)])
       print("".join([ch for ch in "comprehension" if ch not in "aeiou"]))
+    note: Filter `if` sits after `for`; a conditional expression `if … else` sits before `for`.
 exercises:
   - id: u5c-ex01
     kind: drill
