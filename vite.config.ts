@@ -81,18 +81,39 @@ function unitYaml(): Plugin {
   };
 }
 
-export default defineConfig({
-  base: "./",
-  plugins: [unitYaml()],
-  worker: { format: "es" },
-  build: {
-    target: "es2022",
-    chunkSizeWarningLimit: 700,
-    rollupOptions: {
-      output: {
-        manualChunks: (id) => (id.includes("node_modules/@codemirror") || id.includes("node_modules/@lezer") ? "codemirror" : undefined),
+function previewRootRedirect(base: string): Plugin {
+  return {
+    name: "preview-root-redirect",
+    configurePreviewServer(server) {
+      if (base === "/") return;
+      server.middlewares.use((req, res, next) => {
+        if (req.url === "/" || req.url === "/index.html") {
+          res.statusCode = 302;
+          res.setHeader("Location", base);
+          res.end();
+          return;
+        }
+        next();
+      });
+    },
+  };
+}
+
+export default defineConfig(({ command, isPreview }) => {
+  const base = command === "build" || isPreview ? "/learn-python/" : "/";
+  return {
+    base,
+    plugins: [unitYaml(), previewRootRedirect(base)],
+    worker: { format: "es" },
+    build: {
+      target: "es2022",
+      chunkSizeWarningLimit: 700,
+      rollupOptions: {
+        output: {
+          manualChunks: (id) => (id.includes("node_modules/@codemirror") || id.includes("node_modules/@lezer") ? "codemirror" : undefined),
+        },
       },
     },
-  },
-  server: { port: 5173 },
+    server: { port: 5173 },
+  };
 });

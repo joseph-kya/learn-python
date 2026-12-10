@@ -58,7 +58,7 @@ class Runner {
       };
     });
     this.ready.catch(() => {});
-    const indexURL = new URL("pyodide/", document.baseURI).href;
+    const indexURL = new URL("pyodide/", new URL(import.meta.env.BASE_URL, document.baseURI)).href;
     this.worker.postMessage({ type: "boot", indexURL });
   }
 

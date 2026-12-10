@@ -3,7 +3,7 @@
 import { chromium, type Page } from "playwright";
 
 const prefix = process.argv[2] ?? "after";
-const base = process.argv[3] ?? "http://localhost:4173/";
+const base = process.argv[3] ?? "http://localhost:4173/learn-python/";
 const out = "docs/screenshots";
 const SOLVE = 'name = input()  # read the name from the console\nprint("Hello, " + name + "!")';
 

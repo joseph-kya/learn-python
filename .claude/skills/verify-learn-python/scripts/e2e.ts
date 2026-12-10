@@ -337,7 +337,7 @@ async function main() {
     while (!(await portFree(PORT))) PORT++;
     if (args[0] === "doctor") PORT = 4317;
   }
-  BASE = `http://127.0.0.1:${PORT}/`;
+  BASE = `http://127.0.0.1:${PORT}/learn-python/`;
   if (args[0] === "doctor") {
     const p = await doctor(true);
     console.log(p.length ? "✗ " + p.join("\n✗ ") : `✓ Python reps is served at ${BASE} with Pyodide`);

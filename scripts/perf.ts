@@ -158,7 +158,7 @@ async function findFreePort(start = 4417): Promise<number> {
 }
 
 async function startServer(port: number): Promise<ChildProcess> {
-  const base = `http://127.0.0.1:${port}/`;
+  const base = `http://127.0.0.1:${port}/learn-python/`;
   const child = spawn(join(ROOT, "node_modules/.bin/vite"), ["preview", "--port", String(port), "--strictPort", "--host", "127.0.0.1"], {
     cwd: ROOT,
     stdio: ["ignore", "pipe", "pipe"],
@@ -643,7 +643,7 @@ async function main() {
   }
   const distBytes = measureDistBytes();
   const port = await findFreePort(4417);
-  const base = `http://127.0.0.1:${port}/`;
+  const base = `http://127.0.0.1:${port}/learn-python/`;
   const server = await startServer(port);
   const browser = await chromium.launch();
 
