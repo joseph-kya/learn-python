@@ -5,3 +5,9 @@ public/pyodide
 test-results
 *.tsbuildinfo
 verify-artifacts
+.env
+.env.local
+.env.*.local
+firebase-debug.log
+firestore-debug.log
+ui-debug.log

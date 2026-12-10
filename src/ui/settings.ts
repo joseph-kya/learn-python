@@ -1,7 +1,9 @@
 import { h, svg } from "../dom.ts";
 import { icons } from "../icons.ts";
 import * as store from "../store.ts";
+import { account } from "../sync/account.ts";
 import type { Settings } from "../types.ts";
+import { accountSettingsSection } from "./account.ts";
 import { confirmDialog } from "./dialog.ts";
 
 const { applySettings } = store;
@@ -22,7 +24,8 @@ function row(title: string, control: HTMLElement, note?: string): HTMLElement {
   return h("div", { class: "set-row" }, h("div", { class: "set-text" }, h("span", { class: "set-title" }, title), note ? h("span", { class: "set-note" }, note) : null), control);
 }
 
-export function settingsPage(): HTMLElement {
+export function settingsPage(cleanups: (() => void)[] = []): HTMLElement {
+  account.start();
   const s = store.progress().settings;
   const notice = h("p", { class: "notice", role: "status" });
   const set = (patch: Partial<Settings>) => {
@@ -70,6 +73,7 @@ export function settingsPage(): HTMLElement {
     { class: "settings" },
     h("a", { class: "crumb", href: "#/" }, svg(icons.back), h("span", null, "Units")),
     h("h1", { tabindex: "-1" }, "Settings"),
+    accountSettingsSection(account, cleanups),
     h(
       "section",
       { class: "set-group", "aria-labelledby": "look-h" },

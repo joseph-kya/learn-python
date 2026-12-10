@@ -1,13 +1,19 @@
 // Progress in localStorage, with export/import as a JSON file.
 import type { Exercise, ExerciseProgress, Progress, Settings } from "./types.ts";
 
+export type StoreMutation =
+  | { kind: "exercise"; id: string; updatedAt: number; immediate: boolean }
+  | { kind: "settings"; updatedAt: number }
+  | { kind: "import" }
+  | { kind: "reset" };
+
 const KEY = "learn-python:progress:v1";
 export const HINTS_AND_ATTEMPTS_FOR_SOLUTION = 3;
 
-const DEFAULT_SETTINGS: Settings = { theme: "system", fontSize: 15, homeGradient: true };
+export const DEFAULT_SETTINGS: Settings = { theme: "system", fontSize: 15, homeGradient: true };
 
 function empty(): Progress {
-  return { version: 1, exercises: {}, settings: { ...DEFAULT_SETTINGS } };
+  return { version: 1, exercises: {}, settings: { ...DEFAULT_SETTINGS }, settingsUpdatedAt: 0 };
 }
 
 function load(): Progress {
@@ -22,8 +28,14 @@ function load(): Progress {
 
 let state: Progress = load();
 const listeners = new Set<() => void>();
+const mutationListeners = new Set<(m: StoreMutation) => void>();
+const remoteListeners = new Set<(changed: { exercises: boolean; settings: boolean }) => void>();
 let dirty = false;
 let flushTimer = 0;
+
+function emitMutation(m: StoreMutation) {
+  for (const fn of mutationListeners) fn(m);
+}
 
 function writeStorage() {
   if (!dirty) return;
@@ -74,6 +86,16 @@ export function onChange(fn: () => void) {
   return () => listeners.delete(fn);
 }
 
+export function onMutation(fn: (m: StoreMutation) => void) {
+  mutationListeners.add(fn);
+  return () => mutationListeners.delete(fn);
+}
+
+export function onRemoteSync(fn: (changed: { exercises: boolean; settings: boolean }) => void) {
+  remoteListeners.add(fn);
+  return () => remoteListeners.delete(fn);
+}
+
 export function progress(): Progress {
   return state;
 }
@@ -82,18 +104,21 @@ export function get(id: string): ExerciseProgress {
   return state.exercises[id] ?? { solved: false, attempts: 0, hintsUsed: 0, updatedAt: 0 };
 }
 
-function update(id: string, patch: Partial<ExerciseProgress>, delayMs: number, notify = true) {
-  state.exercises[id] = { ...get(id), ...patch, updatedAt: Date.now() };
+function update(id: string, patch: Partial<ExerciseProgress>, delayMs: number, notify = true, immediate = false) {
+  const prev = get(id);
+  const updatedAt = Math.max(Date.now(), prev.updatedAt + 1);
+  state.exercises[id] = { ...prev, ...patch, updatedAt };
   state.last = id;
   scheduleSave(delayMs);
+  emitMutation({ kind: "exercise", id, updatedAt, immediate });
   if (notify) for (const fn of listeners) fn();
 }
 
 // Debounce keystroke saves (300 ms) so typing never blocks on JSON.stringify + localStorage.
-export const saveCode = (id: string, code: string) => update(id, { code }, 300, false);
+export const saveCode = (id: string, code: string) => update(id, { code }, 300, false, false);
 // Defer hint/check/solution writes to next macrotask (after paint); lifecycle hooks flush immediately on reload/nav.
-export const openHint = (id: string) => update(id, { hintsUsed: get(id).hintsUsed + 1 }, 0);
-export const seeSolution = (id: string, gaveUp: boolean) => update(id, { solutionSeen: true, gaveUp: get(id).gaveUp || gaveUp }, 0);
+export const openHint = (id: string) => update(id, { hintsUsed: get(id).hintsUsed + 1 }, 0, true, false);
+export const seeSolution = (id: string, gaveUp: boolean) => update(id, { solutionSeen: true, gaveUp: get(id).gaveUp || gaveUp }, 0, true, false);
 
 export function recordCheck(id: string, code: string, passed: boolean) {
   const p = get(id);
@@ -106,6 +131,8 @@ export function recordCheck(id: string, code: string, passed: boolean) {
       solvedAt: p.solvedAt ?? (passed ? Date.now() : undefined),
     },
     0,
+    true,
+    true,
   );
 }
 
@@ -116,8 +143,11 @@ export function solutionUnlocked(ex: Exercise): boolean {
 }
 
 export function setSettings(patch: Partial<Settings>) {
+  const updatedAt = Math.max(Date.now(), (state.settingsUpdatedAt ?? 0) + 1);
   state.settings = { ...state.settings, ...patch };
+  state.settingsUpdatedAt = updatedAt;
   saveSync();
+  emitMutation({ kind: "settings", updatedAt });
 }
 
 export function applySettings() {
@@ -130,9 +160,22 @@ export function applySettings() {
 
 export function resetAll() {
   const settings = state.settings;
+  const settingsUpdatedAt = state.settingsUpdatedAt ?? 0;
   state = empty();
   state.settings = settings;
+  state.settingsUpdatedAt = settingsUpdatedAt;
   saveSync();
+  emitMutation({ kind: "reset" });
+}
+
+/** Apply merged remote state to localStorage without emitting local mutation events. */
+export function applySyncedProgress(next: Progress, changed: { exercises: boolean; settings: boolean }) {
+  state = next;
+  dirty = true;
+  writeStorage();
+  if (changed.settings && typeof document !== "undefined") applySettings();
+  for (const fn of listeners) fn();
+  for (const fn of remoteListeners) fn(changed);
 }
 
 export function exportJson(): string {
@@ -165,10 +208,12 @@ export function parseProgress(data: unknown): Progress {
     exercises,
     last: typeof d.last === "string" ? d.last : undefined,
     settings: { ...DEFAULT_SETTINGS, ...(d.settings ?? {}) },
+    settingsUpdatedAt: typeof d.settingsUpdatedAt === "number" && Number.isFinite(d.settingsUpdatedAt) ? Math.max(0, Math.floor(d.settingsUpdatedAt)) : 0,
   };
 }
 
 export function importJson(text: string) {
   state = parseProgress(JSON.parse(text));
   saveSync();
+  emitMutation({ kind: "import" });
 }

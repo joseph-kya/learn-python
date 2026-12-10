@@ -13,5 +13,5 @@
     "noUnusedLocals": true,
     "skipLibCheck": true
   },
-  "include": ["src", "scripts", "vite.config.ts", ".claude/skills/verify-learn-python/scripts"]
+  "include": ["src", "scripts", "tests", "vite.config.ts", ".claude/skills/verify-learn-python/scripts"]
 }

@@ -138,4 +138,5 @@ export interface Progress {
   exercises: Record<string, ExerciseProgress>;
   last?: string; // exercise id
   settings: Settings;
+  settingsUpdatedAt?: number;
 }

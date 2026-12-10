@@ -1,0 +1,66 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validProgress(data) {
+      return data.keys().hasAll(['solved', 'attempts', 'hintsUsed', 'updatedAt'])
+        && data.keys().hasOnly([
+          'solved',
+          'attempts',
+          'hintsUsed',
+          'code',
+          'solutionSeen',
+          'gaveUp',
+          'solvedAt',
+          'updatedAt',
+          'srv'
+        ])
+        && data.solved is bool
+        && data.attempts is int && data.attempts >= 0 && data.attempts <= 100000
+        && data.hintsUsed is int && data.hintsUsed >= 0 && data.hintsUsed <= 100
+        && data.updatedAt is int && data.updatedAt >= 0
+        && (!('code' in data) || (data.code is string && data.code.size() <= 65536))
+        && (!('solutionSeen' in data) || data.solutionSeen is bool)
+        && (!('gaveUp' in data) || data.gaveUp is bool)
+        && (!('solvedAt' in data) || (data.solvedAt is int && data.solvedAt >= 0))
+        && (!('srv' in data) || data.srv is timestamp);
+    }
+
+    function validSettings(data) {
+      return data.keys().hasAll(['theme', 'fontSize', 'homeGradient', 'updatedAt'])
+        && data.keys().hasOnly([
+          'theme',
+          'fontSize',
+          'homeGradient',
+          'last',
+          'updatedAt',
+          'srv'
+        ])
+        && data.theme in ['system', 'light', 'dark']
+        && data.fontSize is int && data.fontSize >= 12 && data.fontSize <= 22
+        && data.homeGradient is bool
+        && data.updatedAt is int && data.updatedAt >= 0
+        && (!('last' in data) || (data.last is string && data.last.size() <= 64))
+        && (!('srv' in data) || data.srv is timestamp);
+    }
+
+    match /users/{uid}/progress/{exerciseId} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && exerciseId.size() > 0 && exerciseId.size() <= 64
+        && validProgress(request.resource.data);
+      allow delete: if isOwner(uid);
+    }
+
+    match /users/{uid}/meta/settings {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && validSettings(request.resource.data);
+      allow delete: if isOwner(uid);
+    }
+  }
+}

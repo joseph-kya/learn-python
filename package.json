@@ -7,6 +7,8 @@
     "postinstall": "node scripts/copy-pyodide.ts",
     "dev": "vite",
     "check": "tsc --noEmit && node scripts/check.ts",
+    "test": "node --test tests/sync-merge.test.ts",
+    "test:emulator": "firebase emulators:exec --only auth,firestore --project demo-learn-python \"node --test tests/sync-emulator.test.ts\"",
     "build": "npm run check && node scripts/copy-pyodide.ts && vite build",
     "preview": "vite preview --port 4173",
     "e2e": "node .claude/skills/verify-learn-python/scripts/e2e.ts",
@@ -14,6 +16,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "firebase-tools": "^15.39.0",
     "playwright": "1.65.2",
     "typescript": "^5.9.3",
     "vite": "^7.1.12",
@@ -27,6 +30,7 @@
     "@codemirror/state": "^6.5.2",
     "@codemirror/view": "^6.38.6",
     "@lezer/highlight": "^1.2.1",
+    "firebase": "^13.5.0",
     "marked": "^16.4.1",
     "pyodide": "0.29.5"
   }
