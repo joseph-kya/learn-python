@@ -23,11 +23,10 @@ runner.onState((s) => {
     warmed = true;
     const warm = () => {
       void getUnitMod();
-      void getExerciseMod();
+      void getExerciseMod().then(() => import("./editor.ts").then((m) => m.warmEditor()));
       for (const u of unitMetas) prefetchUnit(u.id);
     };
-    if ("requestIdleCallback" in window) requestIdleCallback(warm, { timeout: 1000 });
-    else setTimeout(warm, 50);
+    setTimeout(warm, 150);
   }
 });
 

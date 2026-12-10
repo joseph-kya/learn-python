@@ -1,8 +1,7 @@
 // The exercise page: prompt, editor, Run / Check / Hint / Reset, test ledger, hints, gated solution.
-import type { EditorView } from "@codemirror/view";
 import { KIND_LABEL, findMeta, nextMetaOf, prefetchUnit, prevMetaOf, type ExerciseMeta, type Located } from "../content.ts";
 import { h, svg } from "../dom.ts";
-import { createEditor, setDoc, staticCode } from "../editor.ts";
+import { acquireEditor, setDoc, staticCode } from "../editor.ts";
 import { icons } from "../icons.ts";
 import { md } from "../md.ts";
 import { runner } from "../py/runner.ts";
@@ -142,7 +141,7 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
       }
     });
   } else {
-  const view: EditorView = createEditor({
+  const { view, release } = acquireEditor({
     doc,
     parent: frame,
     label: isPredict ? "Your answer: the exact output" : "Your code",
@@ -154,15 +153,9 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
     },
     onPrimary: doCheck,
     onSecondary: doRun,
+    onEscape: () => checkBtn.focus(),
   });
-  // Esc leaves the editor and lands on Check.
-  view.contentDOM.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      checkBtn.focus();
-    }
-  });
-  cleanups.push(() => view.destroy());
+  cleanups.push(release);
   answer = { el: frame, get: () => view.state.doc.toString(), set: (v) => setDoc(view, v), focus: () => view.focus() };
   }
 

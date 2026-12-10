@@ -2,11 +2,11 @@
 // colours from CSS variables so light/dark follow the page.
 import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { python } from "@codemirror/lang-python";
+import { python, pythonLanguage } from "@codemirror/lang-python";
 import { HighlightStyle, bracketMatching, indentOnInput, indentUnit, syntaxHighlighting } from "@codemirror/language";
-import { Compartment, EditorState, Prec } from "@codemirror/state";
+import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers, placeholder as ph } from "@codemirror/view";
-import { tags as t } from "@lezer/highlight";
+import { highlightCode, tagHighlighter, tags as t } from "@lezer/highlight";
 
 const highlight = HighlightStyle.define([
   { tag: [t.keyword, t.controlKeyword, t.operatorKeyword, t.definitionKeyword, t.moduleKeyword], color: "var(--code-keyword)" },
@@ -15,6 +15,15 @@ const highlight = HighlightStyle.define([
   { tag: t.comment, color: "var(--code-comment)", fontStyle: "italic" },
   { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "var(--code-function)" },
   { tag: [t.standard(t.variableName), t.className], color: "var(--code-builtin)" },
+]);
+
+const staticHighlighter = tagHighlighter([
+  { tag: [t.keyword, t.controlKeyword, t.operatorKeyword, t.definitionKeyword, t.moduleKeyword], class: "tok-kw" },
+  { tag: [t.string, t.special(t.string)], class: "tok-str" },
+  { tag: [t.number, t.bool, t.null], class: "tok-num" },
+  { tag: t.comment, class: "tok-cmt" },
+  { tag: [t.function(t.variableName), t.function(t.propertyName)], class: "tok-fn" },
+  { tag: [t.standard(t.variableName), t.className], class: "tok-bi" },
 ]);
 
 const theme = EditorView.theme({
@@ -32,6 +41,10 @@ const theme = EditorView.theme({
   ".cm-scroller": { lineHeight: "1.6", overflow: "auto" },
 });
 
+const pythonExts: Extension = [indentOnInput(), bracketMatching(), closeBrackets(), python(), syntaxHighlighting(highlight)];
+const pythonKeymapExts: Extension = keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]);
+const plainKeymapExts: Extension = keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]);
+
 export interface EditorOptions {
   doc: string;
   parent: HTMLElement;
@@ -41,12 +54,12 @@ export interface EditorOptions {
   onPrimary?: () => void;
   /** Cmd/Ctrl+Shift+Enter */
   onSecondary?: () => void;
+  onEscape?: () => void;
   plain?: boolean; // a text answer, not Python
   placeholder?: string;
 }
 
 export function createEditor(o: EditorOptions): EditorView {
-  const lang = new Compartment();
   const keys = Prec.highest(
     keymap.of([
       { key: "Mod-Enter", run: () => (o.onPrimary?.(), true) },
@@ -65,8 +78,8 @@ export function createEditor(o: EditorOptions): EditorView {
         highlightActiveLine(),
         indentUnit.of("    "),
         EditorState.tabSize.of(4),
-        o.plain ? [] : [indentOnInput(), bracketMatching(), closeBrackets(), lang.of(python()), syntaxHighlighting(highlight)],
-        keymap.of([...(o.plain ? [] : closeBracketsKeymap), ...defaultKeymap, ...historyKeymap, indentWithTab]),
+        o.plain ? [] : pythonExts,
+        o.plain ? plainKeymapExts : pythonKeymapExts,
         o.placeholder ? ph(o.placeholder) : [],
         theme,
         EditorView.contentAttributes.of({
@@ -85,23 +98,236 @@ export function createEditor(o: EditorOptions): EditorView {
   return view;
 }
 
+// ---------- Pooled EditorView for instant exercise-to-exercise navigation
+
+interface PooledEditor {
+  view: EditorView;
+  modeComp: Compartment;
+  histComp: Compartment;
+  phComp: Compartment;
+  attrComp: Compartment;
+  lastPlain: boolean;
+  lastPlaceholder: string | undefined;
+  callbacks: {
+    onChange?: (doc: string) => void;
+    onPrimary?: () => void;
+    onSecondary?: () => void;
+    onEscape?: () => void;
+  };
+  suppressChange: boolean;
+  inUse: boolean;
+}
+
+let pool: PooledEditor | null = null;
+
+function modeExt(plain: boolean): Extension {
+  return plain ? [plainKeymapExts] : [lineNumbers(), pythonExts, pythonKeymapExts];
+}
+
+function contentAttrs(label: string): Extension {
+  return EditorView.contentAttributes.of({
+    "aria-label": label,
+    autocapitalize: "off",
+    autocorrect: "off",
+    spellcheck: "false",
+    enterkeyhint: "enter",
+  });
+}
+
+function ensurePool(): PooledEditor {
+  if (pool) return pool;
+  const modeComp = new Compartment();
+  const histComp = new Compartment();
+  const phComp = new Compartment();
+  const attrComp = new Compartment();
+  const callbacks: PooledEditor["callbacks"] = {};
+  const entry: PooledEditor = {
+    view: null as unknown as EditorView,
+    modeComp,
+    histComp,
+    phComp,
+    attrComp,
+    lastPlain: false,
+    lastPlaceholder: undefined,
+    callbacks,
+    suppressChange: false,
+    inUse: false,
+  };
+  const keys = Prec.highest(
+    keymap.of([
+      { key: "Mod-Enter", run: () => (entry.callbacks.onPrimary?.(), true) },
+      { key: "Mod-Shift-Enter", run: () => (entry.callbacks.onSecondary?.(), true) },
+      {
+        key: "Escape",
+        run: () => {
+          if (!entry.callbacks.onEscape) return false;
+          entry.callbacks.onEscape();
+          return true;
+        },
+      },
+    ]),
+  );
+  entry.view = new EditorView({
+    state: EditorState.create({
+      doc: "",
+      extensions: [
+        keys,
+        modeComp.of(modeExt(false)),
+        histComp.of(history()),
+        drawSelection(),
+        highlightActiveLine(),
+        indentUnit.of("    "),
+        EditorState.tabSize.of(4),
+        phComp.of([]),
+        theme,
+        attrComp.of(contentAttrs("Your code")),
+        EditorView.updateListener.of((u) => {
+          if (u.docChanged && !entry.suppressChange) entry.callbacks.onChange?.(u.state.doc.toString());
+        }),
+      ],
+    }),
+  });
+  pool = entry;
+  return entry;
+}
+
+/** Pre-construct the pooled EditorView during idle time so the first Exercise navigation is instant. */
+export function warmEditor() {
+  ensurePool();
+}
+
+/** Acquire the pooled EditorView for an exercise page, reconfiguring it in place without teardown/rebuild. */
+export function acquireEditor(o: EditorOptions): { view: EditorView; release: () => void } {
+  const p = ensurePool();
+  if (p.inUse) {
+    const view = createEditor(o);
+    return { view, release: () => view.destroy() };
+  }
+  p.inUse = true;
+  p.callbacks.onChange = o.onChange;
+  p.callbacks.onPrimary = o.onPrimary;
+  p.callbacks.onSecondary = o.onSecondary;
+  p.callbacks.onEscape = o.onEscape;
+  p.suppressChange = true;
+  const plain = !!o.plain;
+  const effects = [p.histComp.reconfigure(history()), p.attrComp.reconfigure(contentAttrs(o.label))];
+  if (plain !== p.lastPlain) {
+    p.lastPlain = plain;
+    effects.push(p.modeComp.reconfigure(modeExt(plain)));
+  }
+  if (o.placeholder !== p.lastPlaceholder) {
+    p.lastPlaceholder = o.placeholder;
+    effects.push(p.phComp.reconfigure(o.placeholder ? ph(o.placeholder) : []));
+  }
+  o.parent.append(p.view.dom);
+  p.view.dispatch({
+    changes: { from: 0, to: p.view.state.doc.length, insert: o.doc },
+    selection: { anchor: 0 },
+    effects,
+  });
+  p.suppressChange = false;
+  return {
+    view: p.view,
+    release: () => {
+      p.inUse = false;
+      p.callbacks.onChange = undefined;
+      p.callbacks.onPrimary = undefined;
+      p.callbacks.onSecondary = undefined;
+      p.callbacks.onEscape = undefined;
+      p.view.dom.remove();
+    },
+  };
+}
+
 export function setDoc(view: EditorView, doc: string) {
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc } });
 }
 
-/** Read-only highlighted code (examples' companions, solutions). */
-export function staticCode(code: string, parent: HTMLElement, label: string, lang: "python" | "text" = "python"): EditorView {
-  return new EditorView({
-    parent,
-    state: EditorState.create({
-      doc: code.replace(/\n$/, ""),
-      extensions: [
-        EditorState.readOnly.of(true),
-        EditorView.editable.of(false),
-        lang === "python" ? [python(), syntaxHighlighting(highlight)] : [],
-        theme,
-        EditorView.contentAttributes.of({ "aria-label": label }),
-      ],
-    }),
-  });
+export interface StaticCodeHandle {
+  destroy(): void;
+}
+
+/** Lightweight syntax-highlighted code block using Lezer without constructing a full EditorView. */
+export function staticCode(
+  code: string,
+  parent: HTMLElement,
+  label: string,
+  lang: "python" | "text" = "python",
+  withLineNumbers = false,
+): StaticCodeHandle {
+  const src = code.replace(/\n$/, "");
+  const root = document.createElement("div");
+  root.className = "cm-editor cm-static";
+  const scroller = document.createElement("div");
+  scroller.className = "cm-scroller";
+
+  const lines = src.split("\n");
+  if (withLineNumbers) {
+    const gutters = document.createElement("div");
+    gutters.className = "cm-gutters";
+    gutters.setAttribute("aria-hidden", "true");
+    const ln = document.createElement("div");
+    ln.className = "cm-gutter cm-lineNumbers";
+    const frag = document.createDocumentFragment();
+    for (let i = 1; i <= lines.length; i++) {
+      const el = document.createElement("div");
+      el.className = "cm-gutterElement";
+      el.textContent = String(i);
+      frag.appendChild(el);
+    }
+    ln.appendChild(frag);
+    gutters.appendChild(ln);
+    scroller.appendChild(gutters);
+  }
+
+  const content = document.createElement("div");
+  content.className = "cm-content";
+  content.setAttribute("aria-label", label);
+  if (withLineNumbers) content.tabIndex = 0;
+
+  if (lang === "python") {
+    const tree = pythonLanguage.parser.parse(src);
+    const frag = document.createDocumentFragment();
+    let lineEl = document.createElement("div");
+    lineEl.className = "cm-line";
+    highlightCode(
+      src,
+      tree,
+      staticHighlighter,
+      (text, cls) => {
+        if (cls) {
+          const sp = document.createElement("span");
+          sp.className = cls;
+          sp.textContent = text;
+          lineEl.appendChild(sp);
+        } else {
+          lineEl.appendChild(document.createTextNode(text));
+        }
+      },
+      () => {
+        if (!lineEl.firstChild) lineEl.appendChild(document.createElement("br"));
+        frag.appendChild(lineEl);
+        lineEl = document.createElement("div");
+        lineEl.className = "cm-line";
+      },
+    );
+    if (!lineEl.firstChild) lineEl.appendChild(document.createElement("br"));
+    frag.appendChild(lineEl);
+    content.appendChild(frag);
+  } else {
+    const frag = document.createDocumentFragment();
+    for (const line of lines) {
+      const lineEl = document.createElement("div");
+      lineEl.className = "cm-line";
+      if (line) lineEl.textContent = line;
+      else lineEl.appendChild(document.createElement("br"));
+      frag.appendChild(lineEl);
+    }
+    content.appendChild(frag);
+  }
+
+  scroller.appendChild(content);
+  root.appendChild(scroller);
+  parent.appendChild(root);
+  return { destroy: () => root.remove() };
 }

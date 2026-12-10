@@ -946,6 +946,46 @@ body[data-page="e"] .topbar-inner {
 .editor-frame .cm-scroller {
   overflow: auto;
 }
+.cm-static {
+  color: var(--ink);
+  font-size: var(--code-size);
+  background: transparent;
+}
+.cm-static .cm-scroller {
+  display: flex;
+  align-items: flex-start;
+  line-height: 1.6;
+  overflow: auto;
+}
+.cm-static .cm-gutters {
+  display: flex;
+  background: transparent;
+  color: var(--faint);
+  font-family: var(--mono);
+  padding: 12px 0;
+  user-select: none;
+}
+.cm-static .cm-lineNumbers .cm-gutterElement {
+  padding: 0 12px 0 20px;
+  min-width: 2.4em;
+  text-align: right;
+}
+.cm-static .cm-content {
+  font-family: var(--mono);
+  padding: 12px 4px;
+  white-space: pre;
+  min-width: 0;
+  flex: 1;
+}
+.cm-static .cm-line {
+  padding: 0 6px;
+}
+.tok-kw { color: var(--code-keyword); }
+.tok-str { color: var(--code-string); }
+.tok-num { color: var(--code-number); }
+.tok-cmt { color: var(--code-comment); font-style: italic; }
+.tok-fn { color: var(--code-function); }
+.tok-bi { color: var(--code-builtin); }
 .stdin-wrap {
   border-top: 1px solid var(--hairline);
   padding: var(--s3) var(--s5) var(--s4);
