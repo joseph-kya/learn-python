@@ -1,15 +1,20 @@
-// All units in course order, plus lookups. Units are compiled from content/*.yaml at build time.
+// All units in course order, plus lazy per-unit loaders and lightweight manifest lookups.
+import manifest, { type ExerciseMeta, type UnitMeta } from "virtual:unit-manifest";
 import type { Exercise, Unit } from "./types.ts";
-import u1 from "../content/u1.yaml";
-import u2 from "../content/u2.yaml";
-import u3 from "../content/u3.yaml";
-import u4 from "../content/u4.yaml";
-import u5a from "../content/u5a.yaml";
-import u5b from "../content/u5b.yaml";
-import u5c from "../content/u5c.yaml";
-import u9 from "../content/u9.yaml";
 
-export const units: Unit[] = [u1, u2, u3, u4, u5a, u5b, u5c, u9];
+export type { ExerciseMeta, UnitMeta };
+export const unitMetas: UnitMeta[] = manifest;
+
+const UNIT_LOADERS: Record<string, () => Promise<{ default: Unit }>> = {
+  u1: () => import("../content/u1.yaml"),
+  u2: () => import("../content/u2.yaml"),
+  u3: () => import("../content/u3.yaml"),
+  u4: () => import("../content/u4.yaml"),
+  u5a: () => import("../content/u5a.yaml"),
+  u5b: () => import("../content/u5b.yaml"),
+  u5c: () => import("../content/u5c.yaml"),
+  u9: () => import("../content/u9.yaml"),
+};
 
 export const GROUPS: { key: string; title: string; test: (e: Exercise) => boolean }[] = [
   { key: "drill", title: "Drills", test: (e) => e.kind === "drill" && !e.combined },
@@ -19,9 +24,23 @@ export const GROUPS: { key: string; title: string; test: (e: Exercise) => boolea
   { key: "combined", title: "Combined", test: (e) => !!e.combined },
 ];
 
+const orderedCache = new WeakMap<Unit, Exercise[]>();
+
 /** Exercises in the order the unit page lists them: grouped by kind, easier first within a group. */
 export function ordered(unit: Unit): Exercise[] {
-  return GROUPS.flatMap((g) => unit.exercises.filter(g.test).sort((a, b) => a.difficulty - b.difficulty));
+  let list = orderedCache.get(unit);
+  if (!list) {
+    list = GROUPS.flatMap((g) => unit.exercises.filter(g.test).sort((a, b) => a.difficulty - b.difficulty));
+    orderedCache.set(unit, list);
+  }
+  return list;
+}
+
+export interface LocatedMeta {
+  unit: UnitMeta;
+  exercise: ExerciseMeta;
+  index: number;
+  flatIndex: number;
 }
 
 export interface Located {
@@ -31,30 +50,64 @@ export interface Located {
   list: Exercise[];
 }
 
-const index = new Map<string, Located>();
-for (const unit of units) {
+const flatExercises: LocatedMeta[] = [];
+const metaIndex = new Map<string, LocatedMeta>();
+for (const unit of unitMetas) {
+  unit.exercises.forEach((exercise, i) => {
+    const loc: LocatedMeta = { unit, exercise, index: i, flatIndex: flatExercises.length };
+    flatExercises.push(loc);
+    metaIndex.set(exercise.id, loc);
+  });
+}
+
+export const findMeta = (id: string) => metaIndex.get(id);
+export const nextMetaOf = (id: string): ExerciseMeta | undefined => {
+  const at = metaIndex.get(id);
+  return at ? flatExercises[at.flatIndex + 1]?.exercise : undefined;
+};
+export const prevMetaOf = (id: string): ExerciseMeta | undefined => {
+  const at = metaIndex.get(id);
+  return at && at.flatIndex > 0 ? flatExercises[at.flatIndex - 1]?.exercise : undefined;
+};
+
+const unitCache = new Map<string, Unit>();
+const unitPromises = new Map<string, Promise<Unit | undefined>>();
+
+export function getCachedUnit(id: string): Unit | undefined {
+  return unitCache.get(id);
+}
+
+export function loadUnit(id: string): Promise<Unit | undefined> {
+  const cached = unitCache.get(id);
+  if (cached) return Promise.resolve(cached);
+  let p = unitPromises.get(id);
+  if (!p) {
+    const loader = UNIT_LOADERS[id];
+    if (!loader) return Promise.resolve(undefined);
+    p = loader().then((m) => {
+      unitCache.set(id, m.default);
+      return m.default;
+    });
+    unitPromises.set(id, p);
+  }
+  return p;
+}
+
+export function prefetchUnit(id: string) {
+  if (!unitCache.has(id) && !unitPromises.has(id) && UNIT_LOADERS[id]) {
+    void loadUnit(id);
+  }
+}
+
+export async function loadExercise(id: string): Promise<Located | undefined> {
+  const meta = metaIndex.get(id);
+  if (!meta) return undefined;
+  const unit = await loadUnit(meta.unit.id);
+  if (!unit) return undefined;
   const list = ordered(unit);
-  list.forEach((exercise, i) => index.set(exercise.id, { unit, exercise, index: i, list }));
-}
-
-export const find = (id: string) => index.get(id);
-export const unitById = (id: string) => units.find((u) => u.id === id);
-
-/** The exercise after `id`: next in the unit, then the next unit's first. */
-export function nextOf(id: string): Exercise | undefined {
-  const at = index.get(id);
-  if (!at) return undefined;
-  if (at.index + 1 < at.list.length) return at.list[at.index + 1];
-  const u = units[units.indexOf(at.unit) + 1];
-  return u ? ordered(u)[0] : undefined;
-}
-
-export function prevOf(id: string): Exercise | undefined {
-  const at = index.get(id);
-  if (!at) return undefined;
-  if (at.index > 0) return at.list[at.index - 1];
-  const u = units[units.indexOf(at.unit) - 1];
-  return u ? ordered(u).at(-1) : undefined;
+  const index = list.findIndex((e) => e.id === id);
+  if (index < 0) return undefined;
+  return { unit, exercise: list[index], index, list };
 }
 
 export const KIND_LABEL: Record<Exercise["kind"], string> = {

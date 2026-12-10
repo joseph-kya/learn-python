@@ -1,22 +1,35 @@
-import { find, ordered, units } from "../content.ts";
+import { findMeta, unitMetas } from "../content.ts";
 import { h, svg } from "../dom.ts";
 import { icons } from "../icons.ts";
 import * as store from "../store.ts";
 import { solvedCount, strip } from "./common.ts";
 
-export function homePage(cleanups: (() => void)[]): HTMLElement {
-  const total = units.reduce((n, u) => n + u.exercises.length, 0);
-  const solved = units.reduce((n, u) => n + solvedCount(u), 0);
+export function homePage(cleanups: (() => void)[], prefetch?: (href: string) => void): HTMLElement {
+  const total = unitMetas.reduce((n, u) => n + u.exercises.length, 0);
+  const solved = unitMetas.reduce((n, u) => n + solvedCount(u), 0);
   const last = store.progress().last;
-  const at = last ? find(last) : undefined;
-  const firstOpen = units.flatMap(ordered).find((e) => !store.get(e.id).solved);
+  const at = last ? findMeta(last) : undefined;
+  let firstOpenId: string | undefined;
+  for (const u of unitMetas) {
+    const found = u.exercises.find((e) => !store.get(e.id).solved);
+    if (found) {
+      firstOpenId = found.id;
+      break;
+    }
+  }
   const mesh = store.progress().settings.homeGradient;
 
-  const target = at ?? (firstOpen ? find(firstOpen.id) : undefined);
+  const target = at ?? (firstOpenId ? findMeta(firstOpenId) : undefined);
+  const contHref = target ? `#/e/${target.exercise.id}` : "";
   const cont = target
     ? h(
         "a",
-        { class: "continue", href: `#/e/${target.exercise.id}` },
+        {
+          class: "continue",
+          href: contHref,
+          onpointerenter: prefetch ? () => prefetch(contHref) : undefined,
+          onfocus: prefetch ? () => prefetch(contHref) : undefined,
+        },
         h("span", { class: "continue-text" }, h("small", null, at ? `Continue in unit ${target.unit.number}` : "Start with unit 1"), h("strong", null, target.exercise.title)),
         h("span", { class: "btn primary" }, at ? "Continue" : "Start", h("kbd", null, "↵")),
       )
@@ -53,16 +66,22 @@ export function homePage(cleanups: (() => void)[]): HTMLElement {
       h(
         "ol",
         { class: "units" },
-        units.map((u) => {
+        unitMetas.map((u) => {
           const done = solvedCount(u);
+          const href = `#/u/${u.id}`;
           return h(
             "li",
             null,
             h(
               "a",
-              { class: `unit-row${done === u.exercises.length ? " is-done" : ""}`, href: `#/u/${u.id}` },
+              {
+                class: `unit-row${done === u.exercises.length ? " is-done" : ""}`,
+                href,
+                onpointerenter: prefetch ? () => prefetch(href) : undefined,
+                onfocus: prefetch ? () => prefetch(href) : undefined,
+              },
               h("span", { class: "unit-num", "aria-hidden": "true" }, u.number),
-              h("span", { class: "unit-main" }, h("span", { class: "unit-title" }, h("span", { class: "visually-hidden" }, `Unit ${u.number}: `), u.title), strip(ordered(u))),
+              h("span", { class: "unit-main" }, h("span", { class: "unit-title" }, h("span", { class: "visually-hidden" }, `Unit ${u.number}: `), u.title), strip(u.exercises)),
               h("span", { class: "unit-count" }, `${done} / ${u.exercises.length}`),
               h("span", { class: "chev" }, svg(icons.chevron)),
             ),

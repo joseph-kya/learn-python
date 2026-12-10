@@ -1,6 +1,6 @@
 // The exercise page: prompt, editor, Run / Check / Hint / Reset, test ledger, hints, gated solution.
 import type { EditorView } from "@codemirror/view";
-import { KIND_LABEL, find, nextOf, prevOf } from "../content.ts";
+import { KIND_LABEL, findMeta, nextMetaOf, prefetchUnit, prevMetaOf, type ExerciseMeta, type Located } from "../content.ts";
 import { h, svg } from "../dom.ts";
 import { createEditor, setDoc, staticCode } from "../editor.ts";
 import { icons } from "../icons.ts";
@@ -22,8 +22,7 @@ function sampleStdin(ex: Exercise): string | undefined {
   return t && t.kind === "io" ? t.stdin : ex.tests.some((t) => "stdin" in t && t.stdin) ? "" : undefined;
 }
 
-export function exercisePage(id: string, cleanups: (() => void)[]): HTMLElement {
-  const at = find(id);
+export function exercisePage(at: Located | undefined, cleanups: (() => void)[]): HTMLElement {
   if (!at) return h("div", { class: "narrow" }, h("h1", { tabindex: "-1" }, "Exercise not found"), h("p", null, h("a", { href: "#/" }, "All units")));
   const { unit, exercise: ex, index, list } = at;
   const isPredict = ex.kind === "predict-output";
@@ -33,8 +32,12 @@ export function exercisePage(id: string, cleanups: (() => void)[]): HTMLElement 
   const firstIo = ex.tests.find((t) => t.kind === "io");
   const runPre = firstIo?.kind === "io" ? firstIo.pre ?? "" : "";
   const runPost = firstIo?.kind === "io" ? firstIo.post ?? "" : "";
-  const prev = prevOf(ex.id);
-  const next = nextOf(ex.id);
+  const prev = prevMetaOf(ex.id);
+  const next = nextMetaOf(ex.id);
+  if (next) {
+    const nextLoc = findMeta(next.id);
+    if (nextLoc && nextLoc.unit.id !== unit.id) prefetchUnit(nextLoc.unit.id);
+  }
   const saved = store.get(ex.id);
 
   // ---------- state
@@ -288,7 +291,7 @@ export function exercisePage(id: string, cleanups: (() => void)[]): HTMLElement 
     cleanups.push(() => v.destroy());
   }
 
-  const navBtn = (to: Exercise | undefined, dir: "prev" | "next") =>
+  const navBtn = (to: ExerciseMeta | undefined, dir: "prev" | "next") =>
     to
       ? h("a", { class: "icon-btn", href: `#/e/${to.id}`, "aria-label": dir === "prev" ? `Previous: ${to.title}` : `Next: ${to.title}`, title: dir === "prev" ? "Previous (P)" : "Next (N)" }, svg(icons[dir]))
       : h("span", { class: "icon-btn is-off", "aria-hidden": "true" }, svg(icons[dir]));

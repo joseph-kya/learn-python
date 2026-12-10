@@ -1,4 +1,4 @@
-import { GROUPS, ordered, unitById } from "../content.ts";
+import { GROUPS, ordered } from "../content.ts";
 import { h, svg } from "../dom.ts";
 import { createEditor } from "../editor.ts";
 import { icons } from "../icons.ts";
@@ -40,11 +40,11 @@ function exampleBlock(ex: Example, i: number, cleanups: (() => void)[]): HTMLEle
   );
 }
 
-export function unitPage(id: string, cleanups: (() => void)[]): HTMLElement {
-  const unit = unitById(id) as Unit | undefined;
+export function unitPage(unit: Unit | undefined, cleanups: (() => void)[], prefetch?: (href: string) => void): HTMLElement {
   if (!unit) return h("div", { class: "unit-page" }, h("h1", { tabindex: "-1" }, "Unit not found"), h("p", null, h("a", { href: "#/" }, "All units")));
   const list = ordered(unit);
   const firstOpen = list.find((e) => !store.get(e.id).solved) ?? list[0];
+  if (prefetch) prefetch(`#/e/${firstOpen.id}`);
 
   const done = solvedCount(unit);
   return h(

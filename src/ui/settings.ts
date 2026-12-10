@@ -4,13 +4,7 @@ import * as store from "../store.ts";
 import type { Settings } from "../types.ts";
 import { confirmDialog } from "./dialog.ts";
 
-export function applySettings() {
-  const s = store.progress().settings;
-  const root = document.documentElement;
-  if (s.theme === "system") delete root.dataset.theme;
-  else root.dataset.theme = s.theme;
-  root.style.setProperty("--code-size", `${s.fontSize}px`);
-}
+const { applySettings } = store;
 
 /** A pill segmented control. */
 function segmented<T extends string>(label: string, options: [T, string][], value: T, onPick: (v: T) => void): HTMLElement {

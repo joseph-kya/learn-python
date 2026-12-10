@@ -82,6 +82,14 @@ export function setSettings(patch: Partial<Settings>) {
   save();
 }
 
+export function applySettings() {
+  const s = state.settings;
+  const root = document.documentElement;
+  if (s.theme === "system") delete root.dataset.theme;
+  else root.dataset.theme = s.theme;
+  root.style.setProperty("--code-size", `${s.fontSize}px`);
+}
+
 export function resetAll() {
   const settings = state.settings;
   state = empty();
