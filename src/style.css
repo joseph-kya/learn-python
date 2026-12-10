@@ -1133,3 +1133,129 @@ dialog[open] {
     transform: none;
   }
 }
+
+/* ---------- exam-style questions ---------- */
+
+.quiz-frame {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 6px 16px 16px;
+}
+.quiz {
+  display: grid;
+  gap: 4px;
+}
+.part {
+  border: 0;
+  margin: 0;
+  padding: 14px 0 6px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.part + .part {
+  border-top: 1px solid var(--line);
+}
+.part legend,
+.part > label {
+  padding: 0;
+  font-weight: 560;
+  line-height: 1.45;
+}
+.part legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 8px;
+}
+.part legend small {
+  font-weight: 400;
+  color: var(--muted);
+}
+.part-letter {
+  font: 600 13px var(--mono);
+  color: var(--muted);
+}
+.part code,
+.option code,
+.quiz-solution code {
+  font-size: 0.88em;
+  background: var(--sunken);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+.options {
+  display: grid;
+  gap: 2px;
+  clear: both;
+}
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 10px;
+  border-radius: var(--radius-small);
+  cursor: pointer;
+  line-height: 1.45;
+}
+.option:hover {
+  background: var(--sunken);
+}
+.option input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+.part select,
+.part input[type="text"],
+.part textarea {
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  min-height: 44px;
+  padding: 8px 10px;
+  width: 100%;
+  max-width: 420px;
+}
+.part textarea.mono {
+  font-family: var(--mono);
+  font-size: var(--code-size);
+  max-width: none;
+  resize: vertical;
+}
+.part select:focus,
+.part input:focus,
+.part textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+.quiz-solution {
+  list-style: none;
+  margin: 0;
+  padding: 10px 14px;
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+}
+.quiz-solution code.pre {
+  white-space: pre-wrap;
+}
+.explain-body {
+  padding: 4px 14px 12px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+.setup-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.setup-note code {
+  font-size: 12.5px;
+}

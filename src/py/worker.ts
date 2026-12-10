@@ -2,12 +2,14 @@
 import harnessSource from "../harness/harness.py?raw";
 
 type Job =
-  | { id: number; type: "run"; code: string; stdin: string }
+  | { id: number; type: "run"; code: string; stdin: string; pre: string; post: string }
   | { id: number; type: "check"; exercise: string; submission: string }
-  | { id: number; type: "expected"; exercise: string };
+  | { id: number; type: "expected"; exercise: string }
+  | { id: number; type: "answers"; exercise: string };
 
 interface Harness {
-  run(code: string, stdin: string): string;
+  run(code: string, stdin: string, pre: string, post: string): string;
+  answers(exercise: string): string;
   check(exercise: string, submission: string): string;
   expected_output(exercise: string): string;
 }
@@ -33,8 +35,9 @@ self.onmessage = (e: MessageEvent) => {
   const started = performance.now();
   try {
     let out: string;
-    if (job.type === "run") out = harness!.run(job.code, job.stdin);
+    if (job.type === "run") out = harness!.run(job.code, job.stdin, job.pre, job.post);
     else if (job.type === "check") out = harness!.check(job.exercise, job.submission);
+    else if (job.type === "answers") out = harness!.answers(job.exercise);
     else out = JSON.stringify(harness!.expected_output(job.exercise));
     postMessage({ type: "done", id: job.id, result: JSON.parse(out), ms: performance.now() - started });
   } catch (err) {

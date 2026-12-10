@@ -28,11 +28,12 @@ for (const r of report) {
     problems.push(`${r.id}: solution fails\n${f}`);
   }
   if (r.starter.passed) problems.push(`${r.id}: starter already passes every test`);
+  if (r.starter.timedOut) console.log(`  (${r.id}: starter runs into the time limit, as intended for an endless-loop bug)`);
 }
 
 for (const u of units) {
   const c = (k: string) => u.exercises.filter((e) => e.kind === k).length;
-  console.log(`${u.id.padEnd(4)} ${String(u.exercises.length).padStart(3)} exercises  (drill ${u.exercises.filter((e) => e.kind === "drill" && !e.combined).length}, predict ${c("predict-output")}, fix ${c("fix-the-bug")}; combined ${u.exercises.filter((e) => e.combined).length})`);
+  console.log(`${u.id.padEnd(4)} ${String(u.exercises.length).padStart(3)} exercises  (drill ${u.exercises.filter((e) => e.kind === "drill" && !e.combined).length}, predict ${c("predict-output")}, fix ${c("fix-the-bug")}; combined ${u.exercises.filter((e) => e.combined).length}, quiz ${c("quiz")})`);
 }
 console.log(`total ${exercises.length} exercises, ${exercises.reduce((n, e) => n + e.tests.length, 0)} tests, ${Date.now() - started} ms`);
 

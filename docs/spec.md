@@ -27,7 +27,7 @@ Unit     { id, number, title, vaultRef, summary, examples: Example[], exercises:
 Example  { title, code, note? }
 Exercise {
   id: string            // "u4-ex07", stable forever (progress keys on it)
-  kind: "drill" | "predict-output" | "fix-the-bug" | "mini-project"
+  kind: "drill" | "predict-output" | "fix-the-bug" | "mini-project" | "quiz"
   difficulty: 1 | 2 | 3
   prompt: string        // markdown
   starter: string
@@ -37,10 +37,13 @@ Exercise {
   concepts: string[]    // e.g. ["for", "range"], for review and coverage
 }
 Test = { kind: "call", expr: string, expect: unknown, msg: string }        // call a function
-     | { kind: "io", stdin: string, stdout: string, msg: string }           // CodeRunner style, exact output
+     | { kind: "io", stdin: string, stdout: string, msg: string,
+         pre?: string, post?: string }  // CodeRunner style, exact output; pre = preset variables (Test column), post = e.g. print(new_numbers)
      | { kind: "assert", code: string, msg: string }                         // free-form checks (classes, mutation)
      | { kind: "uses", require?: string[], forbid?: string[], msg: string }  // AST check: "match", "if", "while", "import math" …
 ```
+`quiz` exercises (VO exam theory formats) have no tests but `parts: QuizPart[]`: `choice` (one, or `multi` = select all that apply), `blank` (free text or dropdown `options`, several accepted answers) and `output` (the console output of a statement, computed by running the exercise's code, so it cannot be wrong). An optional `explain` is shown after solving. `call` tests take `expect` as a Python literal string (so `9` and `9.0`, lists and tuples stay distinct).
+
 `predict-output` exercises compare the learner's typed answer with the real output of `solution`. The `io` kind matters: the UE grades in CodeRunner on exact stdout, so the site should train that habit.
 
 ## Build-time check
@@ -50,53 +53,65 @@ Test = { kind: "call", expr: string, expect: unknown, msg: string }        // ca
 About 60 % drills (one concept, 3–8 lines), 15 % predict-output, 15 % fix-the-bug, then 1–3 harder tasks that combine the unit with earlier ones. Difficulty rises within the unit. Mini projects start at chapter 7 (classes): multi-step tasks with several test groups, robotics/AI flavour, e.g. a grid robot that follows commands, a sensor-reading filter, an occupancy-grid class, a battery/state class with invariants, a tiny perceptron with lists, a line-following state machine, grayscale image steps that are **not** the merit-point riddles.
 
 ## Exercise style guide
-Exercises should read like the UE task sheets and the exam programming tasks, so practice transfers straight to the exam. The rules below come from `vault:materials/exercises/Task Sheet 00–04 …pdf`, the class snippets, and `vault:exercises/Task Sheets 1–2 – Exam Theory.md`. That note summarises the 17 Moodle task-sheet questions and the exam 1 format. The Moodle sample exams are not in the vault, so this guide is based on those sources only. When a sample exam is saved to the vault, check the guide against it.
+Exercises should read like the UE task sheets and the VO exams, so practice transfers straight to the exam. The rules below come from the Moodle task-sheet questions (`vault:exercises/Task Sheet 01–06 – questions.md`), three VO example exams (`vault:exercises/Example Exam 2025-07-09 / 2025-10-16 / 2026-02-03 – questions.md`), the class snippets, and `vault:exercises/Task Sheets 1–2 – Exam Theory.md`. Those files are copies of graded material: read them for **form**, never reuse their wording, stories, numbers or messages.
 
-**Format the site copies.** In both the UE and the exam, answers go into Moodle **CodeRunner**. You write a whole program, Moodle runs it on several hidden inputs and compares stdout **character by character**. The VO exam adds theory questions ("it must be clear from the answer that the topic is sufficiently mastered"). The site uses the same set-up: an editor, hidden test inputs and exact output.
+**Two exam formats the site copies.**
+- **UE (task sheets and UE tests):** every question is a CodeRunner program. You get a short prompt, sometimes a preloaded first line, and a table of examples; Moodle runs hidden tests and compares stdout.
+- **VO exam (100 min, ~7–11 questions, ~100 points):** a mix of CodeRunner programs (about half the points: input loops, small classes, list-building functions) and theory questions in Moodle quiz formats: *select all that apply*, *dropdown gaps* in a sentence, *type the value / console output* of given statements, *assign a type or term to each item*, and occasional free-text explanations ("explain the difference between a compiler and an interpreter").
 
-**How a task is posed**
-- One short paragraph in plain English, second person or imperative: "Write a program that reads two integers and prints …". It names the input in order, says what to compute, and gives the **exact output text**.
-- Always one or two **worked examples** as an input/output table:
+**How a programming task is posed**
+- One short paragraph in plain English, imperative or second person: "Write a program that reads …", "Write a for-loop that …". It names the inputs in order, what to compute, and gives the **exact output text**.
+- Always a table of worked examples. Three table shapes occur, and the site uses all three:
 
-  | Input | Output |
-  | --- | --- |
-  | `290` | `100 Euro: 2`<br>`50 Euro: 1`<br>`20 Euro: 2` |
-
-- Every message is spelled out in full, punctuation included (`Input is invalid!`, `The three sides form a right triangle!`). Output strings often end in `!` or `?` and often mix fixed text with a value: `f"Value of variable {number} is odd!"`, `print("Is it hot?", is_hot)`.
-- Wording is precise, and the precision is part of the test: "subtract num1 **from** 3·num2", "inclusive", "quotient without remainder", "cut off the decimals". The site keeps these phrasings in some tasks on purpose.
-- Construct rules appear in the prompt, e.g. "The use of the match statement is necessary." The site enforces them with a `uses` test, so a correct output built with `if` still fails that check, as in Moodle.
-- Variable names come from the task (`num1`, `num2`, `first_variable`, `money`, `age`, `is_cold`), in snake_case.
-- Sometimes the starter code is given and you only fill in a part (e.g. variables already set, "print the results").
+  | Shape | When | Example (original) |
+  | --- | --- | --- |
+  | `Input \| Result` | program reads stdin | `290` → `100 Euro: 2` … |
+  | `Test \| Input \| Result` | variables are **preset by the test** ("`numbers` is already defined in the test cases, do not read it") and the result variable "is printed automatically" | `readings = [4, 9, 1]` + input `1` → `[9, 1]` |
+  | `Test \| Result` | functions and classes (from ch. 6): the test calls `print(f(…))` | `print(clamp(12, 0, 10))` → `10` |
+- The prompt often states the type of each value ("int variables `num1` and `num2` and the float variable `num3`") and the **construct to use** ("Use the match statement", "Write a while-loop", "Use list slicing").
+- **Construct rules** are explicit and enforced: "The use of the match statement is necessary, we do not allow other branching structures", "Do not use loops (for or while)", "Do not use loops outside of list comprehension", "Do not use `reverse()` or `reversed()`", "You must use one list comprehension only", "Do not check the index using if or len() — catch the exception". The site enforces them with `uses` tests (`require` / `forbid`, AST-based, so a `for` inside a comprehension does not count as a loop).
+- **Preloaded first line:** the answer box often starts with the read and a comment, e.g. `n = int(input()) # Read the value of n from the console`, or a comment like `# numbers is read from the input (no need to write anything here)`. The site's `starter` does the same.
+- Every message is spelled out in full, punctuation included: `Input is invalid!`, `Invalid input!`, `Empty list!`, `Index out of range!`, `Error: Unequal lengths!`, `Character not found.`. Fixed text often mixes with values: `"<n> occurs <k> time(s)"`, `"You entered <n> numbers …"`. Error and edge cases are part of nearly every task.
+- Wording is precise and the precision is tested: "subtract num1 **from** …", "inclusive", "quotient without/with remainder", "cut off the decimals", "start (inclusive index), end (exclusive index)", "in ascending order", "from 9 to 0".
+- Variable names come from the task (`num1`, `first_variable`, `random_index`, `new_numbers`, `flipped_list`, `day_of_week`), snake_case.
+- Notes and tips are added under the prompt ("Tip: use the operators // and %", "Hint: iterate with a step of 2", "Note: assume n > 0"). The site keeps such notes short and puts real help into the hints.
 
 **Input/output conventions**
-- Input comes from `input()`, one value per line, in the stated order. Convert explicitly: `int(input())`, `float(input())`, booleans via `bool(int(input()))` (0/1).
-- **No prompt text** in `input()` unless the expected output shows it. The class snippets use prompts (`input("Enter a number: ")`); the graded tasks don't. Each prompt says which applies.
-- Number type matters in output: `9.0` vs `9`; `/` and `math.pow` give floats. The prompt says which one is expected, or the example shows it.
-- No extra or debug prints. Several results go on separate lines, in the given order.
-- For loops and lists, the expected output is often `print(i, j)` pairs, a printed list (`[1, 2, 3]`), or a `" ".join(...)` sentence.
+- Input comes from `input()`, one value per line, in the stated order. Convert explicitly: `int(input())`, `float(input())`, booleans via `bool(int(input()))` (0/1) or by comparing the text (`input() == "True"`).
+- **Lists come in on one line**, separated by `", "` (comma and space) and read with `input().split(", ")`; an **empty line** means an empty list. Space-separated lines use `split()`.
+- **Input loops end on an empty line** (`while (line := input()) != "":`), a common exam task.
+- **No prompt text** in `input()` unless the expected output shows it. When it does, the prompt appears in the output without the typed value (`Enter a number: 2*4711 = 9422`).
+- Number type matters in output: `9.0` vs `9`; `/` and `math.pow` give floats.
+- **Comparison is exact per character, except trailing spaces on a line** ("Do not worry about the space after the last number"). The site's checker ignores trailing whitespace at line ends and trailing empty lines, nothing else. The diff still shows them as `·` so the learner sees them.
+- No extra or debug prints. Several results go on separate lines, in the given order. Lists and tuples are printed with `print(the_list)` (`[1, 2, 3]`, `(1, 2, 3)`, `(100,)`).
 
 **Question types (map to `kind`)**
 | Type in the UE / exam | Site `kind` | Example shape (original, not from the course) |
 | --- | --- | --- |
 | Read values → calculate → print several results | drill (`io`) | read 3 numbers, print sum, integer quotient, remainder, power |
 | Classify an input into ranges or categories, invalid case last | drill (`io`) | battery level 0–100 → `Low`/`Medium`/`Full`, else `Input is invalid!` |
-| Choose by value with `match`, often with "match required" | drill (`io` + `uses`) | robot command `"F"`, `"B"`, `"L"`, `"R"` → action text, `case _` → error |
-| Split an amount greedily with `//` and `%` | drill (`io`) | seconds → hours, minutes, seconds; skip zero lines |
-| Check a geometric/logic condition, most specific case first | drill (`io`) | three angles → triangle type |
-| Booleans and logic operators, print `Question? True/False` lines | drill (`io`) | sensor flags → `Is the path clear? False` |
-| What does this code print? (class-slide style snippets with `zip`, `enumerate`, `while` over a string, aliasing) | predict-output | given snippet → type the exact output |
-| Code that almost works (wrong type cast, `x == 1 or 2`, `<` vs `<=`, wrong `elif` order, prompt text in output) | fix-the-bug | make it pass the tests |
+| Choose by value with `match`, "match required" | drill (`io` + `uses`) | robot command `"F"`, `"B"`, `"L"`, `"R"` → action text, `case _` → error |
+| Split an amount greedily with `//` and `%` | drill (`io`) | seconds → hours, minutes, seconds |
+| Loop over digits with `% 10` and `// 10`, or a counting/accumulating loop with one-line output | drill (`io` + `uses: for/while`) | digit sum and digit count of a serial number |
+| Read until an empty line, then summarise | drill (`io`) | log of charge values → count, total, maximum |
+| Preset list or string (Test column), slice / comprehension / method, result printed automatically | drill (`io` with `pre` and `post`, `uses`/`forbid`) | `readings` preset, keep the last `k` with a slice, no loops |
+| Step-by-step list changes, print after each step | drill (`io`) | task queue: insert, remove, pop, print each state |
+| What does this code print? | predict-output | snippet with `zip`, `enumerate`, slicing, aliasing |
+| Code that almost works | fix-the-bug | `x == 1 or 2`, `<` vs `<=`, wrong `elif` order, prompt text in output, `list.append` returning `None` |
 | Rewrite `match` ↔ `if/elif/else` | drill (`uses`) | same behaviour, other construct |
-| Write a function / class with given name and signature (from ch. 6 on; UE test 3 covers functions and classes) | drill (`call`/`assert`) | `def clamp(value: float, low: float, high: float) -> float:` |
-| Short theory question (VO exam) | predict-output or a small multiple-choice in the prompt | "Why does `a, b = b, a` need no helper variable?" (answer checked as a choice) |
+| Select all that apply (properties, equivalent expressions, required statement kinds, terminology) | **quiz** (`choice`, `multi`) | which conditions are equivalent to `not (a or b)`? |
+| Fill a gap / choose from a dropdown (memory-model cells, naming conventions, feature names, a type per variable) | **quiz** (`blank`, optional `options`) | "`MAX_SPEED` is upper case because it is meant as a [constant]" |
+| Type the value or console output of given statements | **quiz** (`output`, computed by running the code) | after `first, *rest = 7, 8, 9`: output of `print(rest)` |
+| Free-text explanation (VO) | **quiz** with statements to judge (`choice`) plus an `explain` model answer shown after solving | "which statements about interpreters are true?" |
+| Write a function / class with given name and signature (from ch. 6) | drill (`io` with `post`, `assert`) | `def clamp(value: float, low: float, high: float) -> float:` |
 
 **Difficulty**
-- **1:** one concept, 1–2 inputs, single output line. Reads like a class snippet with one change.
-- **2:** task-sheet level. 2–4 inputs or branches, an invalid-input case, boundary values tested (e.g. 12/13, 0, negative). Most exercises sit here.
-- **3:** exam level. Combines two or three ideas (loop + branch + string formatting), several output lines, a construct rule, and test inputs chosen to catch the classic traps from the Exam Theory note (part 4).
-- Hidden tests always include the examples shown, the boundaries, and one invalid or edge input.
+- **1:** one concept, 1–2 inputs, a single output line or a single gap. Reads like a class snippet with one change.
+- **2:** task-sheet level. 2–4 inputs or branches, an invalid or empty case, boundaries tested (12/13, 0, negative, empty list, index just out of range). Most exercises sit here.
+- **3:** exam level. Combines two or three ideas (loop + branch + formatting, or list building + validation), several output lines, a construct rule, and test inputs chosen to catch the classic traps (Exam Theory note, part 4).
+- Hidden tests always include the examples shown, the boundaries, and one invalid, empty or edge input.
 
-**Originality.** Take the shape of the course tasks (ATM, age ranges, triangle, weather flags) but change the story, numbers, messages and structure. Never reproduce a Moodle question, its wording or its author solution. Prefer robotics/AI settings (sensors, motors, commands, grids) where they fit naturally.
+**Originality.** Take the shape of the course tasks (ranges, ATM split, triangle, digit loops, list edits, slicing with preset lists, exam theory formats) but change the story, numbers, messages and structure. Never reproduce a Moodle or exam question, its wording, its data or its author solution; a task that matches a graded question in shape *and* story is rewritten. Prefer robotics/AI settings (sensors, motors, commands, grids) where they fit naturally.
 
 ## Content rules
 Exercises are written fresh, grounded in the VO notes, in the lecturer's conventions (PEP 8 names, type hints where they help, private `__attrs` in classes). No copying of graded material, quiz questions or merit-point riddles. No invented course facts (dates, grading). Reference docs: docs.python.org.

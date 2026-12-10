@@ -12,6 +12,7 @@ export const units: Unit[] = [u1, u2, u3, u4, u5a, u5b];
 export const GROUPS: { key: string; title: string; test: (e: Exercise) => boolean }[] = [
   { key: "drill", title: "Drills", test: (e) => e.kind === "drill" && !e.combined },
   { key: "predict", title: "Predict the output", test: (e) => e.kind === "predict-output" },
+  { key: "quiz", title: "Exam-style questions", test: (e) => e.kind === "quiz" },
   { key: "fix", title: "Fix the bug", test: (e) => e.kind === "fix-the-bug" },
   { key: "combined", title: "Combined", test: (e) => !!e.combined },
 ];
@@ -59,4 +60,5 @@ export const KIND_LABEL: Record<Exercise["kind"], string> = {
   "predict-output": "Predict the output",
   "fix-the-bug": "Fix the bug",
   "mini-project": "Mini project",
+  quiz: "Exam-style question",
 };

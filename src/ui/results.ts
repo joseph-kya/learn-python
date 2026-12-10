@@ -68,6 +68,7 @@ export function traceBox(err: PyError): HTMLElement {
 function testBody(r: TestResult): HTMLElement {
   const body = h("div", { class: "fail-body" });
   if (r.detail) body.append(h("p", { class: "detail" }, r.detail));
+  if (r.pre) body.append(h("div", { class: "io-box" }, h("span", { class: "label" }, "Test (runs before your code)"), h("pre", null, r.pre.replace(/\n$/, ""))));
   if (r.stdin !== undefined && r.stdin !== "") {
     body.append(h("div", { class: "io-box" }, h("span", { class: "label" }, "Input (stdin)"), h("pre", null, r.stdin.replace(/\n$/, ""))));
   }
@@ -76,7 +77,7 @@ function testBody(r: TestResult): HTMLElement {
   return body;
 }
 
-export function renderCheck(res: CheckResult & { stopped?: boolean }, isPredict: boolean): HTMLElement[] {
+export function renderCheck(res: CheckResult & { stopped?: boolean }, isPredict: boolean, isQuiz = false): HTMLElement[] {
   if (res.timedOut || res.stopped) {
     return [
       h(
@@ -103,10 +104,10 @@ export function renderCheck(res: CheckResult & { stopped?: boolean }, isPredict:
     "div",
     { class: `verdict ${res.passed ? "pass" : "fail"}` },
     svg(res.passed ? icons.check : icons.cross),
-    h("span", null, res.passed ? `All ${total} tests passed.` : `${passed} of ${total} tests passed.`),
+    h("span", null, isQuiz ? (res.passed ? `All ${total} parts right.` : `${passed} of ${total} parts right.`) : res.passed ? `All ${total} tests passed.` : `${passed} of ${total} tests passed.`),
     ms,
   );
-  const ledger = h("ol", { class: "ledger", "aria-label": "Test results" });
+  const ledger = h("ol", { class: "ledger", "aria-label": isQuiz ? "Results per part" : "Test results" });
   let firstFail = true;
   for (const r of res.results) {
     const icon = h("span", { class: r.ok ? "ok" : "bad" }, svg(r.ok ? icons.check : icons.cross), h("span", { class: "visually-hidden" }, r.ok ? "Passed: " : "Failed: "));

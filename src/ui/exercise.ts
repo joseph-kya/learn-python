@@ -10,6 +10,7 @@ import * as store from "../store.ts";
 import type { Exercise } from "../types.ts";
 import { difficulty } from "./common.ts";
 import { confirmDialog } from "./dialog.ts";
+import { quizForm, quizSolution, type AnswerInput } from "./quiz.ts";
 import { renderCheck, renderRun } from "./results.ts";
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -26,6 +27,12 @@ export function exercisePage(id: string, cleanups: (() => void)[]): HTMLElement 
   if (!at) return h("div", { class: "narrow" }, h("h1", { tabindex: "-1" }, "Exercise not found"), h("p", null, h("a", { href: "#/" }, "All units")));
   const { unit, exercise: ex, index, list } = at;
   const isPredict = ex.kind === "predict-output";
+  const isQuiz = ex.kind === "quiz";
+  const noRun = isPredict || isQuiz;
+  // Exercises whose tests preset variables (CodeRunner's Test column): Run uses the first example's setup.
+  const firstIo = ex.tests.find((t) => t.kind === "io");
+  const runPre = firstIo?.kind === "io" ? firstIo.pre ?? "" : "";
+  const runPost = firstIo?.kind === "io" ? firstIo.post ?? "" : "";
   const prev = prevOf(ex.id);
   const next = nextOf(ex.id);
   const saved = store.get(ex.id);
@@ -42,14 +49,14 @@ export function exercisePage(id: string, cleanups: (() => void)[]): HTMLElement 
   // ---------- editor
   const frame = h("div", { class: `editor-frame${isPredict ? " answer-frame" : ""}` });
   const doc = saved.code ?? ex.starter;
-  let view: EditorView;
+  let answer: AnswerInput;
 
   // ---------- buttons
   const checkBtn = h("button", { class: "btn primary", type: "button", id: "check" }) as HTMLButtonElement;
   const runBtn = h("button", { class: "btn", type: "button", id: "run" }) as HTMLButtonElement;
   const resetBtn = h("button", { class: "btn quiet", type: "button", title: `Back to the starting code (undo with ${MOD}+Z)` }, "Reset") as HTMLButtonElement;
 
-  const isSolvedNow = () => solvedCode !== null && view.state.doc.toString() === solvedCode;
+  const isSolvedNow = () => solvedCode !== null && answer.get() === solvedCode;
   function paintButtons() {
     if (busy) {
       runBtn.replaceChildren(svg(icons.stop), "Stop");
@@ -66,10 +73,10 @@ export function exercisePage(id: string, cleanups: (() => void)[]): HTMLElement 
 
   async function doRun() {
     if (busy) return runner.stop();
-    if (isPredict) return;
+    if (noRun) return;
     busy = true;
     paintButtons();
-    const res = await runner.run(view.state.doc.toString(), stdinBox?.value ?? "");
+    const res = await runner.run(answer.get(), stdinBox?.value ?? "", runPre, runPost);
     busy = false;
     paintButtons();
     output.replaceChildren(renderRun(res));
@@ -84,13 +91,14 @@ export function exercisePage(id: string, cleanups: (() => void)[]): HTMLElement 
     }
     busy = true;
     paintButtons();
-    const code = view.state.doc.toString();
+    const code = answer.get();
     const res = await runner.check(ex, code);
     busy = false;
     if (!res.stopped) store.recordCheck(ex.id, code, res.passed);
     if (res.passed) solvedCode = code;
-    results.replaceChildren(...renderCheck(res, isPredict));
+    results.replaceChildren(...renderCheck(res, isPredict, isQuiz));
     if (res.passed && isPredict) results.append(await realOutputBox());
+    if (res.passed && isQuiz && ex.explain) results.append(explainBox());
     paintButtons();
     paintHelp();
     paintMeta();
@@ -104,14 +112,33 @@ export function exercisePage(id: string, cleanups: (() => void)[]): HTMLElement 
     return h("div", { class: "output" }, h("div", { class: "output-head" }, h("span", null, "Real output")), h("pre", null, out.replace(/\n$/, "")));
   }
 
+  function explainBox(): HTMLElement {
+    return h("div", { class: "hint explain" }, h("span", { class: "label" }, "Why"), h("div", { class: "prose", html: md(ex.explain ?? "") }));
+  }
+
   checkBtn.addEventListener("click", doCheck);
   runBtn.addEventListener("click", doRun);
   resetBtn.addEventListener("click", () => {
-    setDoc(view, ex.starter);
-    view.focus();
+    answer.set(isQuiz ? "" : ex.starter);
+    answer.focus();
   });
 
-  view = createEditor({
+  if (isQuiz) {
+    answer = quizForm(ex, doc, () => {
+      store.saveCode(ex.id, answer.get());
+      paintButtons();
+    });
+    frame.className = "quiz-frame";
+    frame.append(answer.el);
+    answer.el.addEventListener("keydown", (e) => {
+      if ((e as KeyboardEvent).key === "Enter" && ((e as KeyboardEvent).metaKey || (e as KeyboardEvent).ctrlKey)) {
+        e.preventDefault();
+        e.stopPropagation();
+        doCheck();
+      }
+    });
+  } else {
+  const view: EditorView = createEditor({
     doc,
     parent: frame,
     label: isPredict ? "Your answer: the exact output" : "Your code",
@@ -132,9 +159,11 @@ export function exercisePage(id: string, cleanups: (() => void)[]): HTMLElement 
     }
   });
   cleanups.push(() => view.destroy());
+  answer = { el: frame, get: () => view.state.doc.toString(), set: (v) => setDoc(view, v), focus: () => view.focus() };
+  }
 
   // ---------- stdin box
-  const sample = isPredict ? undefined : sampleStdin(ex);
+  const sample = noRun ? undefined : sampleStdin(ex);
   let stdinBox: HTMLTextAreaElement | undefined;
   const stdinField =
     sample !== undefined
@@ -145,6 +174,9 @@ export function exercisePage(id: string, cleanups: (() => void)[]): HTMLElement 
           (stdinBox = h("textarea", { id: "stdin", rows: "3", spellcheck: "false", autocapitalize: "off" }) as HTMLTextAreaElement),
         )
       : null;
+  const setupNote = runPre
+    ? h("p", { class: "setup-note" }, "Run first sets ", h("code", null, runPre.trim().split("\n").join("; ")), runPost ? [" and afterwards runs ", h("code", null, runPost.trim())] : null, ", like the first example.")
+    : null;
   if (stdinBox) stdinBox.value = (sample ?? "").replace(/\n$/, "");
 
   // ---------- hints + solution
@@ -193,9 +225,12 @@ export function exercisePage(id: string, cleanups: (() => void)[]): HTMLElement 
   }
 
   async function paintSolution() {
-    const box = h("div", { class: "solution", id: "solution" }, h("div", { class: "output-head" }, h("span", null, isPredict ? "Real output" : "Reference solution")));
+    const box = h("div", { class: "solution", id: "solution" }, h("div", { class: "output-head" }, h("span", null, isPredict ? "Real output" : isQuiz ? "Answers" : "Reference solution")));
     help.append(box);
-    if (isPredict) box.append(h("pre", { style: "margin:0;padding:10px 12px;font-size:13.5px" }, (await runner.expectedOutput(ex)).replace(/\n$/, "")));
+    if (isQuiz) {
+      box.append(quizSolution(ex, await runner.quizAnswers(ex)));
+      if (ex.explain) box.append(h("div", { class: "prose explain-body", html: md(ex.explain) }));
+    } else if (isPredict) box.append(h("pre", { style: "margin:0;padding:10px 12px;font-size:13.5px" }, (await runner.expectedOutput(ex)).replace(/\n$/, "")));
     else {
       const holder = h("div");
       box.append(holder);
@@ -268,15 +303,16 @@ export function exercisePage(id: string, cleanups: (() => void)[]): HTMLElement 
       isPredict ? h("span", { class: "label", id: "answer-label" }, "Your answer: the exact output") : null,
       frame,
       stdinField,
+      setupNote,
       h(
         "div",
         { class: "actions" },
-        isPredict ? null : runBtn,
+        noRun ? null : runBtn,
         checkBtn,
         h("span", { class: "spacer" }),
         resetBtn,
       ),
-      h("p", { class: "keys" }, h("kbd", null, `${MOD}↵`), " check", isPredict ? null : [" ", h("kbd", null, `${MOD}⇧↵`), " run"], " ", h("kbd", null, "Esc"), " leave editor"),
+      h("p", { class: "keys" }, h("kbd", null, `${MOD}↵`), " check", noRun ? null : [" ", h("kbd", null, `${MOD}⇧↵`), " run"], isQuiz ? null : [" ", h("kbd", null, "Esc"), " leave editor"]),
       live,
       results,
       output,

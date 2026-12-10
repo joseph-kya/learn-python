@@ -73,16 +73,21 @@ def _error(e, code):
 
 # ---------------------------------------------------------------- running
 
-def _exec(code, stdin="", ns=None):
-    """Run `code` as a program. Returns (stdout, error_or_None, namespace)."""
-    if ns is None:
-        ns = {"__name__": "__main__", "__builtins__": builtins}
+def _exec(code, stdin="", pre="", post=""):
+    """Run `code` as a program. `pre` runs before it in the same namespace (a test's preset
+    variables, like CodeRunner's Test column), `post` after it (e.g. `print(new_numbers)`).
+    Returns (stdout, error_or_None, namespace)."""
+    ns = {"__name__": "__main__", "__builtins__": builtins}
     out = CappedOutput()
     old_in, old_out = sys.stdin, sys.stdout
     sys.stdin, sys.stdout = io.StringIO(stdin), out
     err = None
     try:
+        if pre:
+            exec(compile(pre, "<test>", "exec"), ns)
         exec(compile(code, FILENAME, "exec"), ns)
+        if post:
+            exec(compile(post, "<test>", "exec"), ns)
     except Timeout:
         raise
     except SystemExit as e:
@@ -95,8 +100,8 @@ def _exec(code, stdin="", ns=None):
     return out.getvalue(), err, ns
 
 
-def run(code, stdin=""):
-    stdout, err, _ = _exec(code, stdin)
+def run(code, stdin="", pre="", post=""):
+    stdout, err, _ = _exec(code, stdin, pre, post)
     res = {"stdout": stdout}
     if err:
         res["error"] = err
@@ -106,7 +111,8 @@ def run(code, stdin=""):
 # ---------------------------------------------------------------- comparing
 
 def _norm_end(s):
-    return s.replace("\r\n", "\n").rstrip()
+    """CodeRunner-style: trailing spaces at line ends and trailing empty lines don't count."""
+    return "\n".join(ln.rstrip() for ln in s.replace("\r\n", "\n").split("\n")).rstrip("\n")
 
 
 def _norm_typed(s):
@@ -129,7 +135,7 @@ def _first_diff(expected, got):
             return f"Line {n} is missing: expected {e!r}."
         col = next((k for k in range(min(len(e), len(g))) if e[k] != g[k]), min(len(e), len(g)))
         return f"Line {n}, column {col + 1}: expected {e!r}, you printed {g!r}."
-    return "The outputs differ only in whitespace at the end of a line."
+    return "The outputs differ only in whitespace."
 
 
 def _type_name(v):
@@ -267,7 +273,9 @@ def _run_test(test, code):
     stdin = test.get("stdin", "")
     if stdin:
         res["stdin"] = stdin
-    stdout, err, ns = _exec(code, stdin)
+    if test.get("pre"):
+        res["pre"] = test["pre"]
+    stdout, err, ns = _exec(code, stdin, test.get("pre", ""), test.get("post", ""))
 
     if kind == "io":
         expected = test["stdout"]
@@ -334,7 +342,63 @@ def _run_test(test, code):
     return res
 
 
+# ---------------------------------------------------------------- quiz (exam-style parts)
+
+def _norm_blank(s):
+    return " ".join(str(s).split()).casefold()
+
+
+def _part_output(exercise, part):
+    """The console output of `part["output"]` run after the exercise's code (computed, never typed in by hand)."""
+    stdout, err, _ = _exec(exercise.get("show") or "", "", "", part["output"])
+    if err:
+        stdout += err["traceback"].split("\n")[-1] + "\n"
+    return stdout
+
+
+def quiz_answers(exercise):
+    answers = {}
+    for i, part in enumerate(exercise["parts"]):
+        if "choice" in part:
+            answers[str(i)] = sorted(part["answer"])
+        elif "blank" in part:
+            answers[str(i)] = part["answer"][0]
+        else:
+            answers[str(i)] = _norm_typed(_part_output(exercise, part))
+    return answers
+
+
+def _check_quiz(exercise, submission):
+    try:
+        sub = json.loads(submission) if submission.strip() else {}
+    except ValueError:
+        sub = {}
+    results = []
+    for i, part in enumerate(exercise["parts"]):
+        label = part.get("label") or f"Part {chr(97 + i)}"
+        got = sub.get(str(i))
+        res = {"kind": "quiz", "msg": label, "ok": False}
+        if "choice" in part:
+            ok = isinstance(got, list) and sorted(got) == sorted(part["answer"])
+            if not ok:
+                res["detail"] = "Pick an answer." if not got else ("Not all selected options are right, or one is missing." if part.get("multi") else "That is not the right option.")
+        elif "blank" in part:
+            ok = isinstance(got, str) and _norm_blank(got) in {_norm_blank(a) for a in part["answer"]}
+            if not ok:
+                res["detail"] = "Fill in this gap." if not got else "Not the expected answer."
+        else:
+            expected = _norm_typed(_part_output(exercise, part))
+            ok = isinstance(got, str) and _norm_typed(got) == expected
+            if not ok:
+                res["detail"] = "Type the output." if not got else _first_diff(expected, _norm_typed(got))
+        res["ok"] = ok
+        results.append(res)
+    return results
+
+
 def _check(exercise, submission):
+    if exercise["kind"] == "quiz":
+        return _check_quiz(exercise, submission)
     if exercise["kind"] == "predict-output":
         stdout, err, _ = _exec(exercise["solution"], exercise.get("stdin", ""))
         expected = stdout if not err else stdout + err["traceback"].split("\n")[-1] + "\n"
@@ -352,6 +416,11 @@ def _check(exercise, submission):
 def check(exercise_json, submission):
     results = _check(json.loads(exercise_json), submission)
     return json.dumps({"passed": all(r["ok"] for r in results), "results": results})
+
+
+def answers(exercise_json):
+    """quiz: the right answers, shown once the solution is unlocked."""
+    return json.dumps(quiz_answers(json.loads(exercise_json)))
 
 
 def expected_output(exercise_json):
@@ -378,6 +447,8 @@ def _check_all():
             submission = ex[which]
             if ex["kind"] == "predict-output" and which == "solution":
                 submission = expected_output(json.dumps(ex))
+            if ex["kind"] == "quiz":
+                submission = json.dumps(quiz_answers(ex)) if which == "solution" else "{}"
             signal.setitimer(signal.ITIMER_REAL, 3)
             try:
                 results = _check(ex, submission)
@@ -392,6 +463,10 @@ def _check_all():
                 row[which] = {"passed": False, "timedOut": True, "failed": [{"msg": "timed out"}]}
             finally:
                 signal.setitimer(signal.ITIMER_REAL, 0)
+        if ex["kind"] == "quiz":
+            for i, part in enumerate(ex["parts"]):
+                if "output" in part and not _norm_typed(_part_output(ex, part)):
+                    row["solution"] = {"passed": False, "failed": [{"msg": f"part {i + 1}", "detail": "computed output is empty"}]}
         report.append(row)
     sys.__stdout__.write(json.dumps(report))
 

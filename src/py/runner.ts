@@ -94,24 +94,33 @@ class Runner {
     return next;
   }
 
-  async run(code: string, stdin: string): Promise<RunResult & { stopped?: boolean }> {
-    const r = await this.send({ type: "run", code, stdin });
+  async run(code: string, stdin: string, pre = "", post = ""): Promise<RunResult & { stopped?: boolean }> {
+    const r = await this.send({ type: "run", code, stdin, pre, post });
     if (r.timedOut || r.stopped) return { stdout: "", timedOut: r.timedOut, stopped: r.stopped, ms: r.ms };
     return { ...(r.result as RunResult), ms: r.ms };
   }
 
   async check(exercise: Exercise, submission: string): Promise<CheckResult & { stopped?: boolean }> {
-    const payload = JSON.stringify({ kind: exercise.kind, tests: exercise.tests, solution: exercise.solution, stdin: exercise.stdin ?? "" });
+    const payload = payloadOf(exercise);
     const r = await this.send({ type: "check", exercise: payload, submission });
     if (r.timedOut || r.stopped) return { passed: false, results: [], timedOut: r.timedOut, stopped: r.stopped, ms: r.ms };
     return { ...(r.result as Omit<CheckResult, "ms">), ms: r.ms };
   }
 
   async expectedOutput(exercise: Exercise): Promise<string> {
-    const payload = JSON.stringify({ kind: exercise.kind, tests: [], solution: exercise.solution, stdin: exercise.stdin ?? "" });
-    const r = await this.send({ type: "expected", exercise: payload });
+    const r = await this.send({ type: "expected", exercise: payloadOf(exercise) });
     return typeof r.result === "string" ? r.result : "";
   }
+
+  /** quiz: the right answer per part index. */
+  async quizAnswers(exercise: Exercise): Promise<Record<string, string | number[]>> {
+    const r = await this.send({ type: "answers", exercise: payloadOf(exercise) });
+    return (r.result ?? {}) as Record<string, string | number[]>;
+  }
+}
+
+function payloadOf(e: Exercise): string {
+  return JSON.stringify({ kind: e.kind, tests: e.tests, solution: e.solution, stdin: e.stdin ?? "", parts: e.parts ?? [], show: e.show ?? "" });
 }
 
 export const runner = new Runner();
