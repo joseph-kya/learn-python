@@ -131,7 +131,7 @@ export function renderRun(res: RunResult & { stopped?: boolean }): HTMLElement {
     );
     return box;
   }
-  box.append(h("pre", null, res.stdout === "" && !res.error ? h("span", { class: "missing" }, "(no output)") : res.stdout));
+  if (res.stdout !== "" || !res.error) box.append(h("pre", null, res.stdout === "" ? h("span", { class: "missing" }, "(no output)") : res.stdout));
   if (res.error) {
     const friendly =
       res.error.type === "EOFError" ? "\n\nYour program asked for more input lines than the input box has." : "";

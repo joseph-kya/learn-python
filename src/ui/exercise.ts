@@ -92,6 +92,7 @@ export function exercisePage(id: string, cleanups: (() => void)[]): HTMLElement 
     busy = true;
     paintButtons();
     const code = answer.get();
+    output.replaceChildren();
     const res = await runner.check(ex, code);
     busy = false;
     if (!res.stopped) store.recordCheck(ex.id, code, res.passed);

@@ -18,6 +18,14 @@ export default defineConfig({
   base: "./",
   plugins: [unitYaml()],
   worker: { format: "es" },
-  build: { target: "es2022" },
+  build: {
+    target: "es2022",
+    chunkSizeWarningLimit: 700,
+    rollupOptions: {
+      output: {
+        manualChunks: (id) => (id.includes("node_modules/@codemirror") || id.includes("node_modules/@lezer") ? "codemirror" : undefined),
+      },
+    },
+  },
   server: { port: 5173 },
 });
