@@ -33,7 +33,7 @@ function prerenderMarkdown(unit: Unit): Unit {
   };
 }
 
-const UNIT_ORDER = ["u1", "u2", "u3", "u4", "u5a", "u5b", "u5c", "u6", "u9"];
+const UNIT_ORDER = ["u1", "u2", "u3", "u4", "u5a", "u5b", "u5c", "u6", "u7", "u9"];
 const MANIFEST_ID = "virtual:unit-manifest";
 const RESOLVED_MANIFEST_ID = "\0" + MANIFEST_ID;
 

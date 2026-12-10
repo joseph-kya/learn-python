@@ -1,0 +1,1811 @@
+id: u7
+number: "7"
+title: Classes and objects
+short: Classes and objects
+vaultRef: 7 Classes and Objects
+summary: |
+  A **class** defines a **user-defined data type** that bundles data (**attributes / instance variables**) together with the operations (**methods**) that act on it. Each value created from a class is an **object** (**instance**) with its own state, while the class enforces rules (**class invariants**) so invalid objects cannot exist.
+
+  ## Attributes, methods, `self`, and `__init__`
+
+  Built-in floats suffer from binary rounding (`1/2 + 2/3 != 7/6`). A `Fraction` class stores numerator and denominator as exact `int`s inside each object:
+
+  - **Constructor `__init__(self, ...)`** initializes a new object when you call `ClassName(...)`; parameters can have default values.
+  - **`self`** is the mandatory »zeroth« parameter of every instance method — Python passes the object on the left of the dot automatically.
+  - **Private attributes** start with a double underscore (`self.__num`): Python name-mangles them inside the class to `_ClassName__num`. External code reads them through **accessors (getters)** like `get_num()` and changes them through **mutators (setters)**.
+  - Put `from __future__ import annotations` at the top of a file when a method inside `class Fraction` annotates a parameter or return value with `Fraction`.
+
+  ```python
+  from __future__ import annotations
+
+  class Fraction:
+      def __init__(self, n: int = 0, d: int = 1) -> None:
+          self.__num = n
+          self.__den = d
+
+      def get_num(self) -> int:
+          return self.__num
+
+      def get_den(self) -> int:
+          return self.__den
+
+      def add(self, other: Fraction) -> Fraction:
+          return Fraction(
+              self.__num * other.__den + self.__den * other.__num,
+              self.__den * other.__den,
+          )
+
+  a = Fraction(1, 2)
+  b = Fraction(2, 3)
+  s = a.add(b)
+  print(f"{s.get_num()}/{s.get_den()}")
+  ```
+
+  Output: `7/6`
+
+  ## Class invariants (`assert`) and encapsulation
+
+  A **class invariant** states what every valid object must satisfy after `__init__` and after every method call (for `Fraction`: denominator `!= 0`, always positive, always reduced via `math.gcd`). Use **`assert`** to enforce preconditions and invariants, and keep helper logic in private methods like `self.__canonicalize()`.
+
+  A classic encapsulated data structure is a **stack** (**LIFO** — Last In, First Out) built on a private list `self.__data`:
+
+  ```python
+  class Stack:
+      def __init__(self) -> None:
+          self.__data: list[float] = []
+
+      def push(self, item: float) -> None:
+          self.__data.append(item)
+
+      def pop(self) -> float:
+          assert not self.is_empty(), "Stack is empty"
+          return self.__data.pop()
+
+      def top(self) -> float:
+          assert not self.is_empty(), "Stack is empty"
+          return self.__data[-1]
+
+      def size(self) -> int:
+          return len(self.__data)
+
+      def is_empty(self) -> bool:
+          return self.size() == 0
+
+  s = Stack()
+  s.push(4.5)
+  s.push(9.0)
+  print(s.size(), s.top(), s.pop(), s.size())
+  ```
+
+  Output: `2 9.0 9.0 1`
+
+  ## Class variables, `@classmethod`, and method kinds
+
+  - **Class variables** are defined inside the class body outside any method; they are shared by the whole class (counters, constants like `BLACK, WHITE = 0, 0xFF`). Always modify them via `ClassName.var` or `cls.var`, **never** `self.var += 1`.
+  - **Class methods** use the **`@classmethod`** decorator and receive **`cls`** (the class itself) instead of `self`, so they can be called without an instance (`Sensor.get_count()`).
+  - **Method roles:** **constructors** (`__init__`), **accessors/getters** (read state), **mutators/setters** (change state while preserving invariants), and rarely **destructors** (`__del__`). **Structural split:** **instance methods** (`self`) vs. **class methods** (`cls`).
+
+  ```python
+  class Tag:
+      __count = 0
+
+      def __init__(self, label: str) -> None:
+          self.__label = label
+          Tag.__count += 1
+
+      @classmethod
+      def get_count(cls) -> int:
+          return cls.__count
+
+  print(Tag.get_count())
+  a = Tag("lidar")
+  b = Tag("sonar")
+  print(Tag.get_count())
+  ```
+
+  Output:
+
+  ```text
+  0
+  2
+  ```
+
+  ## Special (dunder) methods and mixed operands
+
+  **Dunder methods** (`__double_underscore__`) let your class plug directly into Python's built-in functions and operators:
+
+  - Conversions: **`__str__(self)`** (`print(x)`, `str(x)`, f-strings), **`__float__(self)`** (`float(x)`).
+  - Comparisons: **`__eq__`** (`==`), **`__ne__`** (`!=`), **`__lt__`** (`<`), **`__le__`** (`<=`), **`__gt__`** (`>`), **`__ge__`** (`>=`).
+  - Arithmetic: **`__add__`** (`+`), **`__sub__`** (`-`), **`__mul__`** (`*`), **`__truediv__`** (`/`).
+  - **Mixed operands:** check `isinstance(other, ...)` and return **`NotImplemented`** (not `False` and not an exception) for unsupported types. For `7 == f`, `int.__eq__(7, f)` returns `NotImplemented`, so Python automatically retries `f.__eq__(7)`. Reference: [docs.python.org: Classes](https://docs.python.org/3/tutorial/classes.html).
+
+  ```python
+  from __future__ import annotations
+  from math import gcd
+
+  class Fraction:
+      def __init__(self, n: int = 0, d: int = 1) -> None:
+          assert d != 0, "Denominator must not be 0!"
+          g = gcd(n, d)
+          self.__num = n // g
+          self.__den = d // g
+          if self.__den < 0:
+              self.__num = -self.__num
+              self.__den = -self.__den
+
+      def __str__(self) -> str:
+          return f"{self.__num}" if self.__den == 1 else f"{self.__num}/{self.__den}"
+
+      def __float__(self) -> float:
+          return self.__num / self.__den
+
+      def __add__(self, other: Fraction) -> Fraction:
+          if not isinstance(other, Fraction):
+              return NotImplemented
+          return Fraction(
+              self.__num * other.__den + self.__den * other.__num,
+              self.__den * other.__den,
+          )
+
+      def __eq__(self, other: object) -> bool:
+          if isinstance(other, Fraction):
+              return self.__num == other.__num and self.__den == other.__den
+          if isinstance(other, int):
+              return self.__num == other and self.__den == 1
+          return NotImplemented
+
+  a = Fraction(1, 2)
+  b = Fraction(2, 3)
+  print(a + b, round(float(a + b), 3), Fraction(6, 3) == 2, 2 == Fraction(6, 3))
+  ```
+
+  Output: `7/6 1.167 True True`
+
+  ## Modeling larger systems: Sudoku, grayscale grids, and UBOs
+
+  Moving shared data into `self` reduces parameter lists: a `Sudoku` class stores `self.__grid` so `sudoku.is_valid()` takes no grid argument. A `GrayScaleImage` class models an image as a matrix of `0..255` pixel intensities (`BLACK, WHITE = 0, 0xFF`) and wraps Pillow's `Image` object. A bouncing-ball simulation (`UBO`) gives each ball its own position, velocity, and radius while storing all active balls in a shared `__universe` class variable accessed via `@classmethod` methods (`UBO.add(...)`, `UBO.universe()`). (GUI drawing with `tkinter`/`Graph.py` runs locally on desktop Python, not in the browser.)
+
+  ```python
+  class MiniGray:
+      BLACK, WHITE = 0, 0xFF
+
+      def __init__(self, pixels: list[list[int]]) -> None:
+          self.__pixels = [row[:] for row in pixels]
+
+      def binarize(self, threshold: int) -> None:
+          for r in range(len(self.__pixels)):
+              for c in range(len(self.__pixels[r])):
+                  p = self.__pixels[r][c]
+                  self.__pixels[r][c] = MiniGray.BLACK if p < threshold else MiniGray.WHITE
+
+      def rows(self) -> list[list[int]]:
+          return [row[:] for row in self.__pixels]
+
+  img = MiniGray([[20, 200], [127, 128]])
+  img.binarize(128)
+  print(img.rows())
+  ```
+
+  Output: `[[0, 255], [0, 255]]`
+
+  ## Common traps
+
+  - **Forgetting `self` in a method header or `self.` before an attribute:** `def get_x():` crashes with `TypeError: takes 0 positional arguments but 1 was given`; bare `__x` reads/creates a local variable, not `self.__x`.
+  - **Mutable class variable instead of instance variable:** writing `__data = []` in the class body makes **all** instances share one list. Always initialize per-object lists inside `__init__` (`self.__data = []`).
+  - **Updating a class counter with `self.count += 1`:** that creates a *new instance variable* `count` on `self` and leaves the class variable unchanged. Write `ClassName.count += 1`.
+  - **Assigning `obj.__attr = 5` from outside the class:** outside the class, `__attr` is not name-mangled, so it silently adds a new unrelated attribute while leaving `_ClassName__attr` untouched. Use mutators instead.
+  - **Returning `False` or `NotImplementedError` in dunders:** return the singleton **`NotImplemented`** so Python can try the reverse operand (`7 == f`) or raise `TypeError` for invalid `<` / `+`.
+  - **Self-referencing type hints without `from __future__ import annotations`:** writing `other: Fraction` inside `class Fraction` raises `NameError` unless annotations are postponed.
+
+  ## Cheat-sheet
+
+  | Construct | Meaning |
+  | --- | --- |
+  | `class Name:` | Define a user-defined data type (`CapWords` name) |
+  | `def __init__(self, ...):` | Constructor called by `Name(...)` |
+  | `self.__attr` | Private instance variable (name-mangled to `_Name__attr`) |
+  | `assert cond, "msg"` | Enforce preconditions and class invariants |
+  | `ClassName.var` / `@classmethod def m(cls):` | Class variable / class method working on the class |
+  | `__str__` / `__float__` | Hooks for `print()` / `str()` and `float()` |
+  | `__eq__`, `__lt__`, `__add__`, `__mul__`, … | Hooks for `==`, `<`, `+`, `*`, … |
+  | `isinstance(other, T)` / `return NotImplemented` | Mixed-operand type check and polite decline |
+examples:
+  - title: Fraction with invariants, dunders, and mixed equality
+    code: |
+      from __future__ import annotations
+      from math import gcd
+
+      class Fraction:
+          def __init__(self, n: int = 0, d: int = 1) -> None:
+              assert d != 0, "Denominator must not be 0!"
+              g = gcd(n, d)
+              self.__num = n // g
+              self.__den = d // g
+              if self.__den < 0:
+                  self.__num = -self.__num
+                  self.__den = -self.__den
+
+          def __str__(self) -> str:
+              return f"{self.__num}" if self.__den == 1 else f"{self.__num}/{self.__den}"
+
+          def __add__(self, other: Fraction) -> Fraction:
+              if not isinstance(other, Fraction):
+                  return NotImplemented
+              return Fraction(self.__num * other.__den + self.__den * other.__num, self.__den * other.__den)
+
+          def __eq__(self, other: object) -> bool:
+              if isinstance(other, Fraction):
+                  return self.__num == other.__num and self.__den == other.__den
+              if isinstance(other, int):
+                  return self.__num == other and self.__den == 1
+              return NotImplemented
+
+      f1 = Fraction(1, 2)
+      f2 = Fraction(2, 3)
+      print(f1, "+", f2, "=", f1 + f2)
+      print("Fraction(2, -4) ->", Fraction(2, -4))
+      print("Fraction(6, 3) == 2:", Fraction(6, 3) == 2, "| 2 == Fraction(6, 3):", 2 == Fraction(6, 3))
+    note: Every constructor call establishes the canonical form (reduced, positive denominator).
+  - title: Stack (LIFO) on a private list
+    code: |
+      class Stack:
+          def __init__(self) -> None:
+              self.__data: list[str] = []
+
+          def push(self, item: str) -> None:
+              self.__data.append(item)
+
+          def pop(self) -> str:
+              assert not self.is_empty()
+              return self.__data.pop()
+
+          def top(self) -> str:
+              assert not self.is_empty()
+              return self.__data[-1]
+
+          def size(self) -> int:
+              return len(self.__data)
+
+          def is_empty(self) -> bool:
+              return self.size() == 0
+
+      s = Stack()
+      for cmd in ["boot", "scan", "move"]:
+          s.push(cmd)
+      while not s.is_empty():
+          print("pop:", s.pop(), "| remaining:", s.size())
+    note: The caller only sees `push`, `pop`, `top`, `size`, and `is_empty` — never `self.__data`.
+  - title: Class variable and @classmethod counter
+    code: |
+      class Sensor:
+          __total = 0
+
+          def __init__(self, name: str) -> None:
+              self.__name = name
+              Sensor.__total += 1
+              self.__id = Sensor.__total
+
+          def __str__(self) -> str:
+              return f"#{self.__id} {self.__name}"
+
+          @classmethod
+          def count(cls) -> int:
+              return cls.__total
+
+      print("Before:", Sensor.count())
+      s1 = Sensor("lidar")
+      s2 = Sensor("imu")
+      print(s1, "|", s2, "| total:", Sensor.count())
+    note: "`Sensor.__total` belongs to the class; `self.__id` and `self.__name` belong to each instance."
+  - title: 1D bouncing object with a shared universe
+    code: |
+      from __future__ import annotations
+
+      class Particle:
+          __universe: list[Particle] = []
+
+          def __init__(self, name: str, pos: float, vel: float) -> None:
+              self.__name = name
+              self.__pos = pos
+              self.__vel = vel
+              Particle.__universe.append(self)
+
+          def step(self) -> None:
+              if abs(self.__pos + self.__vel) > 1.0:
+                  self.__vel = -self.__vel
+              self.__pos += self.__vel
+
+          def __str__(self) -> str:
+              return f"{self.__name}@{self.__pos:.2f}"
+
+          @classmethod
+          def step_all(cls) -> None:
+              for p in cls.__universe:
+                  p.step()
+
+      p = Particle("A", 0.6, 0.3)
+      for t in range(4):
+          print(f"t={t}: {p}")
+          Particle.step_all()
+    note: Each object moves itself in `step()`, while the class tracks all active particles in `__universe`.
+exercises:
+  - id: u7-ex01
+    kind: drill
+    difficulty: 1
+    title: A 2D point class
+    concepts: [class, __init__, private-attr, getter, default-param]
+    prompt: |
+      Implement a class `Point2D` that stores coordinates as private attributes `__x` and `__y` (`float`).
+
+      - Constructor `__init__(self, x: float = 0.0, y: float = 0.0) -> None`
+      - Getters `get_x(self) -> float` and `get_y(self) -> float`
+
+      | Test | Result |
+      | --- | --- |
+      | `p = Point2D(3.0, -4.5)`<br>`print(p.get_x(), p.get_y())` | `3.0 -4.5` |
+      | `o = Point2D()`<br>`print(o.get_x(), o.get_y())` | `0.0 0.0` |
+    starter: |
+      class Point2D:
+          pass
+    tests:
+      - assert: |
+          p = Point2D(3.0, -4.5)
+          assert p.get_x() == 3.0 and p.get_y() == -4.5
+        msg: Stores and returns x and y
+      - assert: |
+          o = Point2D()
+          assert o.get_x() == 0.0 and o.get_y() == 0.0
+          p1 = Point2D(5.0)
+          assert p1.get_x() == 5.0 and p1.get_y() == 0.0
+        msg: Default arguments are 0.0
+      - assert: |
+          p = Point2D(1.0, 2.0)
+          assert hasattr(p, "_Point2D__x") and hasattr(p, "_Point2D__y"), "Use private attributes self.__x and self.__y"
+        msg: Coordinates are stored as private __x and __y
+      - uses: [class, "dunder:__init__"]
+        msg: Defines class Point2D with __init__
+    hints:
+      - 'Inside `__init__(self, x: float = 0.0, y: float = 0.0)`, assign `self.__x = x` and `self.__y = y`.'
+      - 'Define `def get_x(self) -> float: return self.__x` and similarly `get_y`.'
+    solution: |
+      class Point2D:
+          def __init__(self, x: float = 0.0, y: float = 0.0) -> None:
+              self.__x = x
+              self.__y = y
+
+          def get_x(self) -> float:
+              return self.__x
+
+          def get_y(self) -> float:
+              return self.__y
+  - id: u7-ex02
+    kind: drill
+    difficulty: 1
+    title: Sensor tag with getter and setter
+    concepts: [class, __init__, getter, setter, private-attr]
+    prompt: |
+      Implement a class `SensorTag` storing private attributes `__name` (`str`) and `__active` (`bool`).
+
+      - `__init__(self, name: str, active: bool = True) -> None`
+      - `get_name(self) -> str`
+      - `is_active(self) -> bool`
+      - `set_active(self, active: bool) -> None`
+
+      | Test | Result |
+      | --- | --- |
+      | `s = SensorTag("lidar")`<br>`print(s.get_name(), s.is_active())`<br>`s.set_active(False)`<br>`print(s.is_active())` | `lidar True`<br>`False` |
+    starter: |
+      class SensorTag:
+          pass
+    tests:
+      - assert: |
+          s = SensorTag("lidar")
+          assert s.get_name() == "lidar" and s.is_active() is True
+          res = s.set_active(False)
+          assert res is None and s.is_active() is False
+        msg: Default active=True and mutator set_active()
+      - assert: |
+          s = SensorTag("imu", False)
+          assert s.is_active() is False
+          s.set_active(True)
+          assert s.is_active() is True
+        msg: Explicit active=False in constructor
+      - assert: |
+          s = SensorTag("cam")
+          assert hasattr(s, "_SensorTag__name") and hasattr(s, "_SensorTag__active"), "Use private attributes self.__name and self.__active"
+        msg: Attributes are private
+      - uses: [class, "dunder:__init__"]
+        msg: Defines class SensorTag with __init__
+    hints:
+      - 'Set `self.__name = name` and `self.__active = active` in `__init__`.'
+      - 'In `set_active(self, active: bool) -> None:`, assign `self.__active = active`.'
+    solution: |
+      class SensorTag:
+          def __init__(self, name: str, active: bool = True) -> None:
+              self.__name = name
+              self.__active = active
+
+          def get_name(self) -> str:
+              return self.__name
+
+          def is_active(self) -> bool:
+              return self.__active
+
+          def set_active(self, active: bool) -> None:
+              self.__active = active
+  - id: u7-ex03
+    kind: drill
+    difficulty: 1
+    title: Box with positive-size invariant
+    concepts: [class, assert, invariant, method]
+    prompt: |
+      Implement a class `Box` with private `__width` and `__height` (`float`).
+
+      - `__init__(self, width: float, height: float) -> None` must check with `assert` that both `width > 0` and `height > 0`.
+      - `area(self) -> float` returns `width * height`.
+      - `perimeter(self) -> float` returns `2 * (width + height)`.
+
+      | Test | Result |
+      | --- | --- |
+      | `b = Box(3.0, 4.0)`<br>`print(b.area(), b.perimeter())` | `12.0 14.0` |
+    starter: |
+      class Box:
+          pass
+    tests:
+      - assert: |
+          b = Box(3.0, 4.0)
+          assert b.area() == 12.0 and b.perimeter() == 14.0
+        msg: Computes area and perimeter
+      - assert: |
+          b = Box(2.5, 2.0)
+          assert b.area() == 5.0 and b.perimeter() == 9.0
+        msg: Works with fractional dimensions
+      - assert: |
+          for args in [(0, 4), (3, 0), (-1, 5), (2, -3)]:
+              try:
+                  Box(*args)
+              except AssertionError:
+                  pass
+              else:
+                  raise AssertionError(f"Box{args} should fail an assert")
+        msg: Rejects zero or negative dimensions with assert
+      - uses: [class, "dunder:__init__", assert]
+        msg: Uses class, __init__, and assert
+    hints:
+      - 'Put `assert width > 0 and height > 0, "Dimensions must be positive"` at the start of `__init__`.'
+    solution: |
+      class Box:
+          def __init__(self, width: float, height: float) -> None:
+              assert width > 0 and height > 0, "Dimensions must be positive"
+              self.__width = width
+              self.__height = height
+
+          def area(self) -> float:
+              return self.__width * self.__height
+
+          def perimeter(self) -> float:
+              return 2 * (self.__width + self.__height)
+  - id: u7-ex04
+    kind: drill
+    difficulty: 1
+    title: Printable waypoint (__str__)
+    concepts: [class, dunder, __str__, f-string]
+    prompt: |
+      Implement a class `Waypoint` with private attributes `__label` (`str`), `__x` (`int`), and `__y` (`int`).
+
+      - `__init__(self, label: str, x: int, y: int) -> None`
+      - `__str__(self) -> str` returning `"<label>(<x>, <y>)"`
+
+      | Test | Result |
+      | --- | --- |
+      | `w = Waypoint("Dock", 2, -1)`<br>`print(w)` | `Dock(2, -1)` |
+    starter: |
+      class Waypoint:
+          pass
+    tests:
+      - post: |
+          w = Waypoint("Dock", 2, -1)
+          print(w)
+        out: Dock(2, -1)
+      - expr: str(Waypoint("Home", 0, 0))
+        expect: "'Home(0, 0)'"
+      - expr: 'f"Next: {Waypoint(''B3'', -4, 7)}"'
+        expect: "'Next: B3(-4, 7)'"
+        msg: Works inside an f-string
+      - uses: [class, "dunder:__init__", "dunder:__str__"]
+        msg: Defines __str__ on Waypoint
+    hints:
+      - 'Define `def __str__(self) -> str: return f"{self.__label}({self.__x}, {self.__y})"`.'
+    solution: |
+      class Waypoint:
+          def __init__(self, label: str, x: int, y: int) -> None:
+              self.__label = label
+              self.__x = x
+              self.__y = y
+
+          def __str__(self) -> str:
+              return f"{self.__label}({self.__x}, {self.__y})"
+  - id: u7-ex05
+    kind: drill
+    difficulty: 2
+    title: Meter reading (__str__ and __float__)
+    concepts: [class, dunder, __str__, __float__]
+    prompt: |
+      Implement a class `MeterReading` storing a private numeric `__value` (`float`) and `__unit` (`str`).
+
+      - `__init__(self, value: float, unit: str) -> None`
+      - `__str__(self) -> str` returning `"<value with 2 decimals> <unit>"`
+      - `__float__(self) -> float` returning `float(self.__value)`
+
+      | Test | Result |
+      | --- | --- |
+      | `r = MeterReading(12.5, "V")`<br>`print(r)`<br>`print(float(r) + 1.0)` | `12.50 V`<br>`13.5` |
+    starter: |
+      class MeterReading:
+          pass
+    tests:
+      - post: |
+          r = MeterReading(12.5, "V")
+          print(r)
+          print(float(r) + 1.0)
+        out: |
+          12.50 V
+          13.5
+      - expr: str(MeterReading(3.456, "m"))
+        expect: "'3.46 m'"
+      - expr: float(MeterReading(7, "A"))
+        expect: "7.0"
+        msg: __float__ returns a float even when constructed with an int
+      - uses: [class, "dunder:__str__", "dunder:__float__"]
+        msg: Defines __str__ and __float__
+    hints:
+      - 'Format with `f"{self.__value:.2f} {self.__unit}"` in `__str__`.'
+      - 'In `__float__`, return `float(self.__value)` so even an `int` input converts to `float`.'
+    solution: |
+      class MeterReading:
+          def __init__(self, value: float, unit: str) -> None:
+              self.__value = value
+              self.__unit = unit
+
+          def __str__(self) -> str:
+              return f"{self.__value:.2f} {self.__unit}"
+
+          def __float__(self) -> float:
+              return float(self.__value)
+  - id: u7-ex06
+    kind: drill
+    difficulty: 2
+    title: Normalized compass heading
+    concepts: [class, invariant, modulo, mutator, __str__]
+    prompt: |
+      Implement a class `Heading` representing a compass angle in integer degrees. Class invariant: private `__degrees` is **always** in `0 <= __degrees < 360`.
+
+      - `__init__(self, degrees: int = 0) -> None` normalizes `degrees` into `[0, 360)` using `% 360`.
+      - `get_degrees(self) -> int` returns `__degrees`.
+      - `turn(self, delta: int) -> None` adds `delta` (positive or negative) and restores the invariant.
+      - `__str__(self) -> str` returns `"<degrees> deg"`.
+
+      | Test | Result |
+      | --- | --- |
+      | `h = Heading(350)`<br>`h.turn(30)`<br>`print(h)` | `20 deg` |
+      | `h2 = Heading(-45)`<br>`print(h2.get_degrees())` | `315` |
+    starter: |
+      class Heading:
+          pass
+    tests:
+      - post: |
+          h = Heading(350)
+          h.turn(30)
+          print(h)
+        out: 20 deg
+      - assert: |
+          h = Heading(-45)
+          assert h.get_degrees() == 315
+          h.turn(-320)
+          assert h.get_degrees() == 355
+        msg: Handles negative initial angles and negative turns
+      - assert: |
+          h = Heading()
+          assert h.get_degrees() == 0 and str(h) == "0 deg"
+          h.turn(720)
+          assert h.get_degrees() == 0
+        msg: Default 0 and full rotations
+      - uses: [class, "dunder:__init__", "dunder:__str__"]
+        msg: Defines Heading with __init__ and __str__
+    hints:
+      - 'In Python, `-45 % 360` is `315` — `% 360` always yields a value in `0..359`.'
+      - 'In `turn(self, delta: int)`, update `self.__degrees = (self.__degrees + delta) % 360`.'
+    solution: |
+      class Heading:
+          def __init__(self, degrees: int = 0) -> None:
+              self.__degrees = degrees % 360
+
+          def get_degrees(self) -> int:
+              return self.__degrees
+
+          def turn(self, delta: int) -> None:
+              self.__degrees = (self.__degrees + delta) % 360
+
+          def __str__(self) -> str:
+              return f"{self.__degrees} deg"
+  - id: u7-ex07
+    kind: drill
+    difficulty: 2
+    title: 2D vector with == and +
+    concepts: [class, dunder, __eq__, __add__, isinstance, NotImplemented]
+    prompt: |
+      Implement a class `Vector2D` with private `__x` and `__y` (`float`).
+
+      - `__init__(self, x: float = 0.0, y: float = 0.0) -> None`
+      - `get_x(self) -> float`, `get_y(self) -> float`
+      - `__str__(self) -> str` returning `"(<x>, <y>)"`
+      - `__eq__(self, other: object) -> bool`: if `other` is a `Vector2D`, compare both components; otherwise return `NotImplemented`.
+      - `__add__(self, other: Vector2D) -> Vector2D`: if `other` is a `Vector2D`, return a **new** `Vector2D` with summed components (without modifying `self` or `other`); otherwise return `NotImplemented`.
+
+      | Test | Result |
+      | --- | --- |
+      | `u = Vector2D(1, 2)`<br>`v = Vector2D(3, -1)`<br>`print(u + v, (u + v) == Vector2D(4, 1), u == (1, 2))` | `(4, 1) True False` |
+    starter: |
+      from __future__ import annotations
+
+      class Vector2D:
+          pass
+    tests:
+      - assert: |
+          u = Vector2D(1, 2)
+          v = Vector2D(3, -1)
+          w = u + v
+          assert isinstance(w, Vector2D)
+          assert w == Vector2D(4, 1)
+          assert str(w) == "(4, 1)"
+          assert u == Vector2D(1, 2) and v == Vector2D(3, -1), "Do not mutate operands"
+        msg: Vector addition and equality
+      - assert: |
+          u = Vector2D(1, 2)
+          assert (u == (1, 2)) is False
+          assert u.__eq__("nope") is NotImplemented, "__eq__ should return NotImplemented for other types"
+          assert u.__add__(5) is NotImplemented, "__add__ should return NotImplemented for other types"
+        msg: Mixed operand returns NotImplemented
+      - uses: [class, "dunder:__eq__", "dunder:__add__", "dunder:__str__", "call:isinstance"]
+        msg: Implements __str__, __eq__, and __add__ using isinstance
+    hints:
+      - 'Check `if not isinstance(other, Vector2D): return NotImplemented` at the top of both `__eq__` and `__add__`.'
+      - 'In `__add__`, return `Vector2D(self.__x + other.__x, self.__y + other.__y)`.'
+    solution: |
+      from __future__ import annotations
+
+      class Vector2D:
+          def __init__(self, x: float = 0.0, y: float = 0.0) -> None:
+              self.__x = x
+              self.__y = y
+
+          def get_x(self) -> float:
+              return self.__x
+
+          def get_y(self) -> float:
+              return self.__y
+
+          def __str__(self) -> str:
+              return f"({self.__x}, {self.__y})"
+
+          def __eq__(self, other: object) -> bool:
+              if not isinstance(other, Vector2D):
+                  return NotImplemented
+              return self.__x == other.__x and self.__y == other.__y
+
+          def __add__(self, other: Vector2D) -> Vector2D:
+              if not isinstance(other, Vector2D):
+                  return NotImplemented
+              return Vector2D(self.__x + other.__x, self.__y + other.__y)
+  - id: u7-ex08
+    kind: drill
+    difficulty: 2
+    title: Comparing scores with mixed int operands
+    concepts: [class, dunder, __eq__, __lt__, isinstance, NotImplemented]
+    prompt: |
+      Implement a class `Score` storing a private integer `__points`.
+
+      - `__init__(self, points: int = 0) -> None`
+      - `get_points(self) -> int`
+      - `__eq__(self, other: object) -> bool`: supports another `Score` or an `int`; returns `NotImplemented` for any other type.
+      - `__lt__(self, other: object) -> bool`: supports another `Score` or an `int`; returns `NotImplemented` for any other type.
+
+      | Test | Result |
+      | --- | --- |
+      | `s = Score(40)`<br>`print(s == Score(40), s == 40, 40 == s, s < 50, s == "40")` | `True True True True False` |
+    starter: |
+      class Score:
+          pass
+    tests:
+      - assert: |
+          s1 = Score(40)
+          s2 = Score(55)
+          assert s1 == Score(40) and not (s1 == s2)
+          assert s1 == 40 and 40 == s1
+          assert (s1 == "40") is False
+          assert s1.__eq__("40") is NotImplemented
+        msg: Equality with Score, int, reversed int, and unsupported types
+      - assert: |
+          s1 = Score(40)
+          s2 = Score(55)
+          assert s1 < s2 and not (s2 < s1)
+          assert s1 < 50 and not (s1 < 40)
+          assert s1.__lt__("50") is NotImplemented
+        msg: Less-than with Score, int, and unsupported types
+      - assert: |
+          s = Score()
+          assert s.get_points() == 0 and s == 0
+        msg: Default points is 0
+      - uses: [class, "dunder:__eq__", "dunder:__lt__", "call:isinstance"]
+        msg: Uses __eq__, __lt__, and isinstance
+    hints:
+      - 'In `__eq__` and `__lt__`, handle `isinstance(other, Score)` using `other.__points`, then `isinstance(other, int)` using `other` (tip: check `not isinstance(other, bool)` or remember `bool` is a subclass of `int` — either way `int` matches whole numbers!).'
+      - 'Return `NotImplemented` for everything else so `40 == s` and `s == "40"` behave cleanly.'
+    solution: |
+      class Score:
+          def __init__(self, points: int = 0) -> None:
+              self.__points = points
+
+          def get_points(self) -> int:
+              return self.__points
+
+          def __eq__(self, other: object) -> bool:
+              if isinstance(other, Score):
+                  return self.__points == other.__points
+              if isinstance(other, int):
+                  return self.__points == other
+              return NotImplemented
+
+          def __lt__(self, other: object) -> bool:
+              if isinstance(other, Score):
+                  return self.__points < other.__points
+              if isinstance(other, int):
+                  return self.__points < other
+              return NotImplemented
+  - id: u7-ex09
+    kind: drill
+    difficulty: 2
+    title: Reduced ratio with multiplication
+    concepts: [class, invariant, assert, gcd, __str__, __mul__]
+    prompt: |
+      Implement a class `Ratio` representing a rational number in canonical form:
+      - Denominator is never `0` (enforced with `assert`).
+      - Always reduced using `math.gcd`, with a **positive** denominator (`0` stored as `0/1`).
+      - Constructor `__init__(self, n: int = 0, d: int = 1) -> None` storing private `__num` and `__den`.
+      - `__str__(self) -> str`: `"<num>"` if `__den == 1`, else `"<num>/<den>"`.
+      - `__mul__(self, other: Ratio) -> Ratio`: returns a new `Ratio` (`NotImplemented` if `other` is not a `Ratio`).
+
+      | Test | Result |
+      | --- | --- |
+      | `print(Ratio(6, -9))`<br>`print(Ratio(2, 3) * Ratio(9, 4))`<br>`print(Ratio(0, 7))` | `-2/3`<br>`3/2`<br>`0` |
+    starter: |
+      from __future__ import annotations
+      from math import gcd
+
+      class Ratio:
+          pass
+    tests:
+      - post: |
+          print(Ratio(6, -9))
+          print(Ratio(2, 3) * Ratio(9, 4))
+          print(Ratio(0, 7))
+        out: |
+          -2/3
+          3/2
+          0
+      - assert: |
+          r = Ratio(8, 4)
+          assert str(r) == "2"
+          assert str(Ratio(-3, -6)) == "1/2"
+          assert str(Ratio()) == "0"
+        msg: Whole numbers, double negatives, and defaults
+      - assert: |
+          try:
+              Ratio(5, 0)
+          except AssertionError:
+              pass
+          else:
+              raise AssertionError("Ratio(5, 0) should raise AssertionError")
+        msg: Zero denominator rejected by assert
+      - assert: |
+          assert (Ratio(1, 2).__mul__(3)) is NotImplemented
+        msg: Non-Ratio operand returns NotImplemented
+      - uses: [class, assert, "dunder:__str__", "dunder:__mul__"]
+        msg: Uses assert, __str__, and __mul__
+    hints:
+      - 'Compute `g = gcd(n, d)`, divide both `n // g` and `d // g`, and if `self.__den < 0` flip both signs.'
+      - 'In `__mul__`, check `isinstance(other, Ratio)` and return `Ratio(self.__num * other.__num, self.__den * other.__den)` — `__init__` reduces it automatically.'
+    solution: |
+      from __future__ import annotations
+      from math import gcd
+
+      class Ratio:
+          def __init__(self, n: int = 0, d: int = 1) -> None:
+              assert d != 0, "Denominator must not be 0"
+              g = gcd(n, d)
+              self.__num = n // g
+              self.__den = d // g
+              if self.__den < 0:
+                  self.__num = -self.__num
+                  self.__den = -self.__den
+
+          def __str__(self) -> str:
+              return f"{self.__num}" if self.__den == 1 else f"{self.__num}/{self.__den}"
+
+          def __mul__(self, other: Ratio) -> Ratio:
+              if not isinstance(other, Ratio):
+                  return NotImplemented
+              return Ratio(self.__num * other.__num, self.__den * other.__den)
+  - id: u7-ex10
+    kind: drill
+    difficulty: 2
+    title: Tracking a drone fleet (@classmethod)
+    concepts: [class, class-variable, classmethod, private-attr]
+    prompt: |
+      Implement a class `Drone` that counts how many drones have been created in a private class variable `__fleet_count = 0`:
+
+      - `__init__(self, callsign: str) -> None` stores private `__callsign`, increments `Drone.__fleet_count`, and stores that count as private `__serial` (`1` for the first drone, `2` for the second, …).
+      - `get_callsign(self) -> str` and `get_serial(self) -> int`
+      - `@classmethod def fleet_size(cls) -> int` returning `cls.__fleet_count`
+      - `@classmethod def reset_fleet(cls) -> None` setting `cls.__fleet_count = 0`
+
+      | Test | Result |
+      | --- | --- |
+      | `Drone.reset_fleet()`<br>`d1 = Drone("Alpha")`<br>`d2 = Drone("Beta")`<br>`print(d1.get_serial(), d2.get_serial(), Drone.fleet_size())` | `1 2 2` |
+    starter: |
+      class Drone:
+          pass
+    tests:
+      - assert: |
+          Drone.reset_fleet()
+          assert Drone.fleet_size() == 0
+          d1 = Drone("Alpha")
+          d2 = Drone("Beta")
+          assert d1.get_callsign() == "Alpha" and d1.get_serial() == 1
+          assert d2.get_callsign() == "Beta" and d2.get_serial() == 2
+          assert Drone.fleet_size() == 2
+        msg: Tracks serial numbers and fleet size
+      - assert: |
+          Drone.reset_fleet()
+          assert Drone.fleet_size() == 0
+          d = Drone("Gamma")
+          assert d.get_serial() == 1 and Drone.fleet_size() == 1
+        msg: reset_fleet resets counter to 0
+      - uses: [class, classmethod]
+        msg: Uses @classmethod
+    hints:
+      - 'Define `__fleet_count = 0` directly inside `class Drone:` (outside `__init__`).'
+      - 'Update it via `Drone.__fleet_count += 1` inside `__init__`, and access `cls.__fleet_count` inside the `@classmethod` methods.'
+    solution: |
+      class Drone:
+          __fleet_count = 0
+
+          def __init__(self, callsign: str) -> None:
+              self.__callsign = callsign
+              Drone.__fleet_count += 1
+              self.__serial = Drone.__fleet_count
+
+          def get_callsign(self) -> str:
+              return self.__callsign
+
+          def get_serial(self) -> int:
+              return self.__serial
+
+          @classmethod
+          def fleet_size(cls) -> int:
+              return cls.__fleet_count
+
+          @classmethod
+          def reset_fleet(cls) -> None:
+              cls.__fleet_count = 0
+  - id: u7-ex11
+    kind: drill
+    difficulty: 2
+    title: LIFO stack class
+    concepts: [class, stack, assert, private-attr, list]
+    prompt: |
+      Implement a `LifoStack` class backed by a private list `self.__items`:
+
+      - `__init__(self) -> None`: starts empty
+      - `push(self, item) -> None`: puts `item` on top
+      - `pop(self)`: asserts the stack is not empty, then removes and returns the top item
+      - `top(self)`: asserts the stack is not empty, then returns the top item without removing it
+      - `size(self) -> int`: number of stored items
+      - `is_empty(self) -> bool`: `True` iff empty
+
+      | Test | Result |
+      | --- | --- |
+      | `s = LifoStack()`<br>`s.push(10); s.push(20)`<br>`print(s.top(), s.pop(), s.size(), s.is_empty())` | `20 20 1 False` |
+    starter: |
+      class LifoStack:
+          pass
+    tests:
+      - assert: |
+          s = LifoStack()
+          assert s.is_empty() and s.size() == 0
+          s.push(10)
+          s.push(20)
+          assert not s.is_empty() and s.size() == 2
+          assert s.top() == 20 and s.size() == 2
+          assert s.pop() == 20 and s.pop() == 10
+          assert s.is_empty() and s.size() == 0
+        msg: LIFO push/top/pop/size/is_empty work together
+      - assert: |
+          a = LifoStack()
+          b = LifoStack()
+          a.push("x")
+          assert b.is_empty(), "Two stacks must not share the same list!"
+        msg: Separate instances have independent lists
+      - assert: |
+          s = LifoStack()
+          for fn in (s.pop, s.top):
+              try:
+                  fn()
+              except AssertionError:
+                  pass
+              else:
+                  raise AssertionError(f"{fn.__name__}() on empty stack should raise AssertionError")
+        msg: pop() and top() assert non-empty
+      - uses: [class, assert]
+        msg: Uses class and assert
+    hints:
+      - 'Create `self.__items = []` inside `__init__`, not in the class body.'
+      - 'Use `self.__items.append(item)`, `self.__items[-1]`, and `self.__items.pop()`.'
+    solution: |
+      class LifoStack:
+          def __init__(self) -> None:
+              self.__items = []
+
+          def push(self, item) -> None:
+              self.__items.append(item)
+
+          def pop(self):
+              assert not self.is_empty(), "Stack is empty"
+              return self.__items.pop()
+
+          def top(self):
+              assert not self.is_empty(), "Stack is empty"
+              return self.__items[-1]
+
+          def size(self) -> int:
+              return len(self.__items)
+
+          def is_empty(self) -> bool:
+              return len(self.__items) == 0
+  - id: u7-ex12
+    kind: drill
+    difficulty: 2
+    title: Bounded step counter
+    concepts: [class, class-variable, assert, mutator]
+    prompt: |
+      Implement a class `StepCounter` with a public class constant `MAX_STEPS = 100`:
+
+      - `__init__(self) -> None` sets private `__steps = 0`.
+      - `advance(self, amount: int = 1) -> None` asserts `amount >= 0` and increases `__steps` by `amount`, capping it at `StepCounter.MAX_STEPS`.
+      - `reset(self) -> None` sets `__steps = 0`.
+      - `get_steps(self) -> int` returns `__steps`.
+
+      | Test | Result |
+      | --- | --- |
+      | `c = StepCounter()`<br>`c.advance(80); c.advance(50)`<br>`print(c.get_steps(), StepCounter.MAX_STEPS)` | `100 100` |
+    starter: |
+      class StepCounter:
+          MAX_STEPS = 100
+    tests:
+      - assert: |
+          assert StepCounter.MAX_STEPS == 100
+          c = StepCounter()
+          assert c.get_steps() == 0
+          c.advance()
+          assert c.get_steps() == 1
+          c.advance(80)
+          assert c.get_steps() == 81
+          c.advance(50)
+          assert c.get_steps() == 100
+          c.reset()
+          assert c.get_steps() == 0
+        msg: Advances, caps at MAX_STEPS, and resets
+      - assert: |
+          c = StepCounter()
+          try:
+              c.advance(-1)
+          except AssertionError:
+              pass
+          else:
+              raise AssertionError("Negative amount should raise AssertionError")
+        msg: Rejects negative amount with assert
+      - uses: [class, assert]
+        msg: Uses class and assert
+    hints:
+      - 'In `advance`, check `assert amount >= 0`, then set `self.__steps = min(StepCounter.MAX_STEPS, self.__steps + amount)`.'
+    solution: |
+      class StepCounter:
+          MAX_STEPS = 100
+
+          def __init__(self) -> None:
+              self.__steps = 0
+
+          def advance(self, amount: int = 1) -> None:
+              assert amount >= 0, "amount must not be negative"
+              self.__steps = min(StepCounter.MAX_STEPS, self.__steps + amount)
+
+          def reset(self) -> None:
+              self.__steps = 0
+
+          def get_steps(self) -> int:
+              return self.__steps
+  - id: u7-ex13
+    kind: drill
+    difficulty: 3
+    title: Temperature with absolute-zero invariant
+    concepts: [class, assert, dunder, __eq__, __lt__, NotImplemented]
+    prompt: |
+      Implement a class `Temperature` storing degrees Celsius in private `__celsius` (`float`), with public class constant `ABS_ZERO = -273.15`:
+
+      - `__init__(self, celsius: float = 0.0) -> None` asserts `celsius >= Temperature.ABS_ZERO`.
+      - `celsius(self) -> float`, `kelvin(self) -> float` (`celsius + 273.15`), `fahrenheit(self) -> float` (`celsius * 9 / 5 + 32`).
+      - `__eq__(self, other: object) -> bool` and `__lt__(self, other: object) -> bool` comparing two `Temperature` instances (returning `NotImplemented` for other types).
+
+      | Test | Result |
+      | --- | --- |
+      | `t = Temperature(100.0)`<br>`print(t.kelvin(), t.fahrenheit(), Temperature(0) < t)` | `373.15 212.0 True` |
+    starter: |
+      class Temperature:
+          ABS_ZERO = -273.15
+    tests:
+      - assert: |
+          t0 = Temperature(0.0)
+          t1 = Temperature(100.0)
+          assert t1.celsius() == 100.0
+          assert abs(t1.kelvin() - 373.15) < 1e-9
+          assert abs(t1.fahrenheit() - 212.0) < 1e-9
+          assert t0 < t1 and not (t1 < t0)
+          assert t0 == Temperature()
+        msg: Conversions and comparisons work
+      - assert: |
+          t = Temperature(-273.15)
+          assert abs(t.kelvin()) < 1e-9
+          try:
+              Temperature(-274.0)
+          except AssertionError:
+              pass
+          else:
+              raise AssertionError("Below ABS_ZERO must fail assert")
+        msg: Enforces ABS_ZERO invariant
+      - assert: |
+          t = Temperature(20)
+          assert t.__eq__(20) is NotImplemented
+          assert t.__lt__(20) is NotImplemented
+        msg: Returns NotImplemented for non-Temperature operands
+      - uses: [class, assert, "dunder:__eq__", "dunder:__lt__"]
+        msg: Uses assert, __eq__, and __lt__
+    hints:
+      - 'Check `assert celsius >= Temperature.ABS_ZERO` in `__init__`.'
+      - 'In `__eq__` and `__lt__`, return `NotImplemented` if `not isinstance(other, Temperature)`.'
+    solution: |
+      class Temperature:
+          ABS_ZERO = -273.15
+
+          def __init__(self, celsius: float = 0.0) -> None:
+              assert celsius >= Temperature.ABS_ZERO, "Below absolute zero"
+              self.__celsius = float(celsius)
+
+          def celsius(self) -> float:
+              return self.__celsius
+
+          def kelvin(self) -> float:
+              return self.__celsius + 273.15
+
+          def fahrenheit(self) -> float:
+              return self.__celsius * 9 / 5 + 32
+
+          def __eq__(self, other: object) -> bool:
+              if not isinstance(other, Temperature):
+                  return NotImplemented
+              return self.__celsius == other.__celsius
+
+          def __lt__(self, other: object) -> bool:
+              if not isinstance(other, Temperature):
+                  return NotImplemented
+              return self.__celsius < other.__celsius
+  - id: u7-ex14
+    kind: drill
+    difficulty: 3
+    title: Class TripDistance (exam-style)
+    concepts: [class, private-attr, getter, setter, assert, type-hints]
+    prompt: |
+      Implement a class `TripDistance` that stores a driven distance in whole kilometres and remaining metres as private attributes `__km` and `__meters` (both `int`).
+
+      - Constructor `__init__(self, km: int = 0, meters: int = 0) -> None` with invariant `km >= 0` and `0 <= meters < 1000` (checked with `assert`).
+      - Mutator `set_distance(self, km: int, meters: int) -> None` checking the same invariant.
+      - Accessors `get_km(self) -> int` and `get_meters(self) -> int`.
+      - Accessor `to_meters(self) -> int` returning the total distance in metres (e.g. `2 km 350 m` → `2350`).
+      - Method `get_difference(self, other: TripDistance) -> int` returning `self.to_meters() - other.to_meters()`.
+
+      | Test | Result |
+      | --- | --- |
+      | `d1 = TripDistance(2, 350)`<br>`d2 = TripDistance(1, 800)`<br>`print(d1.to_meters(), d1.get_difference(d2))` | `2350 550` |
+    starter: |
+      from __future__ import annotations
+
+      class TripDistance:
+          pass
+    tests:
+      - post: |
+          d1 = TripDistance(2, 350)
+          d2 = TripDistance(1, 800)
+          print(d1.to_meters(), d1.get_difference(d2))
+        out: 2350 550
+      - assert: |
+          d = TripDistance()
+          assert d.get_km() == 0 and d.get_meters() == 0 and d.to_meters() == 0
+          d.set_distance(5, 40)
+          assert d.get_km() == 5 and d.get_meters() == 40 and d.to_meters() == 5040
+          assert d.get_difference(TripDistance(6, 0)) == -960
+        msg: Defaults, mutator, and negative difference
+      - assert: |
+          d = TripDistance(1, 10)
+          assert hasattr(d, "_TripDistance__km") and hasattr(d, "_TripDistance__meters"), "Store km and meters in private __km and __meters"
+          for args in [(-1, 0), (0, -5), (1, 1000)]:
+              try:
+                  TripDistance(*args)
+              except AssertionError:
+                  pass
+              else:
+                  raise AssertionError(f"TripDistance{args} should fail assert")
+        msg: Private attributes and invariant assertions
+      - uses: [class, "dunder:__init__", assert]
+        msg: Defines TripDistance with __init__ and assert
+    hints:
+      - 'Call `self.set_distance(km, meters)` from `__init__` so the invariant check lives in one place.'
+      - 'In `set_distance`, assert `km >= 0 and 0 <= meters < 1000`, then assign `self.__km = km` and `self.__meters = meters`.'
+    solution: |
+      from __future__ import annotations
+
+      class TripDistance:
+          def __init__(self, km: int = 0, meters: int = 0) -> None:
+              self.set_distance(km, meters)
+
+          def set_distance(self, km: int, meters: int) -> None:
+              assert km >= 0 and 0 <= meters < 1000, "Invalid distance"
+              self.__km = km
+              self.__meters = meters
+
+          def get_km(self) -> int:
+              return self.__km
+
+          def get_meters(self) -> int:
+              return self.__meters
+
+          def to_meters(self) -> int:
+              return self.__km * 1000 + self.__meters
+
+          def get_difference(self, other: TripDistance) -> int:
+              return self.to_meters() - other.to_meters()
+  - id: u7-ex15
+    kind: drill
+    difficulty: 3
+    title: Grayscale pixel grid (negative and binarize)
+    concepts: [class, class-variable, matrix, mutator, private-attr]
+    prompt: |
+      Implement a class `GrayGrid` managing a 2D list of integer grayscale pixel values (`0` to `255`), with public class constants `BLACK = 0` and `WHITE = 255`:
+
+      - `__init__(self, pixels: list[list[int]]) -> None` stores a **copy** of the rows in private `self.__pixels` (so changing the caller's list does not alter the grid).
+      - `get_pixel(self, row: int, col: int) -> int` returns the pixel value at `(row, col)`.
+      - `negative(self) -> None` replaces every pixel `p` in place with `GrayGrid.WHITE - p`.
+      - `binarize(self, threshold: int) -> None` replaces every pixel `p` in place with `GrayGrid.BLACK` if `p < threshold`, else `GrayGrid.WHITE`.
+
+      | Test | Result |
+      | --- | --- |
+      | `g = GrayGrid([[0, 191], [255, 100]])`<br>`g.negative()`<br>`print(g.get_pixel(0, 1), g.get_pixel(1, 0))` | `64 0` |
+    starter: |
+      class GrayGrid:
+          BLACK = 0
+          WHITE = 255
+    tests:
+      - assert: |
+          raw = [[0, 191], [255, 100]]
+          g = GrayGrid(raw)
+          raw[0][0] = 99
+          assert g.get_pixel(0, 0) == 0, "Constructor must copy the rows"
+          g.negative()
+          assert g.get_pixel(0, 0) == 255 and g.get_pixel(0, 1) == 64
+          assert g.get_pixel(1, 0) == 0 and g.get_pixel(1, 1) == 155
+        msg: Copies input and computes negative
+      - assert: |
+          g = GrayGrid([[0, 127, 128, 255]])
+          g.binarize(128)
+          assert [g.get_pixel(0, c) for c in range(4)] == [0, 0, 255, 255]
+        msg: Binarize uses p < threshold -> BLACK, else WHITE
+      - uses: [class, "dunder:__init__"]
+        msg: Implements class GrayGrid
+    hints:
+      - 'Copy each row with `self.__pixels = [row[:] for row in pixels]`.'
+      - 'Loop over row and column indices `for r in range(len(self.__pixels)): for c in range(len(self.__pixels[r])):` to update pixels in place.'
+    solution: |
+      class GrayGrid:
+          BLACK = 0
+          WHITE = 255
+
+          def __init__(self, pixels: list[list[int]]) -> None:
+              self.__pixels = [row[:] for row in pixels]
+
+          def get_pixel(self, row: int, col: int) -> int:
+              return self.__pixels[row][col]
+
+          def negative(self) -> None:
+              for r in range(len(self.__pixels)):
+                  for c in range(len(self.__pixels[r])):
+                      self.__pixels[r][c] = GrayGrid.WHITE - self.__pixels[r][c]
+
+          def binarize(self, threshold: int) -> None:
+              for r in range(len(self.__pixels)):
+                  for c in range(len(self.__pixels[r])):
+                      p = self.__pixels[r][c]
+                      self.__pixels[r][c] = GrayGrid.BLACK if p < threshold else GrayGrid.WHITE
+  - id: u7-ex16
+    kind: predict-output
+    difficulty: 1
+    title: Object references and aliasing
+    concepts: [class, reference, aliasing, mutator]
+    prompt: |
+      What does this program print?
+    starter: ""
+    tests: []
+    hints:
+      - '`b = a` copies the reference, so `a` and `b` point to the **same** `Cell` object.'
+      - '`c = Cell(10)` creates a separate object.'
+    solution: |
+      class Cell:
+          def __init__(self, val):
+              self.__val = val
+
+          def add(self, d):
+              self.__val += d
+
+          def get(self):
+              return self.__val
+
+      a = Cell(10)
+      b = a
+      c = Cell(10)
+      b.add(5)
+      print(a.get(), b.get(), c.get())
+      print(a is b, a is c)
+  - id: u7-ex17
+    kind: predict-output
+    difficulty: 2
+    title: Class variable versus instance shadow
+    concepts: [class, class-variable, shadowing]
+    prompt: |
+      What does this program print?
+    starter: ""
+    tests: []
+    hints:
+      - '`self.count += 1` reads `Node.count` (0), adds 1, and stores `count = 1` on `self` without changing `Node.count`.'
+      - '`Node.shared += 1` updates the class variable itself.'
+    solution: |
+      class Node:
+          count = 0
+          shared = 0
+
+          def __init__(self):
+              self.count += 1
+              Node.shared += 1
+
+      n1 = Node()
+      n2 = Node()
+      print(Node.count, n1.count, n2.count)
+      print(Node.shared, n1.shared, n2.shared)
+  - id: u7-ex18
+    kind: predict-output
+    difficulty: 3
+    title: Dunder hooks in action
+    concepts: [class, dunder, __str__, __add__, __eq__, NotImplemented]
+    prompt: |
+      What does this program print?
+    starter: ""
+    tests: []
+    hints:
+      - '`print(a + b)` calls `a.__add__(b)`, then `__str__()` on the new `Meter`.'
+      - 'For `12 == a + b`, `int.__eq__` returns `NotImplemented`, so Python calls `(a + b).__eq__(12)`.'
+    solution: |
+      class Meter:
+          def __init__(self, v):
+              self.__v = v
+
+          def __str__(self):
+              return f"{self.__v}m"
+
+          def __add__(self, other):
+              return Meter(self.__v + other.__v)
+
+          def __eq__(self, other):
+              if isinstance(other, Meter):
+                  return self.__v == other.__v
+              if isinstance(other, int):
+                  return self.__v == other
+              return NotImplemented
+
+      a = Meter(5)
+      b = Meter(7)
+      c = a + b
+      print(c)
+      print(c == 12, 12 == c, c == "12m")
+  - id: u7-ex19
+    kind: quiz
+    difficulty: 1
+    title: Class components and method kinds
+    concepts: [class, constructor, accessor, mutator, classmethod, visibility]
+    prompt: |
+      Answer the questions about classes, methods, and visibility conventions in Python.
+    parts:
+      - blank: A method that initializes a newly instantiated object is called a …
+        options: [constructor, accessor, mutator, destructor]
+        answer: [constructor]
+      - blank: A method that only reads and returns part of an object's state is called an … (getter).
+        options: [accessor, mutator, constructor, decorator]
+        answer: [accessor]
+      - blank: A method that changes an object's state while preserving its invariant is called a … (setter).
+        options: [mutator, accessor, constructor, class variable]
+        answer: [mutator]
+      - blank: By Python naming convention, private attributes and private helper methods start with …
+        options: ["a double underscore (__)", "a single letter", "an at sign (@)", "UPPERCASE letters"]
+        answer: ["a double underscore (__)"]
+      - choice: Select all statements that are true.
+        multi: true
+        options:
+          - "Every instance method takes the object itself (`self`) as its zeroth parameter."
+          - "A class method decorated with `@classmethod` receives the class (`cls`) as its first parameter and can be called without creating an instance."
+          - "Class methods can directly read instance variables (`self.__x`) even when called on the class."
+          - "Instance methods can access both instance variables and class variables."
+        answer: [0, 1, 3]
+    explain: |
+      Constructors (`__init__`) set up new objects, accessors (getters) read state, and mutators (setters) modify state. Instance methods operate on one object (`self`) and may also read class variables; class methods (`@classmethod`) operate on the class (`cls`) and have no `self`.
+    hints:
+      - 'Distinguish instance-level (`self`) from class-level (`cls`).'
+    starter: ""
+    tests: []
+  - id: u7-ex20
+    kind: quiz
+    difficulty: 2
+    title: Invariants, privacy, and dunder rules
+    concepts: [invariant, name-mangling, dunder, NotImplemented, annotations]
+    prompt: |
+      Answer the questions about Python's object model and dunder methods.
+    parts:
+      - choice: Select all statements that are true.
+        multi: true
+        options:
+          - "A class invariant must hold at the end of `__init__` and after every public method call."
+          - "Inside `class Fraction`, a method `add(self, other)` is allowed to read `other.__num` because privacy is per class, not per object."
+          - "Returning `NotImplemented` from `__eq__` lets Python retry the comparison on the other operand (e.g. `7 == f`)."
+          - "Returning `NotImplemented` from `__lt__` always evaluates `<` to `False`."
+          - "`from __future__ import annotations` lets a method inside `class Foo` annotate a parameter as `other: Foo`."
+        answer: [0, 1, 2, 4]
+      - blank: Inside `class Box`, the attribute `self.__w` is stored under the name-mangled key …
+        options: [_Box__w, __Box_w, Box__w, _w]
+        answer: [_Box__w]
+      - blank: To let `print(obj)` show a custom string, define the dunder method …
+        options: [__str__, __print__, to_str, __init__]
+        answer: [__str__]
+    explain: |
+      `NotImplemented` falls back to identity (`False`) only for `==`/`!=`; for `<`, `<=`, `>`, `>=` and arithmetic, if both sides return `NotImplemented`, Python raises `TypeError`. Double-underscore names in `class Box` are mangled to `_Box__name`.
+    hints:
+      - 'Check what happens if both sides return `NotImplemented` for `<` vs. `==`.'
+    starter: ""
+    tests: []
+  - id: u7-ex21
+    kind: quiz
+    difficulty: 2
+    title: Console output with a class
+    concepts: [class, classmethod, private-attr, __str__, AttributeError]
+    prompt: |
+      Type the console output of each statement, run after this code. If a statement raises an exception, type the last line of the traceback (e.g. `AttributeError: ...`).
+    show: |
+      class Badge:
+          __issued = 0
+
+          def __init__(self, code: str) -> None:
+              self.__code = code
+              Badge.__issued += 1
+              self.__nr = Badge.__issued
+
+          def get_code(self) -> str:
+              return self.__code
+
+          def __str__(self) -> str:
+              return f"{self.__code}-{self.__nr}"
+
+          @classmethod
+          def total(cls) -> int:
+              return cls.__issued
+
+      b1 = Badge("A")
+      b2 = Badge("B")
+    parts:
+      - output: print(Badge.total())
+      - output: print(b1, b2)
+      - output: print(b2.get_code())
+      - output: print(b1.__code)
+    explain: |
+      `Badge.total()` is `2` because two instances were created. `print(b1, b2)` calls `__str__` on each (`A-1 B-2`). Accessing `b1.__code` outside the class fails with `AttributeError: 'Badge' object has no attribute '__code'` because `__code` was name-mangled to `_Badge__code`.
+    hints:
+      - 'Remember that outside the class, `b1.__code` is not mangled, so Python raises an `AttributeError`.'
+    starter: ""
+    tests: []
+  - id: u7-ex22
+    kind: fix-the-bug
+    difficulty: 1
+    title: Missing self
+    concepts: [class, self, TypeError]
+    prompt: |
+      `Beacon` stores a private `__name` and returns `"Beacon: <name>"` from `describe()`. Both `describe` and `__init__` have `self` bugs. Fix them.
+
+      | Test | Result |
+      | --- | --- |
+      | `b = Beacon("North")`<br>`print(b.describe())` | `Beacon: North` |
+    starter: |
+      class Beacon:
+          def __init__(self, name: str) -> None:
+              __name = name
+
+          def describe() -> str:
+              return f"Beacon: {self.__name}"
+    tests:
+      - post: |
+          b = Beacon("North")
+          print(b.describe())
+        out: "Beacon: North"
+      - expr: Beacon("East").describe()
+        expect: "'Beacon: East'"
+      - uses: [class, "dunder:__init__"]
+        msg: Defines class Beacon
+    hints:
+      - 'In `__init__`, assigning `__name = name` creates a local variable instead of `self.__name`.'
+      - 'Every instance method needs `self` as its first parameter: `def describe(self) -> str:`.'
+    solution: |
+      class Beacon:
+          def __init__(self, name: str) -> None:
+              self.__name = name
+
+          def describe(self) -> str:
+              return f"Beacon: {self.__name}"
+  - id: u7-ex23
+    kind: fix-the-bug
+    difficulty: 2
+    title: Shared list on every tray
+    concepts: [class, class-variable, instance-variable, mutability]
+    prompt: |
+      Each `ToolTray` should keep its own private list of tool names, with `add(tool)` and `items() -> list[str]`. Currently adding a tool to `t1` also makes it appear in `t2`! Fix the bug.
+
+      | Test | Result |
+      | --- | --- |
+      | `t1 = ToolTray(); t2 = ToolTray()`<br>`t1.add("wrench")`<br>`print(t1.items(), t2.items())` | `['wrench'] []` |
+    starter: |
+      class ToolTray:
+          __tools: list[str] = []
+
+          def add(self, tool: str) -> None:
+              self.__tools.append(tool)
+
+          def items(self) -> list[str]:
+              return self.__tools[:]
+    tests:
+      - assert: |
+          t1 = ToolTray()
+          t2 = ToolTray()
+          t1.add("wrench")
+          t2.add("sensor")
+          assert t1.items() == ["wrench"] and t2.items() == ["sensor"]
+        msg: Two trays do not share tools
+      - assert: |
+          t = ToolTray()
+          assert t.items() == []
+        msg: A new tray starts empty
+      - uses: [class, "dunder:__init__"]
+        msg: Initializes per-instance list in __init__
+    hints:
+      - 'Defining `__tools = []` in the class body creates one list shared by every instance.'
+      - 'Remove the class variable and create `self.__tools: list[str] = []` inside `def __init__(self) -> None:`.'
+    solution: |
+      class ToolTray:
+          def __init__(self) -> None:
+              self.__tools: list[str] = []
+
+          def add(self, tool: str) -> None:
+              self.__tools.append(tool)
+
+          def items(self) -> list[str]:
+              return self.__tools[:]
+  - id: u7-ex24
+    kind: fix-the-bug
+    difficulty: 2
+    title: Counter stuck at zero
+    concepts: [class, class-variable, shadowing, classmethod]
+    prompt: |
+      `Packet` should count every packet ever created in the class variable `created`, returned by `Packet.get_created()`. Right now `Packet.get_created()` stays `0` no matter how many packets are created. Fix it.
+
+      | Test | Result |
+      | --- | --- |
+      | `Packet.created = 0`<br>`a = Packet("ok"); b = Packet("ping")`<br>`print(Packet.get_created())` | `2` |
+    starter: |
+      class Packet:
+          created = 0
+
+          def __init__(self, payload: str) -> None:
+              self.__payload = payload
+              self.created += 1
+
+          @classmethod
+          def get_created(cls) -> int:
+              return cls.created
+    tests:
+      - assert: |
+          Packet.created = 0
+          a = Packet("ok")
+          b = Packet("ping")
+          c = Packet("end")
+          assert Packet.get_created() == 3
+          assert "created" not in vars(a), "Do not shadow created on the instance"
+        msg: Increments class variable Packet.created
+      - uses: [class, classmethod]
+        msg: Uses class and @classmethod
+    hints:
+      - '`self.created += 1` creates an instance attribute on `self` instead of updating `Packet.created`.'
+      - 'Change `self.created += 1` to `Packet.created += 1`.'
+    solution: |
+      class Packet:
+          created = 0
+
+          def __init__(self, payload: str) -> None:
+              self.__payload = payload
+              Packet.created += 1
+
+          @classmethod
+          def get_created(cls) -> int:
+              return cls.created
+  - id: u7-ex25
+    kind: mini-project
+    difficulty: 3
+    title: Rover battery pack with invariants
+    concepts: [class, class-variable, private-attr, assert, mutator, __str__]
+    prompt: |
+      Build a `Battery` class for a rover with public class constants `MIN_LEVEL = 0` and `MAX_LEVEL = 100`, keeping `__capacity_wh` (`float`), `__level` (`int`), and `__cycles` (`int`, starts at `0`) private:
+
+      - `__init__(self, capacity_wh: float, level: int = 100) -> None` — asserts `capacity_wh > 0` and `Battery.MIN_LEVEL <= level <= Battery.MAX_LEVEL`.
+      - Accessors: `get_level(self) -> int`, `get_cycles(self) -> int`, `remaining_wh(self) -> float` (`capacity_wh * level / 100`), `is_low(self, threshold: int = 20) -> bool` (`True` if `__level <= threshold`).
+      - Mutator `drain(self, percent: int) -> None` — asserts `percent >= 0`, subtracts `percent`, clamping at `Battery.MIN_LEVEL`.
+      - Mutator `charge(self, percent: int) -> None` — asserts `percent >= 0`. If `__level < Battery.MAX_LEVEL`, increases `__level` (clamping at `Battery.MAX_LEVEL`); if it reaches `Battery.MAX_LEVEL` from a lower level, increment `__cycles` by `1`.
+      - `__str__(self) -> str` — `"Battery(<level>%, <remaining:.1f>/<capacity:.1f> Wh)"`.
+
+      | Test | Result |
+      | --- | --- |
+      | `b = Battery(200.0, 50)`<br>`b.drain(35)`<br>`print(b, b.is_low())`<br>`b.charge(90)`<br>`print(b, b.get_cycles())` | `Battery(15%, 30.0/200.0 Wh) True`<br>`Battery(100%, 200.0/200.0 Wh) 1` |
+    starter: |
+      class Battery:
+          MIN_LEVEL = 0
+          MAX_LEVEL = 100
+    tests:
+      - post: |
+          b = Battery(200.0, 50)
+          b.drain(35)
+          print(b, b.is_low())
+          b.charge(90)
+          print(b, b.get_cycles())
+        out: |
+          Battery(15%, 30.0/200.0 Wh) True
+          Battery(100%, 200.0/200.0 Wh) 1
+        msg: Drain, low check, charge to full, and cycle count
+      - assert: |
+          b = Battery(100.0)
+          assert b.get_level() == 100 and b.get_cycles() == 0
+          b.charge(10)
+          assert b.get_level() == 100 and b.get_cycles() == 0, "Charging an already full battery does not add a cycle"
+          b.drain(150)
+          assert b.get_level() == 0 and b.remaining_wh() == 0.0
+          b.charge(50)
+          assert b.get_level() == 50 and b.get_cycles() == 0
+          b.charge(50)
+          assert b.get_level() == 100 and b.get_cycles() == 1
+        msg: Clamping and full-charge cycle counting
+      - assert: |
+          b = Battery(80.0, 20)
+          assert b.is_low() is True
+          assert b.is_low(15) is False
+          assert hasattr(b, "_Battery__level") and hasattr(b, "_Battery__cycles"), "Keep __level and __cycles private"
+        msg: Custom low threshold and private attributes
+      - assert: |
+          for args in [(0, 50), (-10, 50), (50, -1), (50, 101)]:
+              try:
+                  Battery(*args)
+              except AssertionError:
+                  pass
+              else:
+                  raise AssertionError(f"Battery{args} should fail assert")
+          b = Battery(100.0, 50)
+          for fn in (lambda: b.drain(-5), lambda: b.charge(-1)):
+              try:
+                  fn()
+              except AssertionError:
+                  pass
+              else:
+                  raise AssertionError("Negative drain/charge should fail assert")
+        msg: Constructor and mutator assertions
+      - uses: [class, assert, "dunder:__init__", "dunder:__str__"]
+        msg: Uses class, assert, __init__, and __str__
+    hints:
+      - 'In `charge`, remember `was_full = self.__level == Battery.MAX_LEVEL` before clamping `self.__level = min(Battery.MAX_LEVEL, self.__level + percent)`.'
+      - 'If `not was_full and self.__level == Battery.MAX_LEVEL`, increment `self.__cycles += 1`.'
+      - 'Use `self.remaining_wh()` inside `__str__`.'
+    solution: |
+      class Battery:
+          MIN_LEVEL = 0
+          MAX_LEVEL = 100
+
+          def __init__(self, capacity_wh: float, level: int = 100) -> None:
+              assert capacity_wh > 0, "Capacity must be positive"
+              assert Battery.MIN_LEVEL <= level <= Battery.MAX_LEVEL, "Level out of range"
+              self.__capacity_wh = float(capacity_wh)
+              self.__level = level
+              self.__cycles = 0
+
+          def get_level(self) -> int:
+              return self.__level
+
+          def get_cycles(self) -> int:
+              return self.__cycles
+
+          def remaining_wh(self) -> float:
+              return self.__capacity_wh * self.__level / 100
+
+          def is_low(self, threshold: int = 20) -> bool:
+              return self.__level <= threshold
+
+          def drain(self, percent: int) -> None:
+              assert percent >= 0, "Drain must not be negative"
+              self.__level = max(Battery.MIN_LEVEL, self.__level - percent)
+
+          def charge(self, percent: int) -> None:
+              assert percent >= 0, "Charge must not be negative"
+              was_full = self.__level == Battery.MAX_LEVEL
+              self.__level = min(Battery.MAX_LEVEL, self.__level + percent)
+              if not was_full and self.__level == Battery.MAX_LEVEL:
+                  self.__cycles += 1
+
+          def __str__(self) -> str:
+              return f"Battery({self.__level}%, {self.remaining_wh():.1f}/{self.__capacity_wh:.1f} Wh)"
+  - id: u7-ex26
+    kind: mini-project
+    difficulty: 3
+    title: Grid robot simulator
+    concepts: [class, invariant, assert, mutator, match, __str__]
+    prompt: |
+      Build a `GridRobot` class that moves on a bounded grid of `width × height` cells (`0 <= x < width`, `0 <= y < height`, where `"N"` increases `y`, `"S"` decreases `y`, `"E"` increases `x`, `"W"` decreases `x`). Store state in private attributes (`__width`, `__height`, `__x`, `__y`, `__heading`, `__steps`):
+
+      - `__init__(self, width: int, height: int, x: int = 0, y: int = 0, heading: str = "N") -> None` — asserts `width > 0`, `height > 0`, `0 <= x < width`, `0 <= y < height`, and `heading in ("N", "E", "S", "W")`.
+      - `turn_left(self) -> None` and `turn_right(self) -> None` — rotate 90° counter-clockwise / clockwise.
+      - `forward(self, n: int = 1) -> int` — asserts `n >= 0`; moves up to `n` cells in the current heading, stopping if the next cell would leave the grid. Adds actual steps taken to `__steps` and returns the number of steps moved in this call.
+      - `run(self, commands: str) -> None` — executes each character in `commands`: `"L"` (`turn_left`), `"R"` (`turn_right`), `"F"` (`forward(1)`). Ignore spaces; assert any other character is invalid.
+      - Accessors: `position(self) -> tuple[int, int]`, `heading(self) -> str`, `total_steps(self) -> int`.
+      - `__str__(self) -> str` — `"Robot at (<x>, <y>) facing <heading>"`.
+
+      | Test | Result |
+      | --- | --- |
+      | `r = GridRobot(5, 5)`<br>`r.run("FFRFFF")`<br>`print(r, r.total_steps())` | `Robot at (3, 2) facing E 5` |
+    starter: |
+      class GridRobot:
+          HEADINGS = ("N", "E", "S", "W")
+    tests:
+      - post: |
+          r = GridRobot(5, 5)
+          r.run("FFRFFF")
+          print(r, r.total_steps())
+        out: Robot at (3, 2) facing E 5
+        msg: Basic movement sequence
+      - assert: |
+          r = GridRobot(3, 3, 1, 1, "N")
+          moved = r.forward(5)
+          assert moved == 1 and r.position() == (1, 2) and r.total_steps() == 1
+          r.turn_left()
+          assert r.heading() == "W"
+          assert r.forward(4) == 1 and r.position() == (0, 2) and r.total_steps() == 2
+        msg: Stops cleanly at grid borders and returns actual steps moved
+      - assert: |
+          r = GridRobot(4, 4, 2, 2, "S")
+          r.run("F L F R R F")
+          assert r.position() == (2, 1) and r.heading() == "W" and r.total_steps() == 3
+        msg: Handles spaces and full turns in run()
+      - assert: |
+          for args in [(0, 3), (3, 0), (3, 3, 3, 0), (3, 3, -1, 0), (3, 3, 0, 0, "X")]:
+              try:
+                  GridRobot(*args)
+              except AssertionError:
+                  pass
+              else:
+                  raise AssertionError(f"GridRobot{args} should fail assert")
+          r = GridRobot(3, 3)
+          try:
+              r.run("FZ")
+          except AssertionError:
+              pass
+          else:
+              raise AssertionError("Unknown command should fail assert")
+        msg: Enforces constructor and command assertions
+      - uses: [class, assert, "dunder:__init__", "dunder:__str__"]
+        msg: Uses class, assert, __init__, and __str__
+    hints:
+      - 'Keep `HEADINGS = ("N", "E", "S", "W")`: turning right moves index `(i + 1) % 4`, turning left `(i - 1) % 4`.'
+      - 'In `forward(self, n)`, step one cell at a time in a loop; compute `(nx, ny)` and `break` if it falls outside `0 <= nx < width` or `0 <= ny < height`.'
+      - 'In `run(self, commands)`, skip `" "` and use `match ch:` for `"L"`, `"R"`, `"F"`, and `case _: assert False`.'
+    solution: |
+      class GridRobot:
+          HEADINGS = ("N", "E", "S", "W")
+
+          def __init__(self, width: int, height: int, x: int = 0, y: int = 0, heading: str = "N") -> None:
+              assert width > 0 and height > 0, "Grid size must be positive"
+              assert 0 <= x < width and 0 <= y < height, "Start out of bounds"
+              assert heading in GridRobot.HEADINGS, "Invalid heading"
+              self.__width = width
+              self.__height = height
+              self.__x = x
+              self.__y = y
+              self.__heading = heading
+              self.__steps = 0
+
+          def turn_right(self) -> None:
+              idx = GridRobot.HEADINGS.index(self.__heading)
+              self.__heading = GridRobot.HEADINGS[(idx + 1) % 4]
+
+          def turn_left(self) -> None:
+              idx = GridRobot.HEADINGS.index(self.__heading)
+              self.__heading = GridRobot.HEADINGS[(idx - 1) % 4]
+
+          def forward(self, n: int = 1) -> int:
+              assert n >= 0, "Steps must not be negative"
+              dx, dy = 0, 0
+              match self.__heading:
+                  case "N":
+                      dy = 1
+                  case "S":
+                      dy = -1
+                  case "E":
+                      dx = 1
+                  case "W":
+                      dx = -1
+              moved = 0
+              for _ in range(n):
+                  nx, ny = self.__x + dx, self.__y + dy
+                  if 0 <= nx < self.__width and 0 <= ny < self.__height:
+                      self.__x, self.__y = nx, ny
+                      moved += 1
+                  else:
+                      break
+              self.__steps += moved
+              return moved
+
+          def run(self, commands: str) -> None:
+              for ch in commands:
+                  if ch == " ":
+                      continue
+                  match ch:
+                      case "L":
+                          self.turn_left()
+                      case "R":
+                          self.turn_right()
+                      case "F":
+                          self.forward(1)
+                      case _:
+                          assert False, f"Unknown command: {ch}"
+
+          def position(self) -> tuple[int, int]:
+              return (self.__x, self.__y)
+
+          def heading(self) -> str:
+              return self.__heading
+
+          def total_steps(self) -> int:
+              return self.__steps
+
+          def __str__(self) -> str:
+              return f"Robot at ({self.__x}, {self.__y}) facing {self.__heading}"
