@@ -29,6 +29,14 @@ function nextOpen(sheet: Sheet): Twin {
   return sheet.twins.find((t) => !ps.record(t.id)?.solvedEver) ?? sheet.twins[0];
 }
 
+function nextOpenOverall(): Twin {
+  for (const sheet of SHEETS) {
+    const t = sheet.twins.find((tw) => !ps.record(tw.id)?.solvedEver);
+    if (t) return t;
+  }
+  return SHEETS[0].twins[0];
+}
+
 // ---------------------------------------------------------------- home
 
 export function physicsHome(cleanups: (() => void)[]): HTMLElement {
@@ -37,7 +45,7 @@ export function physicsHome(cleanups: (() => void)[]): HTMLElement {
   const { solved, independent } = ps.sheetCounts(all);
   const lastId = ps.physics().last;
   const last = lastId ? findTwin(lastId) : undefined;
-  const target = last && !ps.record(last.twin.id)?.round.solved ? last.twin : nextOpen(SHEETS[0]);
+  const target = last && !ps.record(last.twin.id)?.round.solved ? last.twin : nextOpenOverall();
   const contHref = twinHref(target);
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && (e.target === document.body || e.target === document.documentElement)) location.hash = contHref;
@@ -61,7 +69,7 @@ export function physicsHome(cleanups: (() => void)[]): HTMLElement {
         h(
           "a",
           { class: "continue", href: contHref },
-          h("span", { class: "continue-text" }, h("small", null, last ? `Continue on sheet ${target.sheet}` : "Start with sheet 1"), h("strong", null, `${target.num}. ${target.title}`)),
+          h("span", { class: "continue-text" }, h("small", null, last ? `Continue on sheet ${target.sheet}` : `Start with sheet ${target.sheet}`), h("strong", null, `${target.num}. ${target.title}`)),
           h("span", { class: "btn primary" }, last ? "Continue" : "Start", h("kbd", null, "↵")),
         ),
       ),
@@ -242,8 +250,15 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
     } else if (part.kind === "expr") {
       const { inp, pv } = textBox(partKey(i), "expression", plain(label(part.label, p)));
       const syms = Object.keys(part.symbols).map(prettyName).join(", ");
+      const lhsHtml = part.lhs
+        ? part.lhs
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/\b([A-Za-z]+)_([A-Za-z0-9]+)\b/g, "$1<sub>$2</sub>")
+            .replace(/\b([A-Za-z]+)(\d+)\b/g, (_, a: string, d: string) => prettyName(a + d))
+        : "";
       el.append(
-        h("div", { class: "tw-field" }, part.lhs ? h("span", { class: "tw-lhs" }, part.lhs.replace(/\b([A-Za-z]+)(\d+)\b/g, (_, a: string, d: string) => prettyName(a + d))) : null, inp),
+        h("div", { class: "tw-field" }, part.lhs ? h("span", { class: "tw-lhs", html: lhsHtml }) : null, inp),
         h("p", { class: "tw-symbols" }, `In ${syms}${Object.keys(part.symbols).length ? "" : ""}; write ^ for powers, sqrt(…), sin(…).`),
         pv,
       );
@@ -267,7 +282,9 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
             if (r.inputs[partKey(i)] === String(k)) radio.checked = true;
             radio.addEventListener("change", () => {
               ps.setInput(id, partKey(i), String(k));
-              onEdit();
+              delete r.ok[i];
+              el.dataset.state = "";
+              result.replaceChildren();
             });
             return h("label", { class: "option" }, radio, h("span", { html: inline(o) }));
           }),

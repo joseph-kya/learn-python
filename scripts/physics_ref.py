@@ -445,9 +445,216 @@ def tE2(p):
     return [[f(*a)] for f in dE2()]
 
 
+# ---------------------------------------------------------------- Set 00 derivations
+
+KG, M_U, S_U = sp.symbols("kg m s", positive=True)
+SUP_MAP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
+
+
+@functools.cache
+def parse_si_unit(src, base_only=False):
+    """Parse an SI unit string like 'kg m^2 s^-2' or 'kg/(m*s^2)' into a SymPy monomial in kg, m, s."""
+    s = src.strip().translate(SUP_MAP).replace("·", "*").replace("×", "*").replace("−", "-")
+    # turn adjacent unicode-expanded exponents like m-2 into m^-2 and m2 into m^2
+    s = re.sub(r"([A-Za-z])(-?\d+)", r"\1**(\2)", s)
+    s = re.sub(r"\^\((-?\d+)\)", r"**(\1)", s)
+    s = re.sub(r"\^(-?\d+)", r"**(\1)", s)
+    # implicit multiplication between unit tokens separated by spaces: "kg m**2 s**(-2)" -> "kg*m**2*s**(-2)"
+    s = re.sub(r"(?<=[\w\)])\s+(?=[A-Za-z\(])", "*", s)
+    if base_only:
+        syms = {"kg": KG, "m": M_U, "s": S_U}
+    else:
+        N_U = KG * M_U / S_U**2
+        J_U = N_U * M_U
+        W_U = J_U / S_U
+        PA_U = N_U / M_U**2
+        HZ_U = 1 / S_U
+        syms = {"kg": KG, "m": M_U, "s": S_U, "N": N_U, "J": J_U, "W": W_U, "Pa": PA_U, "Hz": HZ_U}
+    tokens = set(IDENT.findall(s))
+    if not tokens.issubset(syms.keys()):
+        raise ValueError(f"unexpected unit symbol(s) {tokens - set(syms.keys())} in {src!r}")
+    return sp.simplify(sp.sympify(s, locals=syms))
+
+
+# Defining formulas for Set 00 / 1 (a) and (b)
+V_U = M_U / S_U
+A_U = V_U / S_U
+F_U = KG * A_U
+E_U = F_U * M_U
+P_U = E_U / S_U
+MOM_U = KG * V_U
+FREQ_U = 1 / S_U
+TAU_U = F_U * M_U
+K_U = F_U / M_U
+RHO_U = KG / M_U**3
+PA_U = F_U / M_U**2
+I_U = KG * M_U**2
+Q_U = V_U * M_U**2
+
+P00_Q_A = [E_U, P_U, MOM_U, FREQ_U, TAU_U, K_U]
+P00_Q_B = [E_U, P_U, F_U, RHO_U, MOM_U]
+P00_DIM_FORMULAS = [MOM_U, PA_U, E_U, P_U, RHO_U, FREQ_U, TAU_U, K_U, E_U, I_U, Q_U, A_U]
+P00_BODIES_G = [
+    sp.Rational(372, 100),
+    sp.Rational(370, 100),
+    sp.Rational(180, 100),
+    sp.Rational(143, 100),
+    sp.Rational(135, 100),
+    sp.Rational(131, 100),
+    sp.Rational(62, 100),
+]
+
+
+def p00_t01(p):
+    return [{"unit_choice": P00_Q_A[int(p["qA"])], "base_only": False}, {"unit_choice": P00_Q_B[int(p["qB"])], "base_only": True}]
+
+
+def p00_t02(p):
+    v = sp.nsimplify(p["v"])
+    rho = sp.nsimplify(p["rho"])
+    length = sp.nsimplify(p["len"])
+    acc = sp.nsimplify(p["acc"])
+    return [
+        [float(v * sp.Rational(1000, 3600))],
+        [float(rho * sp.Rational(1, 1000) / sp.Rational(1, 100) ** 3)],
+        [float(length * sp.Rational(1, 1000))],
+        [float(acc * sp.Rational(1000, 3600**2))],
+    ]
+
+
+def p00_t03(p):
+    return [{"unit": P00_DIM_FORMULAS[int(p[f"f{k}"])]} for k in range(4)]
+
+
+def p00_t04(p):
+    m = sp.nsimplify(p["mG"]) * 10**6
+    gb = P00_BODIES_G[int(p["body"])]
+    return [[float(m)], [float(m * G)], [float(m * gb)], [float(100 * (1 - gb / G))]]
+
+
+def p00_t05(p):
+    s1 = sp.Matrix([p["x1"], p["y1"], p["z1"]])
+    s2 = sp.Matrix([p["x2"], p["y2"], p["z2"]])
+    s3 = s1 + s2
+    s4 = s2 - s1
+    m1 = float(s1.norm())
+    m2 = float(s2.norm())
+    dot12 = float(s1.dot(s2))
+    ang12 = math.degrees(float(sp.acos(s1.dot(s2) / (s1.norm() * s2.norm()))))
+    ang1x = math.degrees(float(sp.acos(s1.dot(sp.Matrix([1, 0, 0])) / s1.norm())))
+    s6 = s2.cross(s1)
+    vol = float(abs(s6.dot(s2.cross(s4))))
+    return [
+        [float(c) for c in s3],
+        [float(c) for c in s4],
+        [m1, m2],
+        [dot12],
+        [ang12, ang1x],
+        [float(c) for c in s6],
+        [vol],
+    ]
+
+
+def p00_t06(p):
+    d = sp.Matrix([0, -p["d1"]]) + sp.Matrix([-p["d2"], 0])
+    return [[float(d.norm()), ang(float(d[1]), float(d[0]))]]
+
+
+def p00_t07(p):
+    legs = [(p["L1"], p["th1"]), (p["L2mm"] / 1000, p["th2"]), (p["L3"], p["th3"])]
+    rx = sum(L * math.cos(math.radians(th)) for L, th in legs)
+    ry = sum(L * math.sin(math.radians(th)) for L, th in legs)
+    return [[math.hypot(rx, ry), ang(ry, rx)]]
+
+
+ROD_A_LEFT = [sp.Rational(-1, 1), sp.Rational(-1, 4), sp.Rational(-1, 3), sp.Rational(-3, 4), sp.Rational(-2, 3)]
+ROD_B_LEFT = [sp.Rational(-3, 2), sp.Rational(-2, 1), sp.Rational(-5, 2), sp.Rational(-3, 1)]
+ROD_C_LEFT = [sp.Rational(1, 2), sp.Rational(1, 1), sp.Rational(2, 1), sp.Rational(5, 2), sp.Rational(3, 1)]
+
+
+@functools.cache
+def rod_com_sym(left_frac):
+    L, x = sp.symbols("L x", real=True)
+    x1 = left_frac * L
+    return str(sp.simplify(sp.integrate(x, (x, x1, x1 + L)) / sp.integrate(1, (x, x1, x1 + L))))
+
+
+def p00_t08(p):
+    return [rod_com_sym(ROD_A_LEFT[int(p["a"])]), rod_com_sym(ROD_B_LEFT[int(p["b"])]), rod_com_sym(ROD_C_LEFT[int(p["c"])]), "0"]
+
+
+@functools.cache
+def spheres_com_sym(m1, m2, m3):
+    R, a, M = S("R a M")
+    w1, w2, w3 = sp.nsimplify(m1) * M, sp.nsimplify(m2) * M, sp.nsimplify(m3) * M
+    tot = w1 + w2 + w3
+    xc = sp.simplify((w1 * R + w2 * (R + a) + w3 * (R + a / 2)) / tot)
+    yc = sp.simplify((w1 * R + w2 * R + w3 * (R + sp.sqrt(3) * a / 2)) / tot)
+    return str(xc), str(yc)
+
+
+def p00_t09(p):
+    xc, yc = spheres_com_sym(p["m1"], p["m2"], p["m3"])
+    return [xc, yc]
+
+
+@functools.cache
+def d00_10():
+    L1, L2, lam1, a, b = S("L1 L2 lam1 a b")
+    x = sp.Symbol("x", real=True)
+    xe = L1 + L2
+    m1 = sp.integrate(lam1, (x, 0, L1))
+    M1 = sp.integrate(x * lam1, (x, 0, L1))
+    m2 = sp.integrate(a + b * x, (x, L1, xe))
+    M2 = sp.integrate(x * (a + b * x), (x, L1, xe))
+    args = (L1, L2, lam1, a, b)
+    return lam(args, m1), lam(args, M1 / m1), lam(args, m2), lam(args, M2 / m2), lam(args, (M1 + M2) / (m1 + m2))
+
+
+def p00_t10(p):
+    fm1, fx1, fm2, fx2, fxcm = d00_10()
+    a = (p["L1"], p["L2"], p["lam1"], p["a"], p["b"])
+    return [[fm1(*a), fx1(*a), fm2(*a), fx2(*a)], [fxcm(*a)]]
+
+
+@functools.cache
+def d00_11():
+    b, h, sig, y = S("b h sig y")
+    A = sp.integrate(b * (1 - y / h), (y, 0, h))
+    ybar = sp.simplify(sp.integrate(y * b * (1 - y / h), (y, 0, h)) / A)
+    return str(ybar), lam((b, h, sig), sig * A), lam((b, h), ybar)
+
+
+def p00_t11(p):
+    ybar_s, fm, fy = d00_11()
+    return [ybar_s, [fm(p["b"], p["h"], p["sig"]), fy(p["b"], p["h"])]]
+
+
+@functools.cache
+def d00_12():
+    k, H, y = S("k H y")
+    xy = k * y**2
+    dL = sp.sqrt(1 + sp.diff(xy, y) ** 2)
+    L = sp.integrate(dL, (y, 0, H))
+    Ix = sp.integrate(xy * dL, (y, 0, H))
+    Iy = sp.integrate(y * dL, (y, 0, H))
+    return lam((k, H), Ix / L), lam((k, H), Iy / L)
+
+
+def p00_t12(p):
+    fx, fy = d00_12()
+    return [[fx(p["k"], p["H"]), fy(p["k"], p["H"])]]
+
+
 FUNCS = {
-    f"p01-{fn.__name__}": fn
-    for fn in (t01, t02, t03, t04, t05, t06, t07, t08, t09, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, t21, t22, t23, t24, t25, tE1, tE2)
+    **{
+        f"p00-t{k:02d}": fn
+        for k, fn in enumerate((p00_t01, p00_t02, p00_t03, p00_t04, p00_t05, p00_t06, p00_t07, p00_t08, p00_t09, p00_t10, p00_t11, p00_t12), start=1)
+    },
+    **{
+        f"p01-{fn.__name__}": fn
+        for fn in (t01, t02, t03, t04, t05, t06, t07, t08, t09, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, t21, t22, t23, t24, t25, tE1, tE2)
+    },
 }
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 FUNC_NAMES = {"sqrt", "sin", "cos", "tan", "atan", "asin", "acos", "exp", "log", "ln", "pi", "abs"}
@@ -482,7 +689,7 @@ def close_angle(got, want):
 
 
 def is_angle(tid, j):
-    return (tid == "p01-t11" and j == 3) or (tid == "p01-tE1" and j == 1)
+    return (tid == "p01-t11" and j == 3) or (tid == "p01-tE1" and j == 1) or (tid in ("p00-t06", "p00-t07") and j == 1)
 
 
 def main():
@@ -506,6 +713,31 @@ def main():
             if py is None or ts is None:
                 if (py is None) != (ts is None):
                     mismatches.append(f"{tid} part {i}: one side has no answer")
+                continue
+            if isinstance(py, dict) and "unit" in py:
+                checked += 1
+                if not isinstance(ts, dict) or "unit" not in ts:
+                    mismatches.append(f"{tid} part {i}: expected unit answer, got {ts}")
+                    continue
+                try:
+                    got = parse_si_unit(ts["unit"])
+                except Exception as e:
+                    mismatches.append(f"{tid} seed {rec['seed']} part {i}: could not parse unit {ts['unit']!r}: {e}")
+                    continue
+                if sp.simplify(got / py["unit"]) != 1:
+                    mismatches.append(f"{tid} seed {rec['seed']} part {i}: unit {ts['unit']} ({got}) ≠ SymPy {py['unit']}")
+                continue
+            if isinstance(py, dict) and "unit_choice" in py:
+                checked += 1
+                text = (rec.get("choiceTexts") or [None] * len(ref))[i] or ""
+                rhs = text.split("=", 1)[-1].strip()
+                try:
+                    got = parse_si_unit(rhs, base_only=py["base_only"])
+                except Exception as e:
+                    mismatches.append(f"{tid} seed {rec['seed']} part {i}: could not parse choice {text!r}: {e}")
+                    continue
+                if sp.simplify(got / py["unit_choice"]) != 1:
+                    mismatches.append(f"{tid} seed {rec['seed']} part {i}: choice {text!r} ({got}) ≠ SymPy {py['unit_choice']}")
                 continue
             if isinstance(ts, str):
                 checked += 1

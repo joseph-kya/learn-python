@@ -55,6 +55,10 @@ const PLAIN: Record<string, UnitDef> = {
   rotations: { factor: 2 * Math.PI, dim: d(0, 0, 0, 0, 0, 0, 0, 1), name: "rev" },
   rpm: { factor: (2 * Math.PI) / 60, dim: d(0, 0, -1, 0, 0, 0, 0, 1), name: "rpm" },
   t: { factor: 1000, dim: d(0, 1), name: "t" },
+  bar: { factor: 1e5, dim: d(-1, 1, -2), name: "bar" },
+  atm: { factor: 101325, dim: d(-1, 1, -2), name: "atm" },
+  "%": { factor: 0.01, dim: NONE, name: "%" },
+  percent: { factor: 0.01, dim: NONE, name: "%" },
 };
 
 const PREFIXES: Record<string, number> = {
@@ -104,6 +108,7 @@ const NAMED: [Dim, string][] = [
   [d(1, 1, -2), "N"],
   [d(2, 1, -2), "J"],
   [d(2, 1, -3), "W"],
+  [d(-1, 1, -2), "Pa"],
   [d(1, 0, -1), "m/s"],
   [d(1, 0, -2), "m/s²"],
   [d(0, 0, -1), "1/s"],
@@ -131,14 +136,22 @@ export function siName(dim: Dim): string {
 
 const QUANTITY_NAMES: [Dim, string, string][] = [
   [d(1), "a distance", "m"],
+  [d(2), "an area", "m²"],
+  [d(3), "a volume", "m³"],
   [d(0, 0, 1), "a time", "s"],
   [d(0, 1), "a mass", "kg"],
+  [d(-3, 1), "a density", "kg/m³"],
   [d(1, 0, -1), "a speed", "m/s"],
   [d(1, 0, -2), "an acceleration", "m/s²"],
   [d(0, 0, -1), "an angular velocity", "rad/s"],
   [d(0, 0, -2), "an angular acceleration", "rad/s²"],
   [d(1, 1, -2), "a force", "N"],
+  [d(-1, 1, -2), "a pressure", "Pa"],
   [d(2, 1, -2), "an energy", "J"],
+  [d(2, 1, -3), "a power", "W"],
+  [d(1, 1, -1), "a momentum", "kg·m/s"],
+  [d(0, 1, -2), "a spring constant", "N/m"],
+  [d(2, 1), "a moment of inertia", "kg·m²"],
 ];
 
 /** "a distance" for [1,0,0…]; undefined when there is no everyday name. */

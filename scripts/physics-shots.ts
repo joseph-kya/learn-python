@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { chromium, type Page } from "playwright";
 
 const BASE = process.argv[2] ?? "http://127.0.0.1:5288/";
-const OUT = "shots/physics";
+const OUT = process.argv[3] ?? "shots/physics";
 mkdirSync(OUT, { recursive: true });
 
 type Hook = { p: Record<string, number>; answers: string[][] };
@@ -20,6 +20,22 @@ try {
   await page.goto(BASE + "#/p");
   await page.waitForSelector(".course-switch");
   await page.screenshot({ path: `${OUT}/phone-home.png` });
+  await page.goto(BASE + "#/p/sheet0");
+  await page.waitForSelector(".tw-row");
+  await page.screenshot({ path: `${OUT}/set00-phone-sheet.png`, fullPage: true });
+  await page.goto(BASE + "#/p/sheet0/t02");
+  await page.waitForSelector(".tw-part");
+  const h0 = await hook(page);
+  // wrong answer showing a named slip (unconverted non-SI unit) + an opened hint
+  await page.fill("#in-1-0", `${h0.p.rho.toFixed(2)} g/cm3`);
+  await page.tap("#check");
+  await page.waitForSelector('[data-part="1"] .tw-result:not(:empty)');
+  await page.tap("#hint");
+  await page.waitForSelector(".hint");
+  await page.waitForTimeout(150);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(50);
+  await page.screenshot({ path: `${OUT}/set00-phone-twin.png`, fullPage: true });
   await page.goto(BASE + "#/p/sheet1");
   await page.waitForSelector(".tw-row");
   await page.screenshot({ path: `${OUT}/phone-sheet.png`, fullPage: true });
@@ -55,6 +71,9 @@ try {
   await d.click("#check");
   await d.waitForSelector(".tw-result:not(:empty)");
   await d.screenshot({ path: `${OUT}/desktop-twin.png` });
+  await d.goto(BASE + "#/p");
+  await d.waitForSelector(".course-switch");
+  await d.screenshot({ path: `${OUT}/set00-desktop-home.png` });
   await d.goto(BASE + "#/");
   await d.waitForSelector(".course-switch");
   await d.screenshot({ path: `${OUT}/desktop-home.png` });

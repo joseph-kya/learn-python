@@ -3,7 +3,7 @@
 import { ReadError, evaluate, pretty, readExpression, readQuantity, readUnit, type Node, type Q } from "./expr.ts";
 import { fmt, unitText } from "./format.ts";
 import { hashString, mulberry32 } from "./rng.ts";
-import type { ExprPart, NumberField, P, Part, Slip } from "./types.ts";
+import type { ExprPart, NumberField, P, Part, Slip, UnitPart } from "./types.ts";
 import { hasAngle, isDimensionless, quantityName, sameDim, siName, type Dim } from "./units.ts";
 
 export const G = 9.81;
@@ -72,6 +72,13 @@ interface ReadNumber {
   si: number; // SI value
   dim: Dim;
   text: string; // preview
+  hasUnit: boolean;
+  unitFactor: number;
+  unitText: string;
+}
+
+export function unitAnswer(part: UnitPart, p: P): string {
+  return typeof part.answer === "function" ? part.answer(p) : part.answer;
 }
 
 export function readNumberField(field: NumberField, input: string, opts: FieldOpts): ReadNumber | { error: string; noUnit?: boolean } {
@@ -86,6 +93,8 @@ export function readNumberField(field: NumberField, input: string, opts: FieldOp
   let si = r.q.v;
   let dim = r.q.dim;
   let text: string;
+  let unitFactor = r.unitFactor;
+  let uText = r.unitText;
   const typedAngle = hasAngle(dim);
   if (!r.hasUnit) {
     const needsUnit = !isDimensionless(want.dim) || (hasAngle(want.dim) && field.unit !== "rev");
@@ -93,6 +102,8 @@ export function readNumberField(field: NumberField, input: string, opts: FieldOp
       const b = unitOf(opts.bareUnit);
       si = r.q.v * b.factor;
       dim = b.dim;
+      unitFactor = b.factor;
+      uText = opts.bareUnit;
       text = `${r.numText}${opts.bareUnit ? " " + unitText(opts.bareUnit) : ""}`;
     } else if (needsUnit) {
       const hint = hasAngle(want.dim) && isDimensionless(want.dim) ? "rad or °" : unitText(field.unit);
@@ -106,16 +117,16 @@ export function readNumberField(field: NumberField, input: string, opts: FieldOp
       si = (r.q.v / r.unitFactor) * G;
       dim = want.dim;
       text = `${r.numText} g = ${fmt(si, 4)} m/s²`;
-      return { si, dim, text };
+      return { si, dim, text, hasUnit: true, unitFactor: G, unitText: "g" };
     }
     text = `${r.numText} ${r.unitText}`;
     const siText = siName(dim);
     const shown = Math.abs(r.unitFactor - 1) > 1e-12 || r.unitText.replace(/\s/g, "") !== siText.replace(/\s/g, "");
-    if (shown && siText && !typedAngle) text += ` = ${fmt(si, 4)} ${siText}`;
+    if (shown && siText && !typedAngle && !field.requireSI) text += ` = ${fmt(si, 4)} ${siText}`;
     if (typedAngle && isDimensionless(dim) && r.unitText !== "rad") text += ` = ${fmt(si, 4)} rad`;
   }
   if (!Number.isFinite(si)) return { error: "That number is not finite." };
-  return { si, dim, text };
+  return { si, dim, text, hasUnit: r.hasUnit, unitFactor, unitText: uText };
 }
 
 export function previewNumber(field: NumberField, input: string, opts: FieldOpts): Preview | null {
@@ -145,6 +156,10 @@ function builtinSlips(field: NumberField, wantSI: number, wantDim: Dim, isSpeed:
   s.push([wantSI * G, "Off by a factor of g = 9.81: was g left out, or put in twice?"]);
   s.push([(wantSI * 10) / G, "Close: that's what g = 10 m/s² gives. Use g = 9.81 m/s²."]);
   s.push([(wantSI * G) / 10, "Close: that's what g = 10 m/s² gives. Use g = 9.81 m/s²."]);
+  if (!hasAngle(wantDim) && !field.angle && Math.abs(wantSI) > 1e-12) {
+    s.push([wantSI * 1000, "Off by a factor of 1000 (10³): check unit prefixes (g ↔ kg, mm ↔ m, km ↔ m)."]);
+    s.push([wantSI / 1000, "Off by a factor of 1000 (10³): check unit prefixes (g ↔ kg, mm ↔ m, km ↔ m)."]);
+  }
   return s;
 }
 
@@ -160,6 +175,13 @@ export function checkNumberField(field: NumberField, input: string, p: P, opts: 
     return {
       verdict: "fail",
       message: `Wrong unit: you gave ${dimLabel(r.dim)}, but ${what} is in ${unitText(field.unit) || siName(want.dim)}.`,
+      slip: true,
+    };
+  }
+  if (field.requireSI && r.hasUnit && Math.abs(r.unitFactor - 1) > 1e-9) {
+    return {
+      verdict: "fail",
+      message: `That's still in ${r.unitText}, not SI units. Convert it to ${unitText(field.unit) || siName(want.dim)}.`,
       slip: true,
     };
   }
@@ -271,7 +293,8 @@ export function checkExpr(part: ExprPart, input: string, p: P): PartResult {
       throw e;
     }
     const want = unitOf(part.unit);
-    if (got && !sameDim(got.dim, want.dim)) {
+    const isZero = got !== null && Math.abs(got.v) < 1e-12 && Math.abs(evalAt(node, sampleSymbols(part, 1, seed + 1)[0].env)?.v ?? 1) < 1e-12;
+    if (got && !isZero && !sameDim(got.dim, want.dim)) {
       const what = quantityName(want.dim) ?? "the answer";
       return { verdict: "fail", message: `Your expression has the unit ${dimLabel(got.dim)}, but ${what} is in ${unitText(part.unit)}.` };
     }
@@ -300,8 +323,18 @@ export function checkExpr(part: ExprPart, input: string, p: P): PartResult {
 
 // ---------------------------------------------------------------- whole parts
 
-/** Inputs: one string per field (vector), one string (number, expr, unit), the option index as a string (choice),
- *  "yes"/"no" (self). */
+function parseVectorTuple(raw: string, n: number): { parts: string[] } | { error: string } | null {
+  const m = /^\s*[\(\[]\s*([^\)\]]+?)\s*[\)\]]\s*(.*?)\s*$/.exec(raw);
+  if (!m || !m[1].includes(",")) return null;
+  const items = m[1].split(",").map((s) => s.trim());
+  if (items.length !== n) return { error: `Expected ${n} components, got ${items.length}.` };
+  const tail = m[2].trim();
+  const parts = items.map((item) => (tail && !/[A-Za-z°%]/.test(item) ? `${item} ${tail}` : item));
+  return { parts };
+}
+
+/** Inputs: one string per field (vector, or a single tuple "(2, -1, 3) m"), one string (number, expr, unit),
+ *  the option index as a string (choice), "yes"/"no" (self). */
 export function checkPart(part: Part, inputs: string[], p: P): PartResult {
   switch (part.kind) {
     case "number": {
@@ -309,13 +342,21 @@ export function checkPart(part: Part, inputs: string[], p: P): PartResult {
       return { verdict: r.verdict, message: r.message };
     }
     case "vector": {
+      let rawInputs = inputs;
+      if ((inputs.length === 1 || inputs.slice(1).every((x) => !(x ?? "").trim())) && (inputs[0] ?? "").trim()) {
+        const tup = parseVectorTuple(inputs[0], part.fields.length);
+        if (tup) {
+          if ("error" in tup) return { verdict: "unreadable", message: tup.error };
+          rawInputs = tup.parts;
+        }
+      }
       const wantAbs = part.fields.map((f) => Math.abs(f.answer(p) * unitOf(f.unit).factor));
       const fields = part.fields.map((f, i) => {
         const fu = unitOf(f.unit);
         // components near zero: 0.5 % of the largest component with the same unit
         const sameUnit = part.fields.map((g, j) => (unitOf(g.unit).factor === fu.factor && sameDim(unitOf(g.unit).dim, fu.dim) ? wantAbs[j] : 0));
         const absSI = 0.005 * Math.max(...sameUnit);
-        return checkNumberField(f, inputs[i] ?? "", p, { bareUnit: f.unit, absSI });
+        return checkNumberField(f, rawInputs[i] ?? "", p, { bareUnit: f.unit, absSI });
       });
       return { ...summarise(fields), fields };
     }
@@ -331,15 +372,21 @@ export function checkPart(part: Part, inputs: string[], p: P): PartResult {
         if (e instanceof ReadError) return { verdict: "unreadable", message: `Could not read this: ${e.message}.` };
         throw e;
       }
-      const want = readUnit(part.answer);
+      const wantSrc = unitAnswer(part, p);
+      const want = readUnit(wantSrc);
       if (!sameDim(got.dim, want.dim)) return { verdict: "fail", message: `That unit is ${describeDim(got.dim)}; the answer is ${describeDim(want.dim)}.` };
-      if (Math.abs(got.factor / want.factor - 1) > 1e-9) return { verdict: "fail", message: `Right kind of unit, but not the SI unit: 1 ${got.text} = ${fmt(got.factor / want.factor, 4)} ${unitText(part.answer)}.` };
+      if (Math.abs(got.factor / want.factor - 1) > 1e-9) return { verdict: "fail", message: `Right kind of unit, but not the SI unit: 1 ${got.text} = ${fmt(got.factor / want.factor, 4)} ${unitText(wantSrc)}.` };
       return { verdict: "pass", message: "Right." };
     }
     case "choice": {
       const s = (inputs[0] ?? "").trim();
       if (s === "") return { verdict: "empty", message: "" };
-      return Number(s) === part.answer(p) ? { verdict: "pass", message: "Right." } : { verdict: "fail", message: "Not this one. Work it out on paper first, then compare." };
+      const idx = Number(s);
+      const opts = part.options(p);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= opts.length) return { verdict: "unreadable", message: "Pick one of the options." };
+      if (idx === part.answer(p)) return { verdict: "pass", message: "Right." };
+      const reason = part.reasons?.(p)?.[idx];
+      return { verdict: "fail", message: reason ?? "Not this one. Work it out on paper first, then compare." };
     }
     case "self": {
       const s = inputs[0] ?? "";
