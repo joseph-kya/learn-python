@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkExpr, checkNumberField, checkPart, previewNumber } from "../src/physics/check.ts";
 import { ReadError, pretty, readExpression, readQuantity, readUnit } from "../src/physics/expr.ts";
-import type { ChoicePart, ExprPart, NumberField, NumberPart, UnitPart, VectorPart } from "../src/physics/types.ts";
+import type { ChoicePart, ExprPart, ForcesPart, NumberField, NumberPart, UnitPart, VectorPart } from "../src/physics/types.ts";
 
 const kN: NumberField = { label: "F", unit: "kN", answer: () => 19.1 };
 const speed: NumberField = { label: "v", unit: "m/s", answer: () => 10 };
@@ -270,4 +270,95 @@ test("Set 00 choice and dynamic unit parts", () => {
   }
   assert.equal(checkPart(uPart, ["bar"], {}).verdict, "fail");
   assert.equal(checkPart(uPart, ["N"], {}).verdict, "fail");
+});
+
+// ---------------------------------------------------------------- Set 02 / Set 04: forces, energy, momentum
+
+test("Set 02/04 units: force, energy, power, friction coefficient, impulse", () => {
+  const F: NumberField = { label: "F", unit: "N", answer: () => 19100 };
+  for (const s of ["19.1kN", "19.1 kN", "19100 N", "19 100 N".replace(" ", ""), "1.91e4 N", "19100 kg m/s^2", "1.91*10^4 N"]) assert.equal(num(F, s).verdict, "pass", s);
+  assert.equal(num(F, "19100").verdict, "unreadable", "a force needs its unit");
+  assert.equal(num(F, "19.1 J").verdict, "fail", "energy is not a force");
+  const E: NumberField = { label: "E", unit: "J", answer: () => 1200 };
+  for (const s of ["1.2e3 J", "1.2 kJ", "1200 J", "1200 N m", "1200 N·m", "1200 kg m^2/s^2", "0.0012 MJ", "1200 W s"]) assert.equal(num(E, s).verdict, "pass", s);
+  assert.equal(num(E, "1.2 J").verdict, "fail");
+  assert.match(num(E, "1.2 J").message, /1000/);
+  assert.equal(num(E, "1200 W").verdict, "fail", "power is not energy");
+  const P: NumberField = { label: "P", unit: "W", answer: () => 450 };
+  for (const s of ["450 W", "450W", "0.45 kW", "450 J/s", "450 N m/s", "450 kg m^2 s^-3"]) assert.equal(num(P, s).verdict, "pass", s);
+  assert.equal(num(P, "450 J").verdict, "fail");
+  const mu: NumberField = { label: "μ", unit: "", answer: () => 0.35 };
+  for (const s of ["0.35", "0,35", ".35", "35 %", "0.350", "7/20"]) assert.equal(num(mu, s).verdict, "pass", s);
+  for (const s of ["0.53", "0.035", "3.5"]) assert.equal(num(mu, s).verdict, "fail", s);
+  assert.equal(num(mu, "0.35 N").verdict, "fail", "a coefficient has no unit");
+  const J: NumberField = { label: "J", unit: "N*s", answer: () => 5.5 };
+  assert.notEqual(num(J, "5.5 Ns").verdict, "fail", "an ambiguous Ns never costs an attempt");
+  for (const s of ["5.5 N s", "5.5 N·s", "5.5 N*s", "5.5 kg m/s", "5.5 kg·m/s", "5.5 kg*m*s^-1", "5500 g m/s"]) assert.equal(num(J, s).verdict, "pass", s);
+  assert.equal(num(J, "5.5 N").verdict, "fail", "a force is not an impulse");
+  const k: NumberField = { label: "k", unit: "N/m", answer: () => 612.5 };
+  for (const s of ["612.5 N/m", "0.6125 kN/m", "6.125 N/cm", "612.5 kg/s^2"]) assert.equal(num(k, s).verdict, "pass", s);
+  const rot: NumberField = { label: "f", unit: "rev/day", answer: () => 1741 };
+  for (const s of ["1741 rev/day", "1741 rev/d", "72.5 rev/h", "1.209 rpm", "0.1266 rad/s"]) assert.equal(num(rot, s).verdict, "pass", s);
+});
+
+test("Set 02/04 named slips: sin/cos, μs vs μk, mass vs weight, km/h, factor 2, sign", () => {
+  const th = (30 * Math.PI) / 180;
+  const along: NumberField = {
+    label: "F∥",
+    unit: "N",
+    answer: () => 380 * 9.81 * Math.sin(th),
+    slips: () => [[380 * 9.81 * Math.cos(th), "That’s the component into the incline (cos); along it is m g sin θ."]],
+  };
+  assert.match(num(along, `${(380 * 9.81 * Math.cos(th)).toFixed(1)} N`).message, /cos/);
+  const weight: NumberField = { label: "F_G", unit: "N", answer: () => 1500 * 9.81 };
+  assert.match(num(weight, "1500 N").message, /factor of g/, "mass typed as weight");
+  const muS: NumberField = { label: "μs", unit: "", answer: () => 0.54, slips: () => [[0.5, "That’s μ_k; the question asks for static friction μ_s."]] };
+  assert.match(num(muS, "0.5").message, /static/);
+  const vkmh: NumberField = { label: "v", unit: "m/s", answer: () => 15 };
+  assert.match(num(vkmh, "54 m/s").message, /km\/h/);
+  const half: NumberField = { label: "E", unit: "J", answer: () => 112.5 };
+  assert.match(num(half, "225 J").message, /factor of 2/, "forgotten ½");
+  const v1f: NumberField = { label: "v1f", unit: "m/s", answer: () => -1.6 };
+  assert.match(num(v1f, "1.6 m/s").message, /sign/);
+});
+
+test("Set 02/04 expressions: sqrt(2*g*h), m*g*sin(theta), (M+m)/m*2*sqrt(g*l)", () => {
+  const inc: ExprPart = { kind: "expr", label: "F", unit: "N", symbols: { m: { unit: "kg", range: [1, 10] }, g: { unit: "m/s^2", range: [9, 10] }, theta: { unit: "rad", range: [0.1, 1.2] } }, answer: () => "m*g*sin(theta)" };
+  for (const s of ["m*g*sin(theta)", "m g sin(θ)", "mg sin θ".replace(" θ", "(θ)"), "sin(theta)*g*m", "m*g*cos(pi/2 - theta)"]) assert.equal(checkExpr(inc, s, {}).verdict, "pass", s);
+  assert.equal(checkExpr(inc, "m*g*cos(theta)", {}).verdict, "fail");
+  assert.equal(checkExpr(inc, "m*sin(theta)", {}).verdict, "fail", "mass instead of weight: wrong unit");
+  const bullet: ExprPart = { kind: "expr", label: "v", unit: "m/s", symbols: { M: { unit: "kg", range: [0.5, 10] }, m: { unit: "kg", range: [0.002, 0.2] }, g: { unit: "m/s^2", range: [9, 10] }, l: { unit: "m", range: [0.2, 3] } }, answer: () => "(M+m)/m*2*sqrt(g*l)" };
+  for (const s of ["(M+m)/m*2*sqrt(g*l)", "2(M+m)√(gl)/m", "2*(1 + M/m)*sqrt(g*l)", "(M+m)/m * sqrt(4 g l)"]) assert.equal(checkExpr(bullet, s, {}).verdict, "pass", s);
+  assert.equal(checkExpr(bullet, "(M+m)/m*sqrt(5*g*l)", {}).verdict, "fail");
+  assert.equal(checkExpr(fall, "sqrt(2*g*h)", {}).verdict, "pass");
+});
+
+test("force checklist: the set must match; extra forces are named, missing ones hinted", () => {
+  const fbd: ForcesPart = {
+    kind: "forces",
+    label: "FBD",
+    body: "the block",
+    options: [
+      { id: "W", label: "Weight F_G = mg, down" },
+      { id: "N", label: "Normal force F_N, up", missing: "What keeps it from sinking into the table?" },
+      { id: "T", label: "Rope force, towards the pulley" },
+      { id: "fr", label: "Friction", extra: "The surface is smooth: no friction." },
+      { id: "cf", label: "Centrifugal force" },
+    ],
+    answer: ["W", "N", "T"],
+  };
+  for (const s of ["N,T,W", "W,N,T", "T, W, N", "W,N,T,W"]) assert.equal(checkPart(fbd, [s], {}).verdict, "pass", s);
+  const missing = checkPart(fbd, ["W,T"], {});
+  assert.equal(missing.verdict, "fail");
+  assert.match(missing.message, /sinking/);
+  assert.doesNotMatch(missing.message, /Normal force/, "a missing force is hinted, not named");
+  const extra = checkPart(fbd, ["W,N,T,fr"], {});
+  assert.equal(extra.verdict, "fail");
+  assert.match(extra.message, /smooth/);
+  const extraDefault = checkPart(fbd, ["W,N,T,cf"], {});
+  assert.match(extraDefault.message, /Centrifugal force.*does not act on the block/);
+  const two = checkPart(fbd, ["W"], {});
+  assert.match(two.message, /2 forces are missing/);
+  assert.equal(checkPart(fbd, [""], {}).verdict, "empty");
+  assert.equal(checkPart(fbd, ["W,zzz"], {}).verdict, "unreadable");
 });

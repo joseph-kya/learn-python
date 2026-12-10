@@ -80,7 +80,25 @@ export interface SelfPart extends PartBase {
   reveal: (p: P) => string;
 }
 
-export type Part = NumberPart | VectorPart | ExprPart | UnitPart | ChoicePart | SelfPart;
+/** One force a learner can tick in a force checklist ("draw a free-body diagram" parts). */
+export interface ForceOption {
+  id: string; // stable short id, e.g. "W", "N", "fk-up"
+  label: string; // "Weight mg, down" (plain text, also used in messages)
+  /** Shown when this force acts but was not ticked (should hint, not give it away). */
+  missing?: string;
+  /** Shown when this force was ticked but does not act on the body. */
+  extra?: string;
+}
+
+/** A force checklist: tick every force that acts on the named body; checked as a set. */
+export interface ForcesPart extends PartBase {
+  kind: "forces";
+  body: string; // "the disc", "block 1"
+  options: ForceOption[] | ((p: P) => ForceOption[]);
+  answer: string[] | ((p: P) => string[]);
+}
+
+export type Part = NumberPart | VectorPart | ExprPart | UnitPart | ChoicePart | SelfPart | ForcesPart;
 
 export interface Step {
   text: string; // math-lite markup with the computed values in it
@@ -94,7 +112,7 @@ export interface Step {
 
 export interface Twin {
   id: string; // "p01-t05", stable forever (progress keys on it)
-  sheet: number; // 1
+  sheet: number; // 1 (the Set number: 0, 1, 2, 4)
   num: string; // "5", "E1"
   title: string; // the sheet problem's title
   skill: string; // "vertical throw, cliff"
@@ -121,5 +139,7 @@ export interface Sheet {
   id: string; // "sheet1"
   title: string; // "Kinematics"
   source: string; // "Set 01 – Kinematics"
+  /** Optional aside in the sheet's intro line (e.g. the name Moodle uses). */
+  note?: string;
   twins: Twin[];
 }

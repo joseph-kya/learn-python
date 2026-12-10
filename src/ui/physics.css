@@ -156,10 +156,26 @@
 .tw-part[data-state="fail"] > .tw-field .tw-input {
   box-shadow: inset 0 0 0 1.5px var(--fail);
 }
+.tw-part.kind-forces .options {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+}
+.tw-part.kind-forces .option {
+  align-items: center;
+}
+.tw-part.kind-forces .option:has(input:checked) {
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.tw-part.kind-forces[data-state="pass"] .option:has(input:checked) {
+  background: var(--pass-tint);
+  box-shadow: inset 0 0 0 1.5px var(--pass);
+}
+.tw-part.kind-forces .option,
 .tw-part.kind-choice .option {
   -webkit-tap-highlight-color: transparent;
   transition: background-color 150ms ease, box-shadow 150ms ease, transform 120ms var(--ease-out);
 }
+.tw-part.kind-forces .option:active,
 .tw-part.kind-choice .option:active {
   background: var(--raised);
   transform: scale(0.99);
@@ -177,6 +193,7 @@
   box-shadow: inset 0 0 0 1.5px var(--fail);
 }
 @media (prefers-reduced-motion: reduce) {
+  .tw-part.kind-forces .option:active,
   .tw-part.kind-choice .option:active {
     transform: none;
   }
@@ -494,4 +511,15 @@
   .course-switch {
     margin-bottom: var(--s5);
   }
+}
+
+/* blocks, balls and springs in Set 02 / Set 04 figures */
+.fig-svg .fig-box {
+  fill: var(--raised);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.fig-svg .fig-spring {
+  stroke-width: 1.5;
+  stroke-linejoin: round;
 }

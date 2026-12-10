@@ -3,7 +3,7 @@
 import "./physics.css";
 import { append, h, svg } from "../dom.ts";
 import { icons } from "../icons.ts";
-import { checkPart, previewPart, type PartResult } from "../physics/check.ts";
+import { checkPart, forceInput, forceOptions, previewPart, type PartResult } from "../physics/check.ts";
 import { block, inline, plain, unitText } from "../physics/format.ts";
 import { prettyName } from "../physics/expr.ts";
 import { SHEETS, findTwin, label, newSeed, paramsFor, referenceInputs, sheetHref, twinHref } from "../physics/sheets.ts";
@@ -19,6 +19,14 @@ const MOD = isMac ? "⌘" : "Ctrl";
 
 const STATUS_TEXT: Record<ps.RowStatus, string> = { todo: "Not tried", tried: "Tried", independent: "Independent", assisted: "Assisted", review: "Needs review" };
 const sheetIds = (s: Sheet) => s.twins.map((t) => t.id);
+
+/** "Weight F_G = m_A g" → F<sub>G</sub>, m<sub>A</sub> (force labels are plain text with _ subscripts). */
+function forceLabelHtml(label: string): string {
+  return label
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/\b([A-Za-z])_([A-Za-z0-9]+)/g, "<i>$1</i><sub>$2</sub>");
+}
 
 function statusIcon(st: ps.RowStatus): HTMLElement {
   const icon = st === "independent" || st === "assisted" ? icons.solved : st === "todo" ? icons.todo : icons.tried;
@@ -121,7 +129,7 @@ export function sheetPage(sheet: Sheet | undefined): HTMLElement {
       h("a", { class: "crumb", href: "#/p" }, svg(icons.back), h("span", null, "Physics")),
       h("div", { class: "num" }, `Sheet ${sheet.n}`),
       h("h1", { tabindex: "-1" }, sheet.title),
-      h("p", { class: "vault" }, `One twin for every problem of “${sheet.source}”. Same wording, new numbers.`),
+      h("p", { class: "vault" }, `One twin for every problem of “${sheet.source}”${sheet.note ? ` (${sheet.note})` : ""}. Same wording, new numbers.`),
     ),
     h(
       "section",
@@ -290,6 +298,28 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
           }),
         ),
       );
+    } else if (part.kind === "forces") {
+      const chosen = new Set((r.inputs[partKey(i)] ?? "").split(",").filter(Boolean));
+      el.append(
+        h("p", { class: "tw-axis" }, `Tick every force that acts on ${part.body}.`),
+        h(
+          "div",
+          { class: "options tw-forces", role: "group", "aria-label": `Forces on ${part.body}` },
+          forceOptions(part, p).map((o) => {
+            const box = h("input", { type: "checkbox", value: o.id }) as HTMLInputElement;
+            box.checked = chosen.has(o.id);
+            box.addEventListener("change", () => {
+              if (box.checked) chosen.add(o.id);
+              else chosen.delete(o.id);
+              ps.setInput(id, partKey(i), forceInput([...chosen]));
+              delete r.ok[i];
+              el.dataset.state = "";
+              result.replaceChildren();
+            });
+            return h("label", { class: "option", "data-force": o.id }, box, h("span", { html: forceLabelHtml(o.label) }));
+          }),
+        ),
+      );
     } else if (part.kind === "self") {
       const box = h("div", { class: "tw-self" });
       const showBtn = h("button", { class: "btn", type: "button" }, "Show the model") as HTMLButtonElement;
@@ -335,7 +365,7 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
       result.replaceChildren(svg(icons.check), h("span", null, "Right."));
     }
     const value = () => {
-      if (part.kind === "choice" || part.kind === "self") return [r.inputs[partKey(i)] ?? ""];
+      if (part.kind === "choice" || part.kind === "self" || part.kind === "forces") return [r.inputs[partKey(i)] ?? ""];
       return inputs.map((x) => x.value);
     };
     const set = (vals: string[]) => vals.forEach((v, j) => inputs[j] && (inputs[j].value = v));
