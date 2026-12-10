@@ -7,7 +7,7 @@
     "postinstall": "node scripts/copy-pyodide.ts",
     "dev": "vite",
     "check": "tsc --noEmit && node scripts/check.ts",
-    "build": "npm run check && vite build",
+    "build": "npm run check && node scripts/copy-pyodide.ts && vite build",
     "preview": "vite preview --port 4173",
     "e2e": "node .claude/skills/verify-learn-python/scripts/e2e.ts",
     "perf": "node scripts/perf.ts"

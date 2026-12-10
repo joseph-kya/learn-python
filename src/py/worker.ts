@@ -108,12 +108,37 @@ let harness: Harness | undefined;
 
 const SNAP_KEY = `0.29.5:${HARNESS_HASH}`;
 
+async function fetchPrebuiltSnapshot(indexURL: string): Promise<Uint8Array | null> {
+  try {
+    const res = await fetch(indexURL + "harness-snapshot.bin.gz");
+    if (!res.ok) return null;
+    const raw = new Uint8Array(await res.arrayBuffer());
+    // If the server sent Content-Encoding: gzip, fetch already decompressed it.
+    // Otherwise (raw gzipped bytes, magic 0x1f 0x8b), decompress via DecompressionStream.
+    if (raw.length >= 2 && raw[0] === 0x1f && raw[1] === 0x8b) {
+      if (typeof DecompressionStream === "undefined") return null;
+      const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("gzip"));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
 async function boot(indexURL: string) {
-  // Fetch pyodide.mjs, pyodide.asm.js, and any cached memory snapshot in parallel.
-  const [pyMod, , cachedSnap] = await Promise.all([
+  // Start reading IndexedDB snapshot immediately; if empty (cold boot), start fetching the prebuilt
+  // compressed snapshot right away in parallel with pyodide.mjs and pyodide.asm.js.
+  const snapP = readSnapshot(SNAP_KEY).then(async (snap) => {
+    if (snap) return { snap, fromPrebuilt: false };
+    const prebuilt = await fetchPrebuiltSnapshot(indexURL);
+    return { snap: prebuilt, fromPrebuilt: !!prebuilt };
+  });
+
+  const [pyMod, , snapRes] = await Promise.all([
     import(/* @vite-ignore */ indexURL + "pyodide.mjs"),
     import(/* @vite-ignore */ indexURL + "pyodide.asm.js").catch(() => {}),
-    readSnapshot(SNAP_KEY),
+    snapP,
   ]);
   const { loadPyodide, version } = pyMod as {
     loadPyodide: (opts: Record<string, unknown>) => Promise<{
@@ -126,7 +151,12 @@ async function boot(indexURL: string) {
   };
 
   const snapKey = `${version ?? "0.29.5"}:${HARNESS_HASH}`;
-  const snapToUse = snapKey === SNAP_KEY ? cachedSnap : await readSnapshot(snapKey);
+  let snapToUse = snapKey === SNAP_KEY ? snapRes.snap : await readSnapshot(snapKey);
+  let fromPrebuilt = snapKey === SNAP_KEY ? snapRes.fromPrebuilt : false;
+  if (!snapToUse && snapKey !== SNAP_KEY) {
+    snapToUse = await fetchPrebuiltSnapshot(indexURL);
+    fromPrebuilt = !!snapToUse;
+  }
 
   if (snapToUse) {
     try {
@@ -138,9 +168,10 @@ async function boot(indexURL: string) {
       });
       harness = py.pyimport("harness") as Harness;
       postMessage({ type: "ready" });
+      if (fromPrebuilt) void writeSnapshot(snapKey, snapToUse);
       return;
     } catch {
-      void deleteSnapshot(snapKey);
+      if (!fromPrebuilt) void deleteSnapshot(snapKey);
     }
   }
 
