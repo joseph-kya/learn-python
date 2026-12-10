@@ -125,7 +125,7 @@ exercises:
       | --- | --- |
       | `Mia` | `Hello, Mia!` |
     starter: |
-      name = input()
+      name = input()  # read the name from the console
     tests:
       - in: [Mia]
         out: |
@@ -216,8 +216,8 @@ exercises:
       | `7`<br>`3` | `3 7` |
       | `2`<br>`9` | `2 9` |
     starter: |
-      a = int(input())
-      b = int(input())
+      a = int(input())  # read a from the console
+      b = int(input())  # read b from the console
     tests:
       - in: [7, 3]
         out: |
@@ -456,3 +456,61 @@ exercises:
     solution: |
       name = input()
       print("Welcome,", name + "!")
+  - id: u2-ex16
+    kind: quiz
+    difficulty: 1
+    title: Behind python3 file.py
+    concepts: [bytecode, comments, tokenize]
+    prompt: |
+      You type `python3 rover.py`. Complete what happens.
+    parts:
+      - blank: The source text is first split into tokens; comments starting with `#` are dropped at this
+        options: [tokenize step, run time, linker step]
+        answer: [tokenize step]
+      - blank: The program is then compiled into
+        options: [bytecode, native machine code, HTML]
+        answer: [bytecode]
+      - blank: Compiled bytecode of imported modules is cached in the folder
+        options: [__pycache__, bin, site-packages]
+        answer: [__pycache__]
+      - choice: 'A string literal `""" … """` that stands alone in a program …'
+        options:
+          - is a syntax error
+          - creates a string that is not used, so it works as a multi-line comment
+          - is printed when the program starts
+        answer: [1]
+    explain: |
+      Python tokenizes, parses and compiles the source into bytecode (for imported modules cached as `.pyc` files in `__pycache__`), then the virtual machine runs it. `#` comments disappear while tokenizing; a stand-alone triple-quoted string is a real string that is simply not used (as the first line of a function it becomes the docstring).
+    hints:
+      - 'Python is a hybrid language: compile to an intermediate code, then run that.'
+    starter: ""
+    tests: []
+  - id: u2-ex17
+    kind: quiz
+    difficulty: 2
+    title: Name that error
+    concepts: [errors, indentation]
+    prompt: |
+      Each snippet stops with an error. Choose the error type Python reports.
+    parts:
+      - blank: "`if speed > 3:` followed by `print(speed)` at the same indent as the `if`"
+        options: [IndentationError, TabError, NameError, TypeError, ValueError]
+        answer: [IndentationError]
+      - blank: One line of a block indented with a tab, the next with four spaces
+        options: [IndentationError, TabError, NameError, TypeError, ValueError]
+        answer: [TabError]
+      - blank: "`print(distance)` before `distance` was ever assigned"
+        options: [IndentationError, TabError, NameError, TypeError, ValueError]
+        answer: [NameError]
+      - blank: "`\"Laps: \" + 4`"
+        options: [IndentationError, TabError, NameError, TypeError, ValueError]
+        answer: [TypeError]
+      - blank: "`float(\"2,5\")` (a decimal comma)"
+        options: [IndentationError, TabError, NameError, TypeError, ValueError]
+        answer: [ValueError]
+    explain: |
+      A missing indent after `:` is an `IndentationError`; mixing tabs and spaces in one block a `TabError`; using a name before its first assignment a `NameError`; `str + int` a `TypeError`; a text that cannot be converted a `ValueError` (Python only accepts a decimal point).
+    hints:
+      - Two of these are about the spaces at the start of a line.
+    starter: ""
+    tests: []

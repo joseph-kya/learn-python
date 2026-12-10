@@ -168,7 +168,7 @@ exercises:
       | --- | --- |
       | `135` | `Minutes: 2`<br>`Seconds: 15` |
     starter: |
-      total = int(input())
+      total = int(input())  # duration in whole seconds
     tests:
       - in: [135]
         out: |
@@ -245,8 +245,8 @@ exercises:
       | `17`<br>`5` | `3`<br>`3`<br>`2` |
       | `-7`<br>`2` | `-4`<br>`-3`<br>`1` |
     starter: |
-      a = int(input())
-      b = int(input())
+      a = int(input())  # read a from the console
+      b = int(input())  # read b (not 0)
     tests:
       - in: [17, 5]
         out: |
@@ -293,7 +293,7 @@ exercises:
 
       (43 is `0b101011`: lower 4 bits `1011` = 11, the rest `10` = 2.)
     starter: |
-      status = int(input())
+      status = int(input())  # status number from the controller
     tests:
       - in: [43]
         out: |
@@ -444,33 +444,38 @@ exercises:
     title: In the right order
     concepts: [precedence, floor-division, input]
     prompt: |
-      Read two whole numbers `num1` and `num2`. Subtract `num1` **from** three times `num2`, and print the quotient without remainder of that result divided by 2.
+      Two whole numbers `left` and `right` are read from the console. Take four times `left`, subtract `right` **from** it, and print the quotient without remainder of that difference divided by 3.
 
-      | Input | Output |
+      | Input | Result |
       | --- | --- |
-      | `4`<br>`6` | `Result: 7` |
-    starter: ""
+      | `4`<br>`6` | `Result: 3` |
+      | `1`<br>`11` | `Result: -3` |
+    starter: |
+      left = int(input())  # read left from the console
     tests:
       - in: [4, 6]
         out: |
-          Result: 7
-      - in: [1, 1]
+          Result: 3
+      - in: [1, 11]
         out: |
-          Result: 1
-      - in: [10, 1]
+          Result: -3
+        msg: "Negative: // rounds down (-7 // 3 = -3)"
+      - in: [3, 0]
         out: |
-          Result: -4
-        msg: "Negative: // rounds down (-7 // 2 = -4)"
+          Result: 4
       - in: [0, 0]
         out: |
           Result: 0
+      - in: [2, 2]
+        out: |
+          Result: 2
     hints:
-      - '"Subtract num1 from X" means `X - num1`.'
-      - '`(3 * num2 - num1) // 2`. Without brackets, `//` binds first.'
+      - '"Subtract right from X" means `X - right`.'
+      - '`(4 * left - right) // 3`. Without brackets, `//` binds first.'
     solution: |
-      num1 = int(input())
-      num2 = int(input())
-      print("Result:", (3 * num2 - num1) // 2)
+      left = int(input())  # read left from the console
+      right = int(input())
+      print("Result:", (4 * left - right) // 3)
   - id: u3-ex13
     kind: drill
     difficulty: 2
@@ -763,49 +768,49 @@ exercises:
     prompt: |
       A field robot decides whether to go out. Read the temperature (decimal, °C), the humidity (whole number, %) and whether it is raining (`0` or `1`). Print four lines:
 
-      - `Is it hot?` — temperature above 25
-      - `Is it humid?` — humidity 70 or more
-      - `Good for the rover?` — not raining, temperature from 0 to 35 inclusive (write it as one chained comparison), and humidity below 90
-      - `Stay inside?` — raining, or temperature above 35
+      - `Above 25 degrees?` — temperature above 25
+      - `Humid?` — humidity 70 or more
+      - `Rover may go out?` — not raining, temperature from 0 to 35 inclusive (write it as one chained comparison), and humidity below 90
+      - `Stay in the garage?` — raining, or temperature above 35
 
       | Input | Output |
       | --- | --- |
-      | `28.5`<br>`75`<br>`0` | `Is it hot? True`<br>`Is it humid? True`<br>`Good for the rover? True`<br>`Stay inside? False` |
+      | `28.5`<br>`75`<br>`0` | `Above 25 degrees? True`<br>`Humid? True`<br>`Rover may go out? True`<br>`Stay in the garage? False` |
     starter: ""
     tests:
       - in: [28.5, 75, 0]
         out: |
-          Is it hot? True
-          Is it humid? True
-          Good for the rover? True
-          Stay inside? False
+          Above 25 degrees? True
+          Humid? True
+          Rover may go out? True
+          Stay in the garage? False
       - in: [25, 69, 1]
         out: |
-          Is it hot? False
-          Is it humid? False
-          Good for the rover? False
-          Stay inside? True
+          Above 25 degrees? False
+          Humid? False
+          Rover may go out? False
+          Stay in the garage? True
         msg: "25 is not above 25; 69 is below 70"
       - in: [35, 90, 0]
         out: |
-          Is it hot? True
-          Is it humid? True
-          Good for the rover? False
-          Stay inside? False
+          Above 25 degrees? True
+          Humid? True
+          Rover may go out? False
+          Stay in the garage? False
         msg: "35 is inside the range, humidity 90 is too high"
       - in: [-0.5, 10, 0]
         out: |
-          Is it hot? False
-          Is it humid? False
-          Good for the rover? False
-          Stay inside? False
+          Above 25 degrees? False
+          Humid? False
+          Rover may go out? False
+          Stay in the garage? False
         msg: "Below 0 is too cold"
       - in: [35.1, 20, 0]
         out: |
-          Is it hot? True
-          Is it humid? False
-          Good for the rover? False
-          Stay inside? True
+          Above 25 degrees? True
+          Humid? False
+          Rover may go out? False
+          Stay in the garage? True
       - uses: [chained-comparison]
         msg: Uses a chained comparison for the range
     hints:
@@ -816,7 +821,113 @@ exercises:
       temperature = float(input())
       humidity = int(input())
       raining = bool(int(input()))
-      print("Is it hot?", temperature > 25)
-      print("Is it humid?", humidity >= 70)
-      print("Good for the rover?", not raining and 0 <= temperature <= 35 and humidity < 90)
-      print("Stay inside?", raining or temperature > 35)
+      print("Above 25 degrees?", temperature > 25)
+      print("Humid?", humidity >= 70)
+      print("Rover may go out?", not raining and 0 <= temperature <= 35 and humidity < 90)
+      print("Stay in the garage?", raining or temperature > 35)
+  - id: u3-ex25
+    kind: quiz
+    difficulty: 1
+    title: Memory model of a float
+    concepts: [memory-model, references, constants]
+    prompt: |
+      After these two statements there is one `float` object in memory. Complete its three cells and answer the questions.
+    show: |
+      MAX_SPEED = 2.5
+      v = MAX_SPEED
+    parts:
+      - blank: "Cell `refcnt` (reference count) holds"
+        answer: ["2"]
+      - blank: "Cell `type` refers to the type"
+        options: [int, float, str, bool]
+        answer: [float]
+      - blank: "Cell `fval` (the value) holds"
+        answer: ["2.5"]
+      - output: print(v is MAX_SPEED)
+      - blank: MAX_SPEED is written in capital letters because it is meant to be
+        options: [private, temporary, constant, global]
+        answer: [constant]
+    explain: |
+      `v = MAX_SPEED` copies the **reference**, so both names point to the same object, whose reference count is now 2. Upper-case names mark constants by convention; Python does not enforce it.
+    hints:
+      - How many names refer to the object?
+      - Assignment in Python copies the reference, not the value.
+    starter: ""
+    tests: []
+  - id: u3-ex26
+    kind: quiz
+    difficulty: 2
+    title: A type for each variable
+    concepts: [types, promotion]
+    prompt: |
+      Choose the data type of each variable after these statements run.
+    show: |
+      a = 9 // 2
+      b = 9 / 3
+      c = "9" * 2
+      d = 9 > 2
+      e = 4 + True
+      f = 2.0 * 3
+      g = 1 + 2j
+      h = 9, 2
+    parts:
+      - blank: a
+        options: [int, float, str, bool, complex, tuple]
+        answer: [int]
+      - blank: b
+        options: [int, float, str, bool, complex, tuple]
+        answer: [float]
+      - blank: c
+        options: [int, float, str, bool, complex, tuple]
+        answer: [str]
+      - blank: d
+        options: [int, float, str, bool, complex, tuple]
+        answer: [bool]
+      - blank: e
+        options: [int, float, str, bool, complex, tuple]
+        answer: [int]
+      - blank: f
+        options: [int, float, str, bool, complex, tuple]
+        answer: [float]
+      - blank: g
+        options: [int, float, str, bool, complex, tuple]
+        answer: [complex]
+      - blank: h
+        options: [int, float, str, bool, complex, tuple]
+        answer: [tuple]
+    explain: |
+      `//` of two ints is an int, `/` is always a float. `"9" * 2` repeats the text (`"99"`). A comparison gives a bool. `True` is promoted to the int 1 (`bool → int → float → complex`), and one float operand makes the result a float. `9, 2` packs a tuple.
+    hints:
+      - '`/` never gives an int, even when it divides evenly.'
+      - A comma without brackets still makes a tuple.
+    starter: ""
+    tests: []
+  - id: u3-ex27
+    kind: quiz
+    difficulty: 2
+    title: De Morgan and lazy evaluation
+    concepts: [de-morgan, logic-operators, lazy-evaluation]
+    prompt: |
+      A drive controller stops when `not (speed > 10 or blocked)` is false. Which conditions are logically equivalent to `not (speed > 10 or blocked)`?
+    parts:
+      - choice: Select all equivalent conditions.
+        multi: true
+        options:
+          - "`not speed > 10 and not blocked`"
+          - "`speed <= 10 or not blocked`"
+          - "`speed <= 10 and not blocked`"
+          - "`not (speed <= 10 and not blocked)`"
+          - "`not (speed > 10) or not blocked`"
+        answer: [0, 2]
+      - choice: "`count != 0 and total / count > 2` never raises `ZeroDivisionError` because …"
+        options:
+          - Python checks divisions before running a line.
+          - "`and` stops at the first false operand, so the division is skipped when `count` is 0."
+          - "`total / count` is evaluated first."
+        answer: [1]
+    explain: |
+      De Morgan: `not (a or b)` ≡ `not a and not b`, and `not (speed > 10)` is `speed <= 10`. `and`/`or` evaluate lazily from left to right, which makes such guards safe.
+    hints:
+      - 'De Morgan turns `not (a or b)` into `not a and not b`.'
+    starter: ""
+    tests: []

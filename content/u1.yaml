@@ -281,3 +281,117 @@ exercises:
       print(take)
     starter: ""
     tests: []
+  - id: u1-ex09
+    kind: quiz
+    difficulty: 1
+    title: What makes an algorithm
+    concepts: [algorithm, properties]
+    prompt: |
+      A route planner hands a delivery robot a list of instructions. Which conditions must a description like this meet to be called an **algorithm** (in the VO's definition, without the extra practical restrictions)?
+    parts:
+      - choice: Select the required conditions.
+        multi: true
+        options:
+          - Its text has a finite length.
+          - It is written in a programming language.
+          - Every step can be carried out by the processor type it is written for.
+          - It stops after a finite number of steps.
+          - With the same inputs it always gives the same result.
+          - At no moment of the run does it need an infinite amount of memory.
+          - It reads at least one input value.
+        answer: [0, 2, 3, 5]
+    explain: |
+      The four core properties are **finiteness** of the text, **executability** of each step, **dynamic finiteness** (finite memory at any time) and **termination**. Same result for the same input (*determinacy*) and a unique next step (*determinism*) are extra, practical demands: Nim flips a coin and is still an algorithm. An algorithm doesn't need a programming language (a recipe is one) or any input.
+    hints:
+      - Think of the Nim program, which uses random numbers. Is it still an algorithm?
+      - 'Four options are right: two about the text and its steps, two about the run.'
+    starter: ""
+    tests: []
+  - id: u1-ex10
+    kind: quiz
+    difficulty: 1
+    title: Enough statement kinds
+    concepts: [structured-programming, statements]
+    prompt: |
+      Böhm and Jacopini (1966) showed that a few kinds of statements are enough to compute everything that is computable at all. Which ones?
+    parts:
+      - choice: Select all kinds that are needed.
+        multi: true
+        options:
+          - Jump statement (goto)
+          - Command sequence
+          - Subroutine call
+          - Two-way branching
+          - Multiway branching
+          - Repetition (loop)
+        answer: [1, 3, 5]
+      - blank: Programs built only from these blocks, each with one entry and one exit, are called
+        options: [structured, compiled, recursive, interpreted]
+        answer: [structured]
+    explain: |
+      Sequence, two-way branching and repetition suffice. Multiway branching and subroutines are convenient but can be built from the others, and a free jump is not needed at all. That is the *structured* in structured programming.
+    hints:
+      - A multiway branch can be written as nested two-way branches.
+      - 'Three kinds: one after the other, choose between two, repeat.'
+    starter: ""
+    tests: []
+  - id: u1-ex11
+    kind: quiz
+    difficulty: 2
+    title: Compiler, interpreter, hybrid
+    concepts: [compiler, interpreter, bytecode]
+    prompt: |
+      Decide which statements about translating programs are true.
+    parts:
+      - choice: Which statements are true?
+        multi: true
+        options:
+          - A compiler translates the whole source code into machine code before the program runs.
+          - An interpreter analyses and executes the source code at run time, typically statement by statement.
+          - A compiled C program needs the compiler every time it is started.
+          - An interpreted program is translated once into a standalone executable file.
+          - Bytecode is a low-level, platform-independent intermediate code.
+        answer: [0, 1, 4]
+      - blank: Python belongs to the category of
+        options: [compiled languages, interpreted languages, hybrid languages]
+        answer: [hybrid languages]
+      - blank: Python source code is first compiled into
+        options: [native machine code, bytecode, object code]
+        answer: [bytecode]
+    explain: |
+      Compiling happens once, before the run (compile time); the result runs directly on the CPU without the compiler. An interpreter works at run time, step by step, every time. Python **combines** both: source → bytecode (cached as `.pyc` in `__pycache__`) → executed by the Python virtual machine. In the VO's recipe picture: the compiler translates the whole Latin recipe once, the interpreter tells the cook step by step every time.
+    hints:
+      - Which approach needs the translator present during every run?
+      - 'Python: `*.py` → `.pyc` in `__pycache__` → virtual machine.'
+    starter: ""
+    tests: []
+  - id: u1-ex12
+    kind: quiz
+    difficulty: 2
+    title: Variables and loops, in words
+    concepts: [variable, assignment, loops]
+    prompt: |
+      Complete the sentences about the classical variable model and the two kinds of loops.
+    parts:
+      - blank: A variable is a named data container with an address, a data type and a
+        options: [value, loop, compiler, subroutine]
+        answer: [value]
+      - blank: The data type defines the allowed values, the size in memory and the allowed
+        options: [operations, addresses, comments, programmers]
+        answer: [operations]
+      - blank: "In `x ← x + 1` the expression right of the arrow is the"
+        options: [l-value, r-value]
+        answer: [r-value]
+      - blank: A head-controlled loop runs its body
+        options: [zero or more times, at least once, exactly once]
+        answer: [zero or more times]
+      - blank: A foot-controlled loop runs its body
+        options: [zero or more times, at least once, exactly once]
+        answer: [at least once]
+    explain: |
+      Name/address, type and value make up a variable. The right side of an assignment is the *r-value* (evaluated first, with the current values), the variable on the left the *l-value*. A head-controlled loop tests before the first pass, so it may run zero times; a foot-controlled loop tests after the body.
+    hints:
+      - '"l" and "r" stand for left and right of the assignment.'
+      - 'Where is the condition checked: before or after the body?'
+    starter: ""
+    tests: []
