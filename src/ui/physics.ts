@@ -1,5 +1,6 @@
 // The physics course: home (sheet list), a sheet's twins, and the twin page (prompt, parts with live preview,
 // Check, hints, gated worked solution, New numbers). Loaded on demand, so the Python pages don't carry it.
+import "./physics.css";
 import { append, h, svg } from "../dom.ts";
 import { icons } from "../icons.ts";
 import { checkPart, previewPart, type PartResult } from "../physics/check.ts";
