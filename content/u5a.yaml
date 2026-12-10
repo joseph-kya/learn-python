@@ -1,8 +1,754 @@
 id: u5a
-number: "x"
-title: stub
-short: stub
-vaultRef: stub
-summary: stub
-examples: []
-exercises: []
+number: "5a"
+title: "Sequence types: strings"
+short: Strings
+vaultRef: 5 Sequence Types
+summary: |
+  A `str` is an **immutable sequence** of characters. Like every sequence it supports indexing from 0 (`s[0]`), negative indices from the end (`s[-1]` is the last character), **slices** `s[i:j]` (from `i` up to but not including `j`) and `s[i:j:k]` (every `k`-th), `len(s)`, `in`, `+`, `*`, `min`, `max`, `count` and `index`. `s[::-1]` is the string reversed. Because strings are immutable, `s[0] = "X"` is a `TypeError`; build a new string instead (`"X" + s[1:]`). After `t = s` and `t += "!"`, `s` is unchanged: `+=` had to create a new object.
+
+  Strings add their own methods, all **returning new values**: `split()` / `split(sep)` / `partition(sep)` cut a string into a list or tuple; `sep.join(list)` glues strings back together; `find(t)` gives the first position or `-1` (`index` raises an error instead), `rfind` searches from the right and `count` counts; `replace`, `upper`, `lower`, `capitalize`, `title` change the text; `isdigit`, `isalpha`, `isupper`, `startswith` … test it. A `for c in s:` loop visits every character; a `while i < len(s):` loop with an index does the same by hand, as in the task sheet.
+
+  f-strings put values into text: `f"{name} has {n} sensors"`. After a colon comes a **format spec**: `{x:.2f}` two decimals, `{name:10}` a minimum width of 10, `{v:>8}` right-aligned, `{v:^8}` centred, `{v:<8}` left-aligned. Longer values are not cut.
+examples:
+  - title: Indexing and slicing
+    code: |
+      s = "Robotics"
+      print(s[0], s[-1], len(s))
+      print(s[2:5], s[:3], s[-3:])
+      print(s[::2], s[::-1])
+  - title: split, join, find
+    code: |
+      line = "lidar sonar camera"
+      parts = line.split()
+      print(parts)
+      print(" + ".join(parts))
+      print(line.find("sonar"), line.find("radar"))
+      print("John F. Kennedy".partition(" "))
+  - title: f-string format specs
+    code: |
+      name, value = "Sonar", 3.14159
+      print(f"[{name:<8}] [{value:>8.2f}]")
+      print(f"[{name:^8}] [{value:.0f}]")
+exercises:
+  - id: u5a-ex01
+    kind: drill
+    difficulty: 1
+    title: First, last, length
+    concepts: [indexing, len]
+    prompt: |
+      Read a word and print its first character, its last character and its length. If the line is empty, print `Empty string!`.
+
+      | Input | Result |
+      | --- | --- |
+      | `Rover` | `First: R`<br>`Last: r`<br>`Length: 5` |
+    starter: |
+      word = input()  # read the word
+    tests:
+      - in: [Rover]
+        out: |
+          First: R
+          Last: r
+          Length: 5
+      - in: [Q]
+        out: |
+          First: Q
+          Last: Q
+          Length: 1
+        msg: One character is first and last
+      - in: [""]
+        out: Empty string!
+      - in: [arm 2]
+        out: |
+          First: a
+          Last: 2
+          Length: 5
+    hints:
+      - '`word[-1]` is the last character.'
+      - 'An empty string is falsy: `if word == "":` or `if not word:`.'
+    solution: |
+      word = input()  # read the word
+      if word == "":
+          print("Empty string!")
+      else:
+          print("First:", word[0])
+          print("Last:", word[-1])
+          print("Length:", len(word))
+  - id: u5a-ex02
+    kind: drill
+    difficulty: 1
+    title: Parts of a serial code
+    concepts: [slicing]
+    prompt: |
+      A part code has the form `RB-2026-0042`: two letters for the series, the year, and a four-digit number. Read a code and print its three parts using slices.
+
+      | Input | Result |
+      | --- | --- |
+      | `RB-2026-0042` | `Series: RB`<br>`Year: 2026`<br>`Number: 0042` |
+    starter: |
+      code = input()  # e.g. RB-2026-0042
+    tests:
+      - in: [RB-2026-0042]
+        out: |
+          Series: RB
+          Year: 2026
+          Number: 0042
+      - in: [AX-1999-9001]
+        out: |
+          Series: AX
+          Year: 1999
+          Number: 9001
+      - uses: [slice]
+        forbid: [method:split]
+        msg: Uses slicing (not split)
+    hints:
+      - 'Count the positions: series 0–1, year 3–6, number 8–11.'
+      - '`code[3:7]` is the year; the end index is not included.'
+    solution: |
+      code = input()  # e.g. RB-2026-0042
+      print("Series:", code[:2])
+      print("Year:", code[3:7])
+      print("Number:", code[8:])
+  - id: u5a-ex03
+    kind: drill
+    difficulty: 2
+    title: Hidden in the signal
+    concepts: [slicing, step]
+    prompt: |
+      A string `signal` is already defined in the test cases, so do not read it from input. The message is hidden in the characters at the **odd** positions (1, 3, 5, …), in reverse order. Store the message in a new string `decoded`. It is printed automatically.
+
+      Note: do not use loops (for or while). Use slicing only.
+
+      | Test | Result |
+      | --- | --- |
+      | `signal = "a1b2c3"` | `321` |
+      | `signal = "xOxGx"` | `GO` |
+    starter: |
+      # signal is already defined (see the examples)
+    tests:
+      - pre: signal = "a1b2c3"
+        post: print(decoded)
+        out: "321"
+      - pre: signal = "xOxGx"
+        post: print(decoded)
+        out: GO
+      - pre: signal = "-T-O-B-O-R"
+        post: print(decoded)
+        out: ROBOT
+      - pre: signal = "z"
+        post: print(decoded)
+        out: ""
+        msg: 'signal = "z"; no odd positions, empty result'
+      - uses: [with-step-slice]
+        forbid: [for, while]
+        msg: Uses a slice with a step, no loops
+    hints:
+      - '`signal[1::2]` takes positions 1, 3, 5, …'
+      - 'Reverse that with `[::-1]`, or slice it twice.'
+    solution: |
+      decoded = signal[1::2][::-1]
+  - id: u5a-ex04
+    kind: drill
+    difficulty: 1
+    title: Four cases
+    concepts: [upper, lower, title, swapcase]
+    prompt: |
+      Read a line of text and print it four times: in upper case, in lower case, in title case and with swapped case.
+
+      | Input | Result |
+      | --- | --- |
+      | `Robot Arm v2` | `ROBOT ARM V2`<br>`robot arm v2`<br>`Robot Arm V2`<br>`rOBOT aRM V2` |
+    starter: |
+      text = input()
+    tests:
+      - in: [Robot Arm v2]
+        out: |
+          ROBOT ARM V2
+          robot arm v2
+          Robot Arm V2
+          rOBOT aRM V2
+      - in: [hello WORLD]
+        out: |
+          HELLO WORLD
+          hello world
+          Hello World
+          HELLO world
+    hints:
+      - 'The methods are called `upper`, `lower`, `title` and `swapcase`. Each returns a new string.'
+    solution: |
+      text = input()
+      print(text.upper())
+      print(text.lower())
+      print(text.title())
+      print(text.swapcase())
+  - id: u5a-ex05
+    kind: drill
+    difficulty: 2
+    title: Words with dashes
+    concepts: [split, join, len]
+    prompt: |
+      Read a line of words separated by one or more spaces. Print the number of words, then the words joined by `-`.
+
+      | Input | Result |
+      | --- | --- |
+      | `move  arm   left` | `Words: 3`<br>`move-arm-left` |
+    starter: |
+      line = input()
+    tests:
+      - in: ["move  arm   left"]
+        out: |
+          Words: 3
+          move-arm-left
+      - in: [stop]
+        out: |
+          Words: 1
+          stop
+      - in: ["  turn right  "]
+        out: |
+          Words: 2
+          turn-right
+        msg: Leading and trailing spaces are ignored
+      - in: [""]
+        out: |
+          Words: 0
+        msg: An empty line has no words
+    hints:
+      - '`split()` without an argument splits at any run of whitespace and drops empty parts.'
+      - '`"-".join(words)`'
+    solution: |
+      line = input()
+      words = line.split()
+      print("Words:", len(words))
+      print("-".join(words))
+  - id: u5a-ex06
+    kind: drill
+    difficulty: 2
+    title: Read the tag
+    concepts: [find, slicing]
+    prompt: |
+      A log line may contain a tag in square brackets, like `12:04 [MOTOR] overheated`. Read a line and print the text between the first `[` and the next `]` after it. If there is no `[`, or no `]` after it, print `No tag found!`. Use `find`.
+
+      | Input | Result |
+      | --- | --- |
+      | `12:04 [MOTOR] overheated` | `MOTOR` |
+      | `all good` | `No tag found!` |
+    starter: |
+      line = input()  # one log line
+    tests:
+      - in: ["12:04 [MOTOR] overheated"]
+        out: MOTOR
+      - in: [all good]
+        out: No tag found!
+      - in: ["] [GPS] [CAM]"]
+        out: GPS
+        msg: Only a ] after the [ counts
+      - in: ["broken [tag"]
+        out: No tag found!
+      - in: ["[] empty"]
+        out: ""
+        msg: An empty tag prints an empty line
+      - uses: [method:find]
+        msg: Uses find
+    hints:
+      - '`start = line.find("[")` is -1 when there is none.'
+      - '`line.find("]", start + 1)` searches only after the `[`.'
+    solution: |
+      line = input()  # one log line
+      start = line.find("[")
+      end = line.find("]", start + 1)
+      if start == -1 or end == -1:
+          print("No tag found!")
+      else:
+          print(line[start + 1:end])
+  - id: u5a-ex07
+    kind: drill
+    difficulty: 1
+    title: New separators
+    concepts: [replace, count]
+    prompt: |
+      Read a line of sensor values separated by `, ` (comma and space). Print the line with ` | ` as the separator, then the number of values. The line is never empty.
+
+      | Input | Result |
+      | --- | --- |
+      | `3.5, 4.1, 2.0` | `3.5 \| 4.1 \| 2.0`<br>`Values: 3` |
+    starter: |
+      line = input()
+    tests:
+      - in: ["3.5, 4.1, 2.0"]
+        out: |
+          3.5 | 4.1 | 2.0
+          Values: 3
+      - in: ["7"]
+        out: |
+          7
+          Values: 1
+      - in: ["1, 2, 3, 4, 5"]
+        out: |
+          1 | 2 | 3 | 4 | 5
+          Values: 5
+    hints:
+      - '`line.replace(", ", " | ")`'
+      - 'There is one more value than separators: `line.count(", ") + 1`.'
+    solution: |
+      line = input()
+      print(line.replace(", ", " | "))
+      print("Values:", line.count(", ") + 1)
+  - id: u5a-ex08
+    kind: drill
+    difficulty: 2
+    title: PIN check
+    concepts: [isdigit, len, and]
+    prompt: |
+      A door panel accepts a PIN of exactly 4 digits. Read the PIN as text and print `PIN accepted!` or `Invalid PIN!`.
+
+      | Input | Result |
+      | --- | --- |
+      | `0420` | `PIN accepted!` |
+      | `42a0` | `Invalid PIN!` |
+    starter: |
+      pin = input()
+    tests:
+      - in: ["0420"]
+        out: PIN accepted!
+        msg: Leading zero is fine
+      - in: ["42a0"]
+        out: Invalid PIN!
+      - in: ["123"]
+        out: Invalid PIN!
+      - in: ["12345"]
+        out: Invalid PIN!
+      - in: [""]
+        out: Invalid PIN!
+      - in: ["12 4"]
+        out: Invalid PIN!
+    hints:
+      - 'Keep the PIN as a string: `int("0420")` loses the zero.'
+      - '`len(pin) == 4 and pin.isdigit()`'
+    solution: |
+      pin = input()
+      if len(pin) == 4 and pin.isdigit():
+          print("PIN accepted!")
+      else:
+          print("Invalid PIN!")
+  - id: u5a-ex09
+    kind: drill
+    difficulty: 2
+    title: Aligned table
+    concepts: [f-string, format-spec]
+    prompt: |
+      Read two sensors, each as a name line and a value line (a decimal number). Print one row per sensor: the name **left-aligned in 10 characters**, a `|`, then the value **right-aligned in 8 characters with 2 decimals**.
+
+      | Input | Result |
+      | --- | --- |
+      | `Lidar`<br>`3.14159`<br>`Sonar`<br>`12.5` | `Lidar     \|    3.14`<br>`Sonar     \|   12.50` |
+    starter: ""
+    tests:
+      - in: [Lidar, 3.14159, Sonar, 12.5]
+        out: |
+          Lidar     |    3.14
+          Sonar     |   12.50
+      - in: [IMU, -0.005, Thermometer, 1234.567]
+        out: |
+          IMU       |   -0.01
+          Thermometer| 1234.57
+        msg: A long name takes the space it needs
+    hints:
+      - '`f"{name:<10}|{value:>8.2f}"`'
+    solution: |
+      for _ in range(2):
+          name = input()
+          value = float(input())
+          print(f"{name:<10}|{value:>8.2f}")
+  - id: u5a-ex10
+    kind: drill
+    difficulty: 2
+    title: Count digits with while
+    concepts: [while, indexing, isdigit]
+    prompt: |
+      Read a line of text. Walk through it with a `while` loop and an index (no `for`) and print how many characters are digits.
+
+      | Input | Result |
+      | --- | --- |
+      | `R2-D2 at 30%` | `Digits: 4` |
+    starter: |
+      text = input()
+      i = 0
+    tests:
+      - in: ["R2-D2 at 30%"]
+        out: "Digits: 4"
+      - in: [no digits here]
+        out: "Digits: 0"
+      - in: ["2026"]
+        out: "Digits: 4"
+      - in: [""]
+        out: "Digits: 0"
+      - uses: [while]
+        forbid: [for, method:count]
+        msg: Uses a while loop with an index
+    hints:
+      - '`while i < len(text):` and `i += 1` at the end of the body.'
+      - '`text[i].isdigit()`'
+    solution: |
+      text = input()
+      i = 0
+      digits = 0
+      while i < len(text):
+          if text[i].isdigit():
+              digits += 1
+          i += 1
+      print("Digits:", digits)
+  - id: u5a-ex11
+    kind: predict-output
+    difficulty: 2
+    title: Slices of a word
+    concepts: [slicing, step]
+    prompt: |
+      What does this print?
+    starter: ""
+    tests: []
+    hints:
+      - 'Number the letters: R0 o1 b2 o3 t4 i5 c6 s7.'
+      - '`s[::-1]` is "scitoboR"; take its first three characters.'
+    solution: |
+      s = "Robotics"
+      print(s[1:4], s[-3:], s[::2], s[::-1][:3], len(s))
+  - id: u5a-ex12
+    kind: predict-output
+    difficulty: 2
+    title: split and partition
+    concepts: [split, partition]
+    prompt: |
+      What does this print? Lists and tuples of strings are printed with quotes.
+    starter: ""
+    tests: []
+    hints:
+      - '`split(";", 1)` stops after the first split.'
+      - '`partition` always returns a tuple of three parts.'
+    solution: |
+      t = "x=4;y=7;z=1"
+      print(t.split(";"))
+      print(t.partition("="))
+      print(t.split(";", 1))
+  - id: u5a-ex13
+    kind: predict-output
+    difficulty: 2
+    title: Strings don't change
+    concepts: [immutability, is, find]
+    prompt: |
+      What does this print?
+    starter: ""
+    tests: []
+    hints:
+      - '`b += "Robot"` creates a new string for `b`; `a` still refers to the old one.'
+      - 'In "Go Robot" the o''s are at positions 1, 4 and 6.'
+    solution: |
+      a = "Go "
+      b = a
+      b += "Robot"
+      print(a + "|")
+      print(b)
+      print(a is b, "Rob" in b, b.find("o"), b.rfind("o"))
+  - id: u5a-ex14
+    kind: quiz
+    difficulty: 1
+    title: Console output of string methods
+    concepts: [find, rfind, count, split, slicing]
+    prompt: |
+      Enter the console output of each statement, run after the code below.
+    show: |
+      s = "Lidar sensor"
+    parts:
+      - output: print(s.find("s"))
+      - output: print(s.rfind("s"))
+      - output: print(s.count("r"))
+      - output: print(s.split())
+      - output: print(s.upper()[:5])
+      - output: print(s.find("x"))
+    explain: |
+      Positions count from 0, the space included. `find` gives the first position, `rfind` the last, and `-1` when there is no match. `split()` returns a list, printed with quotes.
+    hints:
+      - 'Number the characters: L0 i1 d2 a3 r4 (space)5 s6 …'
+    starter: ""
+    tests: []
+  - id: u5a-ex15
+    kind: quiz
+    difficulty: 2
+    title: Immutable text
+    concepts: [immutability, methods, format-spec]
+    prompt: |
+      Complete the statements about strings.
+    show: |
+      name = "rover"
+      label = name
+      label = label.capitalize()
+      x = 2.71828
+    parts:
+      - blank: "Values of type `str` are"
+        options: [mutable, immutable]
+        answer: [immutable]
+      - blank: "`label.capitalize()` …"
+        options: [changes the string in place and returns None, returns a new string, raises a TypeError]
+        answer: [returns a new string]
+      - output: print(name, label)
+      - choice: "What does `name[0] = \"R\"` do?"
+        options:
+          - It changes `name` to "Rover".
+          - It raises a TypeError.
+          - It creates a new variable `name[0]`.
+        answer: [1]
+      - output: 'print(f"[{x:>7.3f}]")'
+    explain: |
+      Strings cannot be changed after they are created. Every string method returns a new string, so `name` stays "rover" and only `label` refers to "Rover". Item assignment on a string is a `TypeError`. `>7.3f` means right-aligned in 7 characters with 3 decimals.
+    hints:
+      - Which name was assigned the result of `capitalize()`?
+    starter: ""
+    tests: []
+  - id: u5a-ex16
+    kind: fix-the-bug
+    difficulty: 1
+    title: One past the end
+    concepts: [indexing, IndexError]
+    prompt: |
+      Print the last letter of a word. The program crashes. Fix it.
+
+      | Input | Result |
+      | --- | --- |
+      | `sensor` | `Last letter: r` |
+    starter: |
+      word = input()
+      print("Last letter:", word[len(word)])
+    tests:
+      - in: [sensor]
+        out: "Last letter: r"
+      - in: [a]
+        out: "Last letter: a"
+    hints:
+      - 'A word of length 6 has indices 0 to 5.'
+      - '`word[-1]` or `word[len(word) - 1]`.'
+    solution: |
+      word = input()
+      print("Last letter:", word[-1])
+  - id: u5a-ex17
+    kind: fix-the-bug
+    difficulty: 2
+    title: Capital first letter
+    concepts: [immutability, slicing, upper]
+    prompt: |
+      Make the first letter of a part name upper case and leave the rest as it is. Fix the `TypeError`.
+
+      | Input | Result |
+      | --- | --- |
+      | `robot arm` | `Robot arm` |
+      | `gPS module` | `GPS module` |
+    starter: |
+      name = input()
+      name[0] = name[0].upper()
+      print(name)
+    tests:
+      - in: [robot arm]
+        out: Robot arm
+      - in: [gPS module]
+        out: GPS module
+        msg: The rest keeps its case (capitalize() would change it)
+      - in: [x]
+        out: X
+    hints:
+      - 'Strings are immutable: build a new one.'
+      - '`name[0].upper() + name[1:]`'
+    solution: |
+      name = input()
+      name = name[0].upper() + name[1:]
+      print(name)
+  - id: u5a-ex18
+    kind: fix-the-bug
+    difficulty: 2
+    title: Yes means yes
+    concepts: [lower, strip, comparison]
+    prompt: |
+      The robot asks whether to start. `yes` in any mix of upper and lower case, with or without spaces around it, means start. Fix the comparison.
+
+      | Input | Result |
+      | --- | --- |
+      | `Yes` | `Starting` |
+      | `  YES ` | `Starting` |
+      | `no` | `Waiting` |
+    starter: |
+      answer = input()
+      if answer == "yes":
+          print("Starting")
+      else:
+          print("Waiting")
+    tests:
+      - in: ["Yes"]
+        out: Starting
+      - in: ["  YES "]
+        out: Starting
+      - in: ["yes"]
+        out: Starting
+      - in: ["no"]
+        out: Waiting
+      - in: ["yess"]
+        out: Waiting
+    hints:
+      - '`strip()` removes spaces at both ends, `lower()` the case differences.'
+      - '`answer.strip().lower() == "yes"`'
+    solution: |
+      answer = input()
+      if answer.strip().lower() == "yes":
+          print("Starting")
+      else:
+          print("Waiting")
+  - id: u5a-ex19
+    kind: drill
+    combined: true
+    difficulty: 3
+    title: Command interpreter
+    concepts: [split, match, isdigit, input-loop, f-string, join]
+    prompt: |
+      Read robot commands, one per line, until an empty line. Split each line into words and handle the first word with `match`:
+
+      | Command | Output |
+      | --- | --- |
+      | `MOVE <steps> <direction>`, steps are digits, direction one of `LEFT RIGHT UP DOWN` | `Moving <steps> steps <direction in lower case>` |
+      | `STOP` (no other words) | `Stopping` |
+      | `SAY <words …>` (at least one word) | `Robot says: <the words, one space apart>` |
+      | anything else, or wrong arguments | `Bad command: <the line as read>` |
+
+      Note: the use of the match statement for the first word is necessary.
+
+      | Input | Result |
+      | --- | --- |
+      | `MOVE 3 LEFT`<br>`SAY hello   world`<br>`JUMP`<br>`STOP`<br>*(empty line)* | `Moving 3 steps left`<br>`Robot says: hello world`<br>`Bad command: JUMP`<br>`Stopping` |
+    starter: ""
+    tests:
+      - in: [MOVE 3 LEFT, "SAY hello   world", JUMP, STOP, ""]
+        out: |
+          Moving 3 steps left
+          Robot says: hello world
+          Bad command: JUMP
+          Stopping
+      - in: [MOVE x LEFT, MOVE 2 BACK, MOVE 2, MOVE 12 DOWN, ""]
+        out: |
+          Bad command: MOVE x LEFT
+          Bad command: MOVE 2 BACK
+          Bad command: MOVE 2
+          Moving 12 steps down
+        msg: MOVE needs digits and a known direction
+      - in: [STOP now, SAY, move 1 UP, ""]
+        out: |
+          Bad command: STOP now
+          Bad command: SAY
+          Bad command: move 1 UP
+        msg: Wrong arguments and lower-case commands are bad
+      - in: [""]
+        out: ""
+        msg: No commands, no output
+      - uses: [match, method:split]
+        msg: Uses split and match
+    hints:
+      - '`words = line.split()`, then `match words[0]:`. A line of only spaces has no words: treat it as bad.'
+      - 'Inside `case "MOVE":` check `len(words) == 3`, `words[1].isdigit()` and `words[2] in ("LEFT", "RIGHT", "UP", "DOWN")`.'
+      - '`" ".join(words[1:])` rebuilds the SAY text with single spaces.'
+    solution: |
+      while (line := input()) != "":
+          words = line.split()
+          if not words:
+              print(f"Bad command: {line}")
+              continue
+          match words[0]:
+              case "MOVE":
+                  if len(words) == 3 and words[1].isdigit() and words[2] in ("LEFT", "RIGHT", "UP", "DOWN"):
+                      print(f"Moving {words[1]} steps {words[2].lower()}")
+                  else:
+                      print(f"Bad command: {line}")
+              case "STOP":
+                  if len(words) == 1:
+                      print("Stopping")
+                  else:
+                      print(f"Bad command: {line}")
+              case "SAY":
+                  if len(words) > 1:
+                      print("Robot says:", " ".join(words[1:]))
+                  else:
+                      print(f"Bad command: {line}")
+              case _:
+                  print(f"Bad command: {line}")
+  - id: u5a-ex20
+    kind: drill
+    combined: true
+    difficulty: 3
+    title: Password rules
+    concepts: [for, isdigit, isupper, islower, len, flags]
+    prompt: |
+      The robot's web panel checks a new password. Read it and print **every** rule it breaks, in this order, one per line. If it breaks none, print `Strong password!`.
+
+      | Rule | Message |
+      | --- | --- |
+      | at least 8 characters | `Too short!` |
+      | at least one digit | `Needs a digit!` |
+      | at least one upper-case letter | `Needs an upper-case letter!` |
+      | at least one lower-case letter | `Needs a lower-case letter!` |
+      | no spaces | `No spaces allowed!` |
+
+      | Input | Result |
+      | --- | --- |
+      | `Servo2026` | `Strong password!` |
+      | `arm 7` | `Too short!`<br>`Needs an upper-case letter!`<br>`No spaces allowed!` |
+    starter: |
+      password = input()
+    tests:
+      - in: [Servo2026]
+        out: Strong password!
+      - in: [arm 7]
+        out: |
+          Too short!
+          Needs an upper-case letter!
+          No spaces allowed!
+      - in: [abcdefgh]
+        out: |
+          Needs a digit!
+          Needs an upper-case letter!
+      - in: [ABCDEFG1]
+        out: Needs a lower-case letter!
+        msg: Exactly 8 characters is long enough
+      - in: [""]
+        out: |
+          Too short!
+          Needs a digit!
+          Needs an upper-case letter!
+          Needs a lower-case letter!
+      - in: [Robot Arm 99]
+        out: No spaces allowed!
+    hints:
+      - 'Set three flags to False, then loop over the characters and set them with `isdigit()`, `isupper()`, `islower()`.'
+      - '`" " in password` checks for spaces.'
+      - 'Use separate `if` statements (not `elif`): every broken rule is printed.'
+    solution: |
+      password = input()
+      has_digit = False
+      has_upper = False
+      has_lower = False
+      for c in password:
+          if c.isdigit():
+              has_digit = True
+          if c.isupper():
+              has_upper = True
+          if c.islower():
+              has_lower = True
+      problems = 0
+      if len(password) < 8:
+          print("Too short!")
+          problems += 1
+      if not has_digit:
+          print("Needs a digit!")
+          problems += 1
+      if not has_upper:
+          print("Needs an upper-case letter!")
+          problems += 1
+      if not has_lower:
+          print("Needs a lower-case letter!")
+          problems += 1
+      if " " in password:
+          print("No spaces allowed!")
+          problems += 1
+      if problems == 0:
+          print("Strong password!")
