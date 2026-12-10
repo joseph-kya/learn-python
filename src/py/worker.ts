@@ -14,15 +14,159 @@ interface Harness {
   expected_output(exercise: string): string;
 }
 
+// Inline empty lockfile so Pyodide skips fetching and parsing the 122 KB pyodide-lock.json on every boot.
+const MINIMAL_LOCKFILE = {
+  info: { abi_version: "2025_0", arch: "wasm32", platform: "emscripten_4_0_9", python: "3.13.2" },
+  packages: {},
+};
+
+const SNAP_DB = "learn-python:pyodide-snap:v1";
+const SNAP_STORE = "snapshots";
+
+function hashStr(s: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+}
+
+const HARNESS_HASH = hashStr(harnessSource);
+
+function openSnapDB(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(SNAP_DB, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(SNAP_STORE)) req.result.createObjectStore(SNAP_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function readSnapshot(key: string): Promise<Uint8Array | null> {
+  const db = await openSnapDB();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(SNAP_STORE, "readonly");
+      const req = tx.objectStore(SNAP_STORE).get(key);
+      req.onsuccess = () => {
+        const v = req.result;
+        resolve(v instanceof Uint8Array ? v : v instanceof ArrayBuffer ? new Uint8Array(v) : null);
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    } finally {
+      db.close();
+    }
+  });
+}
+
+async function writeSnapshot(key: string, data: Uint8Array): Promise<void> {
+  const db = await openSnapDB();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(SNAP_STORE, "readwrite");
+      tx.objectStore(SNAP_STORE).put(data, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    } finally {
+      db.close();
+    }
+  });
+}
+
+async function deleteSnapshot(key: string): Promise<void> {
+  const db = await openSnapDB();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(SNAP_STORE, "readwrite");
+      tx.objectStore(SNAP_STORE).delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    } finally {
+      db.close();
+    }
+  });
+}
+
 let harness: Harness | undefined;
 
+const SNAP_KEY = `0.29.5:${HARNESS_HASH}`;
+
 async function boot(indexURL: string) {
-  const { loadPyodide } = await import(/* @vite-ignore */ indexURL + "pyodide.mjs");
-  const py = await loadPyodide({ indexURL });
+  // Fetch pyodide.mjs, pyodide.asm.js, and any cached memory snapshot in parallel.
+  const [pyMod, , cachedSnap] = await Promise.all([
+    import(/* @vite-ignore */ indexURL + "pyodide.mjs"),
+    import(/* @vite-ignore */ indexURL + "pyodide.asm.js").catch(() => {}),
+    readSnapshot(SNAP_KEY),
+  ]);
+  const { loadPyodide, version } = pyMod as {
+    loadPyodide: (opts: Record<string, unknown>) => Promise<{
+      FS: { writeFile(path: string, data: string): void };
+      runPython(code: string): unknown;
+      pyimport(name: string): unknown;
+      makeMemorySnapshot(): Uint8Array;
+    }>;
+    version?: string;
+  };
+
+  const snapKey = `${version ?? "0.29.5"}:${HARNESS_HASH}`;
+  const snapToUse = snapKey === SNAP_KEY ? cachedSnap : await readSnapshot(snapKey);
+
+  if (snapToUse) {
+    try {
+      const py = await loadPyodide({
+        indexURL,
+        lockFileContents: MINIMAL_LOCKFILE,
+        packageBaseUrl: indexURL,
+        _loadSnapshot: snapToUse,
+      });
+      harness = py.pyimport("harness") as Harness;
+      postMessage({ type: "ready" });
+      return;
+    } catch {
+      void deleteSnapshot(snapKey);
+    }
+  }
+
+  const py = await loadPyodide({
+    indexURL,
+    lockFileContents: MINIMAL_LOCKFILE,
+    packageBaseUrl: indexURL,
+    _makeSnapshot: true,
+  });
   py.FS.writeFile("/home/pyodide/harness.py", harnessSource);
-  py.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
+  py.runPython("import sys; sys.path.insert(0, '/home/pyodide'); import harness");
+
+  // Capture memory snapshot before creating JS PyProxies, then persist asynchronously after signaling ready.
+  let snap: Uint8Array | null = null;
+  try {
+    snap = py.makeMemorySnapshot();
+  } catch {
+    snap = null;
+  }
+
   harness = py.pyimport("harness") as Harness;
   postMessage({ type: "ready" });
+
+  if (snap) {
+    void writeSnapshot(snapKey, snap);
+  }
 }
 
 self.onmessage = (e: MessageEvent) => {
