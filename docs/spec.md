@@ -38,9 +38,10 @@ Exercise {
 }
 Test = { kind: "call", expr: string, expect: unknown, msg: string }        // call a function
      | { kind: "io", stdin: string, stdout: string, msg: string,
-         pre?: string, post?: string }  // CodeRunner style, exact output; pre = preset variables (Test column), post = e.g. print(new_numbers)
+         pre?: string, post?: string,   // CodeRunner style, exact output; pre = preset variables (Test column), post = e.g. print(new_numbers)
+         raises?: string }              // program must then stop with this uncaught exception ("ValueError" or "ValueError: msg"), e.g. after a re-raise
      | { kind: "assert", code: string, msg: string }                         // free-form checks (classes, mutation)
-     | { kind: "uses", require?: string[], forbid?: string[], msg: string }  // AST check: "match", "if", "while", "import math" …
+     | { kind: "uses", require?: string[], forbid?: string[], msg: string }  // AST check: "match", "if", "while", "import math", "try", "raise", "except:IndexError" …
 ```
 `quiz` exercises (VO exam theory formats) have no tests but `parts: QuizPart[]`: `choice` (one, or `multi` = select all that apply), `blank` (free text or dropdown `options`, several accepted answers) and `output` (the console output of a statement, computed by running the exercise's code, so it cannot be wrong). An optional `explain` is shown after solving. `call` tests take `expect` as a Python literal string (so `9` and `9.0`, lists and tuples stay distinct).
 

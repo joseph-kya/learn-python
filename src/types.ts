@@ -9,7 +9,8 @@ export type Construct =
   | "f-string" | "list-comprehension" | "slice" | "augmented-assign" | "conditional-expr"
   | "walrus" | "tuple-unpack" | "input" | "import math" | "print" | "def" | "pass" | "assert"
   | "with-step-slice" | "while-else" | "for-else" | "or-pattern" | "chained-comparison"
-  | `call:${string}` | `method:${string}`;
+  | "try" | "try-else" | "finally" | "raise" | "bare-except"
+  | `call:${string}` | `method:${string}` | `except:${string}`;
 
 export type Test =
   /** Evaluate `expr` after the program ran; compare with `expect` (floats with tolerance). */
@@ -17,7 +18,10 @@ export type Test =
   /** Feed `stdin`, compare stdout exactly, CodeRunner-style: trailing spaces on a line and trailing
    *  empty lines don't count. `pre` runs before the program (preset variables, CodeRunner's "Test"
    *  column), `post` after it (e.g. `print(new_numbers)` for "the result is printed automatically"). */
-  | { kind: "io"; stdin: string; stdout: string; msg: string; pre?: string; post?: string }
+  | { kind: "io"; stdin: string; stdout: string; msg: string; pre?: string; post?: string;
+      /** The program must then stop with this uncaught exception: "ValueError" (any message) or
+       *  "ValueError: text" (the exact last traceback line). It counts as one more output line. */
+      raises?: string }
   /** Free-form Python run after the program in the same namespace. */
   | { kind: "assert"; code: string; msg: string; stdin?: string }
   /** AST check of the source. */

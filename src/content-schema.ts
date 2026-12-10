@@ -8,10 +8,10 @@ const CONSTRUCTS = new Set<string>([
   "if", "elif", "else", "match", "while", "for", "break", "continue", "f-string",
   "list-comprehension", "slice", "augmented-assign", "conditional-expr", "walrus", "tuple-unpack",
   "input", "import math", "print", "def", "pass", "assert", "with-step-slice", "while-else",
-  "for-else", "or-pattern", "chained-comparison",
+  "for-else", "or-pattern", "chained-comparison", "try", "try-else", "finally", "raise", "bare-except",
 ]);
 
-/** Milestone 1 table: drills / predict / fix / combined / quiz per unit. */
+/** Milestone tables: drills / predict / fix / combined / quiz per unit. */
 export const MILESTONE_COUNTS: Record<string, [number, number, number, number, number]> = {
   u1: [0, 8, 0, 0, 4],
   u2: [8, 3, 4, 0, 2],
@@ -19,6 +19,9 @@ export const MILESTONE_COUNTS: Record<string, [number, number, number, number, n
   u4: [15, 4, 4, 2, 2],
   u5a: [10, 3, 3, 2, 2],
   u5b: [14, 4, 4, 3, 3],
+  // Milestone 2 (UE task sheets 5–6)
+  u5c: [13, 4, 4, 2, 2],
+  u9: [14, 4, 4, 2, 3],
 };
 
 export class ContentError extends Error {}
@@ -41,6 +44,7 @@ function normalizeTest(raw: Raw, where: string): Test {
     const t: Test = { kind: "io", stdin, stdout: lines(raw.out), msg: msg || (raw.pre ? `${String(raw.pre).trim().split("\n").join("; ")}${stdin.trim() ? `; input ${shown}` : ""}` : `Input: ${shown}`) };
     if (raw.pre) t.pre = String(raw.pre);
     if (raw.post) t.post = String(raw.post);
+    if (raw.raises) t.raises = String(raw.raises);
     return t;
   }
   if ("expr" in raw) {
@@ -57,7 +61,7 @@ function normalizeTest(raw: Raw, where: string): Test {
     const req = (raw.uses ?? []) as string[];
     const forb = (raw.forbid ?? []) as string[];
     for (const c of [...req, ...forb]) {
-      if (!CONSTRUCTS.has(c) && !/^(call|method):\w+$/.test(c)) throw new ContentError(`${where}: unknown construct "${c}"`);
+      if (!CONSTRUCTS.has(c) && !/^(call|method|except):\w+$/.test(c)) throw new ContentError(`${where}: unknown construct "${c}"`);
     }
     const t: Test = { kind: "uses", msg: msg || "Uses the required constructs" };
     if (req.length) t.require = req as Construct[];

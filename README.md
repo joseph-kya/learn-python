@@ -24,7 +24,7 @@ npm run preview      # http://localhost:4173/
 ## Where things are
 
 - `docs/spec.md`, `docs/milestone-1.md`, `docs/course-map.md`: what to build and the exercise style guide. `docs/design.md`: visual system.
-- `content/u*.yaml`: one unit per file (summary, examples, exercises with tests, hints, solution). Test shapes: `{in, out}` exact stdout (optional `pre`/`post` code for preset variables), `{expr, expect}` a value after the run (`expect` is a Python literal), `{assert}`, `{uses, forbid}` AST construct rules. `kind: quiz` exercises have `parts` (`choice`, `blank`, `output`).
+- `content/u*.yaml`: one unit per file (summary, examples, exercises with tests, hints, solution). Test shapes: `{in, out}` exact stdout (optional `pre`/`post` code for preset variables, optional `raises: "ValueError: msg"` when the program must end with that uncaught exception), `{expr, expect}` a value after the run (`expect` is a Python literal), `{assert}`, `{uses, forbid}` AST construct rules (incl. `try`, `try-else`, `finally`, `raise`, `except:ValueError`). `kind: quiz` exercises have `parts` (`choice`, `blank`, `output`).
 - `src/harness/harness.py`: the judge, shared by the browser worker and `npm run check`.
 - `src/py/`: Pyodide worker and the runner (5 s limit, Stop restarts the worker).
 - `src/ui/`: pages (home, unit, exercise workbench, settings).

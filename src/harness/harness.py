@@ -165,6 +165,21 @@ def _constructs(code):
                 found.add("else")
         elif t is ast.Match:
             found.add("match")
+        elif t is ast.Try or t.__name__ == "TryStar":
+            found.add("try")
+            if node.orelse:
+                found.add("try-else")
+            if node.finalbody:
+                found.add("finally")
+            for hd in node.handlers:
+                if hd.type is None:
+                    found.add("bare-except")
+                names = hd.type.elts if isinstance(hd.type, ast.Tuple) else [hd.type] if hd.type else []
+                for n in names:
+                    if isinstance(n, ast.Name):
+                        found.add("except:" + n.id)
+        elif t is ast.Raise:
+            found.add("raise")
         elif t is ast.MatchOr:
             found.add("or-pattern")
         elif t is ast.While:
@@ -230,6 +245,8 @@ def _describe(c):
         return f"a call of {c[5:]}()"
     if c.startswith("method:"):
         return f"the method .{c[7:]}()"
+    if c.startswith("except:"):
+        return f"a handler for {c[7:]} (except {c[7:]}:)"
     return {
         "f-string": "an f-string",
         "list-comprehension": "a list comprehension",
@@ -244,6 +261,11 @@ def _describe(c):
         "chained-comparison": "a chained comparison (a < b < c)",
         "while-else": "a while … else",
         "for-else": "a for … else",
+        "try": "a try … except block",
+        "try-else": "an else block after try … except",
+        "finally": "a finally block",
+        "raise": "the raise statement",
+        "bare-except": "a bare except: without an exception name",
     }.get(c, f"the {c} statement")
 
 
@@ -279,6 +301,15 @@ def _run_test(test, code):
 
     if kind == "io":
         expected = test["stdout"]
+        if test.get("raises"):
+            # The program must end with this uncaught exception (e.g. after a re-raise). The last
+            # traceback line counts as one more line of output, as in predict-output.
+            expected = _norm_end(expected) + ("\n" if _norm_end(expected) else "") + test["raises"] + "\n"
+            if err and err["type"] not in ("SyntaxError", "IndentationError", "TabError", "OutputLimit", "SystemExit"):
+                # "ValueError" matches any message; "ValueError: text" must match the last traceback line.
+                last = err["type"] if test["raises"] == err["type"] else err["traceback"].split("\n")[-1]
+                stdout = _norm_end(stdout) + ("\n" if _norm_end(stdout) else "") + last + "\n"
+                err = None
         res["expected"] = expected
         res["got"] = stdout
         if err:
@@ -287,6 +318,8 @@ def _run_test(test, code):
             return res
         if _norm_end(stdout) == _norm_end(expected):
             res["ok"] = True
+        elif test.get("raises") and _norm_end(stdout) == _norm_end(test["stdout"]):
+            res["detail"] = f"The output is right, but the program should then stop with {test['raises']} (not caught). It finished normally."
         elif _norm_end(stdout) == "":
             res["detail"] = f"Your program printed nothing. The first expected line is {_norm_end(expected).split(chr(10))[0]!r}."
         else:
