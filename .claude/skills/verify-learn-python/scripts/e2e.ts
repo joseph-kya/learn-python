@@ -107,7 +107,7 @@ const journeys: Journey[] = [
       await page.goto(BASE);
       await ready(page);
       expect((await page.textContent("h1"))?.includes("Python reps"), "home heading");
-      expect((await page.locator("a.unit-row").count()) === 8, "8 unit rows on home");
+      expect((await page.locator("a.unit-row").count()) === 11, "11 unit rows on home");
       await shot("home");
       await page.click('a.unit-row:has-text("A first contact with Python")');
       await page.waitForSelector(".unit-head h1");
@@ -325,6 +325,66 @@ const journeys: Journey[] = [
       await page.click("#check");
       await page.waitForSelector(".verdict.pass");
       await shot("quiz-pass");
+    },
+  },
+  {
+    id: "class-mini-project",
+    title: "Unit 7: open a Mini project from the unit page, solve a class exercise with invariants and __str__, and pass",
+    async run({ page, shot, note }) {
+      await page.goto(BASE + "#/u/u7");
+      await ready(page);
+      expect((await page.textContent(".unit-head h1")) === "Classes and objects", "unit 7 heading");
+      expect((await page.locator('.group h3:has-text("Mini projects")').count()) === 1, "Mini projects group visible on unit 7");
+      await page.click('a.ex-row:has-text("Rover battery pack with invariants")');
+      await page.waitForSelector("#ex-title");
+      expect((await page.textContent("#ex-title")) === "Rover battery pack with invariants", "mini project opened");
+      expect((await page.textContent(".ex-meta"))?.includes("Mini project"), "Mini project kind label shown");
+      await page.click("#check");
+      await page.waitForSelector(".verdict.fail");
+      note(`starter check: ${await page.textContent(".verdict")}`);
+      const solution = [
+        "class Battery:",
+        "    MIN_LEVEL = 0",
+        "    MAX_LEVEL = 100",
+        "",
+        "    def __init__(self, capacity_wh: float, level: int = 100) -> None:",
+        '        assert capacity_wh > 0, "Capacity must be positive"',
+        '        assert Battery.MIN_LEVEL <= level <= Battery.MAX_LEVEL, "Level out of range"',
+        "        self.__capacity_wh = float(capacity_wh)",
+        "        self.__level = level",
+        "        self.__cycles = 0",
+        "",
+        "    def get_level(self) -> int:",
+        "        return self.__level",
+        "",
+        "    def get_cycles(self) -> int:",
+        "        return self.__cycles",
+        "",
+        "    def remaining_wh(self) -> float:",
+        "        return self.__capacity_wh * self.__level / 100",
+        "",
+        "    def is_low(self, threshold: int = 20) -> bool:",
+        "        return self.__level <= threshold",
+        "",
+        "    def drain(self, percent: int) -> None:",
+        '        assert percent >= 0, "Drain must not be negative"',
+        "        self.__level = max(Battery.MIN_LEVEL, self.__level - percent)",
+        "",
+        "    def charge(self, percent: int) -> None:",
+        '        assert percent >= 0, "Charge must not be negative"',
+        "        was_full = self.__level == Battery.MAX_LEVEL",
+        "        self.__level = min(Battery.MAX_LEVEL, self.__level + percent)",
+        "        if not was_full and self.__level == Battery.MAX_LEVEL:",
+        "            self.__cycles += 1",
+        "",
+        "    def __str__(self) -> str:",
+        '        return f"Battery({self.__level}%, {self.remaining_wh():.1f}/{self.__capacity_wh:.1f} Wh)"',
+      ].join("\n");
+      await typeCode(page, solution);
+      await page.click("#check");
+      await page.waitForSelector(".verdict.pass");
+      note(`class mini-project pass: ${await page.textContent(".verdict")}`);
+      await shot("class-mini-project-pass");
     },
   },
 ];

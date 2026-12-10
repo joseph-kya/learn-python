@@ -434,6 +434,10 @@ main {
   padding: var(--s2) var(--s4) var(--s2) 0;
   border-bottom: 1px solid var(--hairline);
 }
+.prose th:last-child,
+.prose td:last-child {
+  padding-right: 0;
+}
 .prose th {
   font-weight: 600;
   font-size: 12px;
@@ -445,6 +449,17 @@ main {
   box-shadow: none;
   padding: 0;
   font-size: 13px;
+}
+.task-pane .prose th,
+.task-pane .prose td {
+  padding-right: var(--s3);
+}
+.task-pane .prose th:last-child,
+.task-pane .prose td:last-child {
+  padding-right: 0;
+}
+.task-pane .prose td code {
+  font-size: 12.5px;
 }
 
 /* ---------------- home ---------------- */
