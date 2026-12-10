@@ -1,4 +1,5 @@
 // Progress in localStorage, with export/import as a JSON file.
+import { parsePhysics, readPhysicsRaw, writePhysicsRaw } from "./physics/progress.ts";
 import type { Exercise, ExerciseProgress, Progress, Settings } from "./types.ts";
 
 export type StoreMutation =
@@ -165,6 +166,7 @@ export function resetAll() {
   state.settings = settings;
   state.settingsUpdatedAt = settingsUpdatedAt;
   saveSync();
+  writePhysicsRaw(null);
   emitMutation({ kind: "reset" });
 }
 
@@ -180,7 +182,8 @@ export function applySyncedProgress(next: Progress, changed: { exercises: boolea
 
 export function exportJson(): string {
   flushSave();
-  return JSON.stringify({ app: "learn-python", exportedAt: new Date().toISOString(), ...state }, null, 2);
+  const physics = readPhysicsRaw();
+  return JSON.stringify({ app: "learn-python", exportedAt: new Date().toISOString(), ...state, ...(physics ? { physics: parsePhysics(physics) } : {}) }, null, 2);
 }
 
 /** Validates an imported file. Throws an Error with a plain message on bad input. */
@@ -213,7 +216,10 @@ export function parseProgress(data: unknown): Progress {
 }
 
 export function importJson(text: string) {
-  state = parseProgress(JSON.parse(text));
+  const data = JSON.parse(text);
+  state = parseProgress(data);
   saveSync();
+  // physics progress travels in the same file (older files have none: physics stays as it is)
+  if (data && typeof data === "object" && "physics" in data) writePhysicsRaw(parsePhysics((data as { physics: unknown }).physics));
   emitMutation({ kind: "import" });
 }

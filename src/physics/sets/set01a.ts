@@ -130,7 +130,7 @@ const graphFig = (p: Record<string, number>) => {
     text(X(p.t2), Y(0) + 16, f(p.t2), "middle", "fig-small") +
     text(left - 6, Y(p.c) + 4, n(p.c, 3), "end", "fig-small") +
     text(left - 6, Y(p.s2) + 4, n(p.s2, 3), "end", "fig-small") +
-    text(X(p.t1 * 0.55) + 4, Y(p.k * (p.t1 * 0.75) ** 2) - 4, `s = ${n(p.k, 2)}t²`, "end", "fig-label") +
+    text(X(p.t1) + 8, Y(p.c) + 18, `s = ${n(p.k, 2)}t²`, "start", "fig-label") +
     text(X((p.t1 + p.t2) / 2) - 8, Y(p.v * ((p.t1 + p.t2) / 2) - p.c) - 10, `s = ${n(p.v, 3)}t − ${n(p.c, 3)}`, "end", "fig-label");
   return svgFig(W, H, body, "s–t graph: a parabola, then a straight line");
 };

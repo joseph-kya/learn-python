@@ -180,7 +180,7 @@ export function checkNumberField(field: NumberField, input: string, p: P, opts: 
   const near = Number.isFinite(ratio) && ratio > 0.9 && ratio < 1.1;
   return {
     verdict: "fail",
-    message: near ? `Close, but outside the ${Math.round(tol * 100)} % tolerance. Keep more digits in the steps.` : "Not right yet. Check the set-up and the numbers you put in.",
+    message: near ? `Close, but outside the ${Math.round(tol * 100)} % tolerance. Keep more digits in the steps.` : "Check the set-up and the numbers you put in.",
   };
 }
 
