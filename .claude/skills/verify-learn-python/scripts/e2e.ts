@@ -107,7 +107,7 @@ const journeys: Journey[] = [
       await page.goto(BASE);
       await ready(page);
       expect((await page.textContent("h1"))?.includes("Python reps"), "home heading");
-      expect((await page.locator("a.unit-row").count()) === 6, "6 unit rows on home");
+      expect((await page.locator("a.unit-row").count()) === 8, "8 unit rows on home");
       await shot("home");
       await page.click('a.unit-row:has-text("A first contact with Python")');
       await page.waitForSelector(".unit-head h1");
@@ -280,6 +280,30 @@ const journeys: Journey[] = [
       note(`external requests attempted: ${external.length}`);
       expect(external.length === 0, `no external requests (got ${external.join(", ")})`);
       await context.close();
+    },
+  },
+  {
+    id: "exception",
+    title: "Exception unit: a re-raise exercise fails while the error is swallowed, passes once it is re-raised",
+    async run({ page, shot, note }) {
+      await page.goto(BASE + "#/u/u9");
+      await ready(page);
+      expect((await page.textContent(".unit-head h1")) === "Exception handling", "unit 9 heading");
+      await shot("unit-9");
+      await page.goto(BASE + "#/e/u9-ex13");
+      await ready(page);
+      // the starter catches the ValueError but never re-raises it
+      await page.click("#check");
+      await page.waitForSelector(".verdict.fail");
+      const detail = await page.locator(".ledger details[open] .detail").textContent();
+      note(`starter: ${await page.textContent(".verdict")}; detail: ${detail}`);
+      expect(detail?.includes("should then stop with ValueError"), "plain-words line asks for the uncaught ValueError");
+      await shot("reraise-fail");
+      await typeCode(page, 'text = input()\ntry:\n    volts = float(text)\n    print(f"Voltage: {volts} V")\nexcept ValueError:\n    print(f"Bad voltage reading: {text}")\n    raise');
+      await page.click("#check");
+      await page.waitForSelector(".verdict.pass");
+      note(`with raise: ${await page.textContent(".verdict")}`);
+      await shot("reraise-pass");
     },
   },
   {

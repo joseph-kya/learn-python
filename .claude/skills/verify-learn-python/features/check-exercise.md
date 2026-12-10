@@ -9,6 +9,7 @@ The core loop: type a program, Check runs the hidden tests in Pyodide and shows 
 - `next` `Meta+Enter` again (or `n` outside the editor) moves to the next exercise in list order.
 - `uses-rule` construct rules (e.g. "match required") fail with "Your code must use …".
 - `quiz` parts (`#q0…`) are marked right/wrong; all right passes.
+- `raises` an `io` test may expect the program to stop with an uncaught exception (re-raise); a program that swallows it fails with "should then stop with ValueError …".
 - `trailing-space` trailing spaces at line ends are ignored, as in CodeRunner.
 
 ## How to get to it (user POV)
@@ -24,7 +25,8 @@ Preconditions: Python ready; `#/e/u2-ex04` not solved yet.
 - **Right answer.** Insert `name = input()\nprint("Hello, " + name + "!")`, `Meta+Enter`. `.verdict.pass`, `#check` text includes "Next exercise", `.solved-badge` visible.
 - **Next.** `Meta+Enter`. `.pos` reads `5 of 17` (list order is kind, then difficulty: the next one is `u2-ex06`).
 - **Quiz.** `#/e/u3-ex25`: `.shown` contains `MAX_SPEED = 2.5`; `#q0=1` → fail; `#q0=2`, `#q1=float`, `#q2=2.5`, `#q3=True`, `#q4=constant` → pass.
-- **Proof.** `solve-exercise--check-fail-diff.png`, `solve-exercise--check-pass.png`, `quiz--quiz-pass.png`.
+- **Exception (re-raise).** `#/u/u9` heading is "Exception handling". `#/e/u9-ex13`: Check the starter → `.verdict.fail`, open `.detail` includes "should then stop with ValueError"; add a bare `raise` to the handler → `.verdict.pass`.
+- **Proof.** `exception--reraise-fail.png`, `exception--reraise-pass.png`, `solve-exercise--check-fail-diff.png`, `solve-exercise--check-pass.png`, `quiz--quiz-pass.png`.
 
 ## Gotchas
 

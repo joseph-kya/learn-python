@@ -38,7 +38,7 @@ Harness: Playwright (`playwright` is a devDependency; Chromium via `npx playwrig
 | What | Handle |
 | --- | --- |
 | Python ready | `.py-status[data-state="ready"]` |
-| Routes | `#/` home, `#/u/<unitId>` (u1, u2, u3, u4, u5a, u5b), `#/e/<exerciseId>` (e.g. `u2-ex04`), `#/settings` |
+| Routes | `#/` home, `#/u/<unitId>` (u1, u2, u3, u4, u5a, u5b, u5c, u9), `#/e/<exerciseId>` (e.g. `u2-ex04`), `#/settings` |
 | Unit rows on home | `a.unit-row` (text = unit title) |
 | Exercise list on a unit | `a.ex-row` with `.is-solved` / `.is-tried` / `.is-todo` |
 | Editor | `.editor-pane .cm-content` (CodeMirror; focus it, `Meta+A`, then `keyboard.insertText`) |

@@ -1,10 +1,10 @@
 # Units and examples
 
-The home page lists six units with progress; a unit page shows a short explanation, editable examples that run in place, and the exercise list grouped by kind.
+The home page lists eight units with progress; a unit page shows a short explanation, editable examples that run in place, and the exercise list grouped by kind.
 
 ## Sub-features
 
-- `home-list` six unit rows with solved counts and a strip of exercise states.
+- `home-list` eight unit rows with solved counts and a strip of exercise states.
 - `continue` the card on home jumps to the last exercise (Enter works too).
 - `unit-read` explanation paragraphs and the VO note reference.
 - `example-run` an example's Run button executes its (editable) code and shows output.

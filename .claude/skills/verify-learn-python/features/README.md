@@ -22,7 +22,7 @@ Recipes for the user-facing behaviour of Python reps. Read this index, then the 
 ## Features
 
 - [Units and examples](./units-and-examples.md) (`open-unit`)
-- [Check an exercise](./check-exercise.md) (`solve-exercise`, `quiz`)
+- [Check an exercise](./check-exercise.md) (`solve-exercise`, `exception`, `quiz`)
 - [Hints and the solution gate](./hints-and-solution.md) (`hints-solution`)
 - [Progress](./progress.md) (`progress-persists`)
 - [Runaway programs and offline use](./runaway-and-offline.md) (`endless-loop`, `offline`)

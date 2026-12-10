@@ -27,3 +27,14 @@ About a third of drills in units 2–4 use the `io` test kind (stdin → exact s
 
 ## Next (milestone 2+)
 Unit 6 Functions, 8 Dictionaries and sets, 9 Exceptions as drills; unit 7 Classes plus the first mini projects; Review page with spaced practice. Recursion, inheritance and UML wait for VO notes.
+
+## Milestone 2, first part: UE Task Sheets 5–6 (Dec 2026)
+
+The UE got ahead of the site: TS5 (list slicing and comprehensions) and TS6 (strings, exception handling). Added:
+
+| Unit | Drills | Predict-output | Fix-the-bug | Combined | Exam-style quiz | Total |
+| --- | --- | --- | --- | --- | --- | --- |
+| 5c Slicing and list comprehensions (TS5) | 13 | 4 | 4 | 2 | 2 | 25 |
+| 9 Exception handling (TS6, VO ch. 9, tutorial "Error Handling") | 14 | 4 | 4 | 2 | 3 | 27 |
+
+The checker gained `try`/`try-else`/`finally`/`raise`/`bare-except`/`except:<Name>` construct rules and `raises` on `io` tests (the program must stop with that uncaught exception, e.g. after a re-raise). Units 6–8 (functions, classes, dicts/sets) are still to come; unit 9 uses a preset dict for `KeyError` and a two-line exception class, nothing more.
