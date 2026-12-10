@@ -1,8 +1,822 @@
 id: u3
-number: "x"
-title: stub
-short: stub
-vaultRef: stub
-summary: stub
-examples: []
-exercises: []
+number: "3"
+title: Variables, data types and expressions
+short: Variables and types
+vaultRef: 3 Variables, Data Types and Expressions
+summary: |
+  A variable is created by its first assignment. The **name refers to an object**, and the type belongs to the object: `x = 7` makes `x` refer to an `int`, a later `x = "ISOP"` makes it refer to a `str`. Type annotations like `x: int = 7` document the intent and are checked by tools such as mypy, not at run time. Names use letters, digits and `_`, never start with a digit, and follow PEP 8: `max_take` for variables, `ABSOLUTE_ZERO` for constants (a convention: Python does not stop you from changing them).
+
+  `g = f` copies the **reference**, not the value: both names refer to the same object (`f is g` is `True`). `f = f * 2` then creates a new object for `f`, and `g` keeps the old one. Parallel assignment `a, b = b, a` swaps without a helper. `x += 1` is short for `x = x + 1`, and the same pattern works for `-=`, `*=`, `/=`, `//=`, `%=`.
+
+  `int` is unbounded and has bit operators (`& | ^ ~ << >>`). `float` is inexact (`0.1 + 0.2 != 0.3`), so compare floats with a tolerance. `/` always gives a float, `//` rounds **down** (`-7 // 2` is `-4`) while `int()` cuts toward zero (`int(-7 / 2)` is `-3`), and `%` has the sign of the divisor. `bool` values come from comparisons and combine with `not`, `and`, `or`; `and`/`or` evaluate lazily and actually return one of their operands (`0 or "empty"` is `"empty"`).
+
+  Precedence decides the implicit brackets: `**` (right-associative, so `-2 ** 2` is `-4`), then `* / // %`, then `+ -`, then comparisons (`a < b < c` is a chain), then `not`, `and`, `or`. Values are promoted `bool → int → float → complex`; everything else needs an explicit cast with `int()`, `float()`, `str()`, `bool()`. The walrus `:=` assigns inside an expression.
+examples:
+  - title: One object, two names
+    code: |
+      f = 3.14
+      g = f
+      print(f is g, id(f) == id(g))
+      f = f * 2
+      print(f, g, f is g)
+  - title: Division, three ways
+    code: |
+      z = -7
+      print(z / 2, z // 2, int(z / 2), z % 2)
+      print(17 // 5, 17 % 5, 5 * (17 // 5) + 17 % 5)
+    note: "For `a // b = q` and `a % b = r` you always get `a == b * q + r`."
+  - title: Lazy and/or
+    code: |
+      x = 0
+      print(x != 0 and 10 / x > 2)   # never divides by 0
+      name = ""
+      print(name or "anonymous")      # or returns an operand
+      print(3 + True, 0.1 + 0.2)
+exercises:
+  - id: u3-ex01
+    kind: drill
+    difficulty: 1
+    title: Four types
+    concepts: [types, int, float, str, bool]
+    prompt: |
+      Create four variables describing a rover:
+
+      - `wheels`: the whole number 4
+      - `mass_kg`: the decimal number 12.5
+      - `name`: the text `Rover`
+      - `is_active`: true
+
+      The types are checked too: `4.0` is not `4`.
+    starter: |
+      wheels =
+    tests:
+      - expr: wheels
+        expect: "4"
+      - expr: mass_kg
+        expect: "12.5"
+      - expr: name
+        expect: "'Rover'"
+      - expr: is_active
+        expect: "True"
+    hints:
+      - 'Text goes in quotes, `True` is written with a capital T.'
+      - '`wheels = 4`, `mass_kg = 12.5`, `name = "Rover"`, `is_active = True`'
+    solution: |
+      wheels = 4
+      mass_kg = 12.5
+      name = "Rover"
+      is_active = True
+  - id: u3-ex02
+    kind: drill
+    difficulty: 1
+    title: Celsius to kelvin
+    concepts: [constants, float, input]
+    prompt: |
+      Define the constant `ABSOLUTE_ZERO = -273.15` (degrees Celsius). Read a temperature in degrees Celsius and print it in kelvin, which is the Celsius value minus `ABSOLUTE_ZERO`.
+
+      | Input | Output |
+      | --- | --- |
+      | `0` | `Kelvin: 273.15` |
+      | `100` | `Kelvin: 373.15` |
+    starter: |
+      ABSOLUTE_ZERO = -273.15
+    tests:
+      - in: [0]
+        out: |
+          Kelvin: 273.15
+      - in: [100]
+        out: |
+          Kelvin: 373.15
+      - in: [-273.15]
+        out: |
+          Kelvin: 0.0
+        msg: "Absolute zero gives 0.0"
+      - assert: |
+          assert ABSOLUTE_ZERO == -273.15, "Keep the constant ABSOLUTE_ZERO = -273.15"
+        in: [0]
+        msg: The constant ABSOLUTE_ZERO exists
+    hints:
+      - 'Read with `float(input())`, a temperature can have decimals.'
+      - '`celsius - ABSOLUTE_ZERO` is the same as `celsius + 273.15`.'
+    solution: |
+      ABSOLUTE_ZERO = -273.15
+      celsius = float(input())
+      print("Kelvin:", celsius - ABSOLUTE_ZERO)
+  - id: u3-ex03
+    kind: drill
+    difficulty: 1
+    title: Swap in one line
+    concepts: [parallel-assignment, tuple-unpack]
+    prompt: |
+      Swap `left` and `right` with **one** parallel assignment, no helper variable.
+    starter: |
+      left = "sonar"
+      right = "lidar"
+    tests:
+      - expr: left
+        expect: "'lidar'"
+      - expr: right
+        expect: "'sonar'"
+      - uses: [tuple-unpack]
+        msg: Uses a parallel assignment
+    hints:
+      - 'The right side is evaluated completely before anything is assigned.'
+      - '`left, right = right, left`'
+    solution: |
+      left = "sonar"
+      right = "lidar"
+      left, right = right, left
+  - id: u3-ex04
+    kind: drill
+    difficulty: 1
+    title: Energy budget
+    concepts: [augmented-assignment]
+    prompt: |
+      A robot starts with `energy = 100`. Update `energy` with augmented assignments (`-=`, `*=`, `//=`), one line per step:
+
+      1. it drives three times, each drive costs 12
+      2. it charges, which doubles the energy
+      3. it splits the energy evenly between 3 motors, keep the whole part for one motor
+
+      At the end `energy` is `42`.
+    starter: |
+      energy = 100
+    tests:
+      - expr: energy
+        expect: "42"
+      - uses: [augmented-assign]
+        msg: Uses augmented assignment
+    hints:
+      - '`energy -= 12` subtracts 12. Do it three times (or subtract 36 once).'
+      - 'Then `energy *= 2` and `energy //= 3`.'
+    solution: |
+      energy = 100
+      energy -= 12
+      energy -= 12
+      energy -= 12
+      energy *= 2
+      energy //= 3
+  - id: u3-ex05
+    kind: drill
+    difficulty: 1
+    title: Minutes and seconds
+    concepts: [floor-division, modulo, input]
+    prompt: |
+      Read a duration in whole seconds and print it as minutes and remaining seconds.
+
+      | Input | Output |
+      | --- | --- |
+      | `135` | `Minutes: 2`<br>`Seconds: 15` |
+    starter: |
+      total = int(input())
+    tests:
+      - in: [135]
+        out: |
+          Minutes: 2
+          Seconds: 15
+      - in: [59]
+        out: |
+          Minutes: 0
+          Seconds: 59
+      - in: [60]
+        out: |
+          Minutes: 1
+          Seconds: 0
+      - in: [3601]
+        out: |
+          Minutes: 60
+          Seconds: 1
+    hints:
+      - '`//` gives the quotient without remainder, `%` the remainder.'
+      - '`total // 60` minutes, `total % 60` seconds.'
+    solution: |
+      total = int(input())
+      print("Minutes:", total // 60)
+      print("Seconds:", total % 60)
+  - id: u3-ex06
+    kind: drill
+    difficulty: 2
+    title: Mission clock
+    concepts: [floor-division, modulo, input]
+    prompt: |
+      Read a mission time in whole seconds and print hours, minutes and seconds on one line.
+
+      | Input | Output |
+      | --- | --- |
+      | `7509` | `2 h 5 min 9 s` |
+      | `59` | `0 h 0 min 59 s` |
+    starter: ""
+    tests:
+      - in: [7509]
+        out: |
+          2 h 5 min 9 s
+      - in: [59]
+        out: |
+          0 h 0 min 59 s
+      - in: [3600]
+        out: |
+          1 h 0 min 0 s
+      - in: [0]
+        out: |
+          0 h 0 min 0 s
+      - in: [90061]
+        out: |
+          25 h 1 min 1 s
+        msg: More than a day stays in hours
+    hints:
+      - 'First the hours with `// 3600`, then continue with what is left: `% 3600`.'
+      - 'minutes = `(total % 3600) // 60`, seconds = `total % 60`.'
+    solution: |
+      total = int(input())
+      hours = total // 3600
+      minutes = total % 3600 // 60
+      seconds = total % 60
+      print(hours, "h", minutes, "min", seconds, "s")
+  - id: u3-ex07
+    kind: drill
+    difficulty: 2
+    title: Down or toward zero
+    concepts: [floor-division, int, modulo, negative-numbers]
+    prompt: |
+      Read two whole numbers `a` and `b` (one per line, `b` is not 0). Print three lines: `a // b`, then `a / b` with the decimals **cut off** (use `int()`), then `a % b`.
+
+      | Input | Output |
+      | --- | --- |
+      | `17`<br>`5` | `3`<br>`3`<br>`2` |
+      | `-7`<br>`2` | `-4`<br>`-3`<br>`1` |
+    starter: |
+      a = int(input())
+      b = int(input())
+    tests:
+      - in: [17, 5]
+        out: |
+          3
+          3
+          2
+      - in: [-7, 2]
+        out: |
+          -4
+          -3
+          1
+        msg: "Negative a: // rounds down, int() cuts toward 0"
+      - in: [7, -2]
+        out: |
+          -4
+          -3
+          -1
+        msg: "% has the sign of the divisor"
+      - in: [10, 5]
+        out: |
+          2
+          2
+          0
+    hints:
+      - '`int(a / b)` first divides (a float), then cuts off the decimals.'
+      - 'For negative results `//` and `int()` differ by one.'
+    solution: |
+      a = int(input())
+      b = int(input())
+      print(a // b)
+      print(int(a / b))
+      print(a % b)
+  - id: u3-ex08
+    kind: drill
+    difficulty: 2
+    title: Status byte
+    concepts: [bit-operations, int]
+    prompt: |
+      A motor controller reports one status number. Its lower 4 bits are the speed level, the bits above that are the error code. Read the number and print both, using `&` and `>>`.
+
+      | Input | Output |
+      | --- | --- |
+      | `43` | `Speed level: 11`<br>`Error code: 2` |
+
+      (43 is `0b101011`: lower 4 bits `1011` = 11, the rest `10` = 2.)
+    starter: |
+      status = int(input())
+    tests:
+      - in: [43]
+        out: |
+          Speed level: 11
+          Error code: 2
+      - in: [15]
+        out: |
+          Speed level: 15
+          Error code: 0
+      - in: [16]
+        out: |
+          Speed level: 0
+          Error code: 1
+      - in: [0]
+        out: |
+          Speed level: 0
+          Error code: 0
+      - uses: [call:print]
+        forbid: [call:bin]
+        msg: Uses bit operations, not text tricks with bin()
+    hints:
+      - '`status & 0b1111` keeps only the lowest 4 bits.'
+      - '`status >> 4` shifts away the lowest 4 bits.'
+    solution: |
+      status = int(input())
+      print("Speed level:", status & 0b1111)
+      print("Error code:", status >> 4)
+  - id: u3-ex09
+    kind: drill
+    difficulty: 2
+    title: Close enough
+    concepts: [float, inexactness, comparison]
+    prompt: |
+      Read three decimal numbers `x`, `y`, `z` and print whether `x + y` equals `z`. Because floats are inexact, count them as equal when the difference is smaller than `1e-9`. Use `abs(…)` for the absolute value.
+
+      | Input | Output |
+      | --- | --- |
+      | `0.1`<br>`0.2`<br>`0.3` | `Equal: True` |
+      | `0.1`<br>`0.2`<br>`0.31` | `Equal: False` |
+    starter: ""
+    tests:
+      - in: [0.1, 0.2, 0.3]
+        out: |
+          Equal: True
+        msg: "0.1 + 0.2 is not exactly 0.3"
+      - in: [0.1, 0.2, 0.31]
+        out: |
+          Equal: False
+      - in: [1.5, 1.5, 3]
+        out: |
+          Equal: True
+      - in: [-2.5, 2.5, 0]
+        out: |
+          Equal: True
+    hints:
+      - '`x + y == z` fails for the first example. Try it with Run.'
+      - '`abs(x + y - z) < 1e-9`'
+    solution: |
+      x = float(input())
+      y = float(input())
+      z = float(input())
+      print("Equal:", abs(x + y - z) < 1e-9)
+  - id: u3-ex10
+    kind: drill
+    difficulty: 2
+    title: Sensor flags
+    concepts: [bool, logic-operators, input]
+    prompt: |
+      Read two flags as `0` or `1`: `obstacle`, then `battery_low`. Convert them with `bool(int(input()))`. Print three lines:
+
+      - `Can drive?` — when there is no obstacle and the battery is not low
+      - `Needs help?` — when both are true
+      - `Any warning?` — when at least one is true
+
+      | Input | Output |
+      | --- | --- |
+      | `0`<br>`1` | `Can drive? False`<br>`Needs help? False`<br>`Any warning? True` |
+    starter: |
+      obstacle = bool(int(input()))
+    tests:
+      - in: [0, 1]
+        out: |
+          Can drive? False
+          Needs help? False
+          Any warning? True
+      - in: [0, 0]
+        out: |
+          Can drive? True
+          Needs help? False
+          Any warning? False
+      - in: [1, 1]
+        out: |
+          Can drive? False
+          Needs help? True
+          Any warning? True
+      - in: [1, 0]
+        out: |
+          Can drive? False
+          Needs help? False
+          Any warning? True
+    hints:
+      - 'Print with a comma: `print("Can drive?", …)` puts one space before the value.'
+      - '`not obstacle and not battery_low`, `obstacle and battery_low`, `obstacle or battery_low`'
+    solution: |
+      obstacle = bool(int(input()))
+      battery_low = bool(int(input()))
+      print("Can drive?", not obstacle and not battery_low)
+      print("Needs help?", obstacle and battery_low)
+      print("Any warning?", obstacle or battery_low)
+  - id: u3-ex11
+    kind: drill
+    difficulty: 1
+    title: Whole part
+    concepts: [casting, int, float]
+    prompt: |
+      Read a decimal number. Print its whole part (cut off the decimals) and the number doubled.
+
+      | Input | Output |
+      | --- | --- |
+      | `3.7` | `Whole part: 3`<br>`Doubled: 7.4` |
+    starter: |
+      text = input()
+    tests:
+      - in: [3.7]
+        out: |
+          Whole part: 3
+          Doubled: 7.4
+      - in: [-3.7]
+        out: |
+          Whole part: -3
+          Doubled: -7.4
+        msg: "Cutting off decimals of -3.7 gives -3"
+      - in: [5]
+        out: |
+          Whole part: 5
+          Doubled: 10.0
+    hints:
+      - '`int("3.7")` crashes. Convert to `float` first.'
+      - '`number = float(text)`, then `int(number)` and `number * 2`.'
+    solution: |
+      text = input()
+      number = float(text)
+      print("Whole part:", int(number))
+      print("Doubled:", number * 2)
+  - id: u3-ex12
+    kind: drill
+    difficulty: 2
+    title: In the right order
+    concepts: [precedence, floor-division, input]
+    prompt: |
+      Read two whole numbers `num1` and `num2`. Subtract `num1` **from** three times `num2`, and print the quotient without remainder of that result divided by 2.
+
+      | Input | Output |
+      | --- | --- |
+      | `4`<br>`6` | `Result: 7` |
+    starter: ""
+    tests:
+      - in: [4, 6]
+        out: |
+          Result: 7
+      - in: [1, 1]
+        out: |
+          Result: 1
+      - in: [10, 1]
+        out: |
+          Result: -4
+        msg: "Negative: // rounds down (-7 // 2 = -4)"
+      - in: [0, 0]
+        out: |
+          Result: 0
+    hints:
+      - '"Subtract num1 from X" means `X - num1`.'
+      - '`(3 * num2 - num1) // 2`. Without brackets, `//` binds first.'
+    solution: |
+      num1 = int(input())
+      num2 = int(input())
+      print("Result:", (3 * num2 - num1) // 2)
+  - id: u3-ex13
+    kind: drill
+    difficulty: 2
+    title: Keep the base area
+    concepts: [walrus, expressions]
+    prompt: |
+      A tank is a cylinder with radius `r` and height `h`. Compute its volume `volume = r ** 2 * 3.14159 * h` in **one** assignment that also stores the base area `r ** 2 * 3.14159` in `base_area`, using the walrus operator `:=`.
+    starter: |
+      r = 2
+      h = 5
+    tests:
+      - expr: base_area
+        expect: "12.56636"
+      - expr: volume
+        expect: "62.8318"
+      - uses: [walrus]
+        msg: Uses :=
+    hints:
+      - '`(name := expression)` gives the value of the expression and assigns it to `name`.'
+      - '`volume = (base_area := r ** 2 * 3.14159) * h`'
+    solution: |
+      r = 2
+      h = 5
+      volume = (base_area := r ** 2 * 3.14159) * h
+  - id: u3-ex14
+    kind: drill
+    difficulty: 2
+    title: A default speed
+    concepts: [or, casting, input]
+    prompt: |
+      Read a speed. If the line is empty, use the default speed `10`. Write it in one line with `or`, as in the VO's "tricky default value".
+
+      | Input | Output |
+      | --- | --- |
+      | `25` | `Speed: 25` |
+      | *(empty line)* | `Speed: 10` |
+    starter: ""
+    tests:
+      - in: [25]
+        out: |
+          Speed: 25
+      - in: [""]
+        out: |
+          Speed: 10
+        msg: An empty line gives the default
+      - in: [0]
+        out: |
+          Speed: 0
+        msg: "The text \"0\" is not empty, so it is used"
+      - uses: [call:int]
+        msg: Converts with int()
+    hints:
+      - '`"" or "10"` is `"10"`: `or` returns its second operand when the first is falsy.'
+      - '`speed = int(input() or "10")`'
+    solution: |
+      speed = int(input() or "10")
+      print("Speed:", speed)
+  - id: u3-ex15
+    kind: predict-output
+    difficulty: 2
+    title: Five divisions
+    concepts: [division, floor-division, modulo, int]
+    prompt: |
+      What does this print?
+    starter: ""
+    tests: []
+    hints:
+      - '`/` always gives a float. `//` rounds down, also for negative numbers.'
+      - '`-7 // 2` is `-4`, `int(-7 / 2)` is `-3`.'
+    solution: |
+      print(7 // 2, 7 / 2, 7 % 2, -7 // 2, int(-7 / 2))
+  - id: u3-ex16
+    kind: predict-output
+    difficulty: 2
+    title: Precedence
+    concepts: [precedence, associativity]
+    prompt: |
+      What does this print?
+    starter: ""
+    tests: []
+    hints:
+      - '`**` binds stronger than unary minus and is right-associative: `2 ** 3 ** 2` is `2 ** 9`.'
+      - '`7 - 3 - 2` is `(7 - 3) - 2`.'
+    solution: |
+      print(2 + 3 * 4 ** 2, -2 ** 2, 7 - 3 - 2, 2 ** 3 ** 2)
+  - id: u3-ex17
+    kind: predict-output
+    difficulty: 3
+    title: and/or return operands
+    concepts: [and, or, truthy, falsy]
+    prompt: |
+      What does this print? Watch the spaces: an empty string is printed as nothing.
+    starter: ""
+    tests: []
+    hints:
+      - '`or` returns the first operand if it is truthy, otherwise the second. `and` returns the first if it is falsy, otherwise the second.'
+      - '`"" and 3` is `""`, so two spaces end up next to each other.'
+    solution: |
+      print(0 or "empty", 5 and 7, "" and 3, None or 0)
+  - id: u3-ex18
+    kind: predict-output
+    difficulty: 1
+    title: A new object
+    concepts: [references, memory-model, is]
+    prompt: |
+      What does this print?
+    starter: ""
+    tests: []
+    hints:
+      - '`g = f` makes `g` refer to the same object.'
+      - '`f = f * 2` creates a new object for `f`; `g` keeps 3.14.'
+    solution: |
+      f = 3.14
+      g = f
+      f = f * 2
+      print(f, g, f is g)
+  - id: u3-ex19
+    kind: predict-output
+    difficulty: 2
+    title: Bits and bases
+    concepts: [bit-operations, literals]
+    prompt: |
+      What does this print? `a` is `0b1100`, `b` is `0b1010`.
+    starter: ""
+    tests: []
+    hints:
+      - 'Write a and b in binary above each other and combine column by column.'
+      - '`~x` is `-x - 1`. `a >> 2` divides by 4, `a << 1` multiplies by 2.'
+    solution: |
+      a = 12
+      b = 10
+      print(0b1101, 0x1F, a | b, a & b, a ^ b, ~b, a >> 2, a << 1)
+  - id: u3-ex20
+    kind: fix-the-bug
+    difficulty: 1
+    title: Not a whole number
+    concepts: [casting, int, float]
+    prompt: |
+      Read a payload weight in kg and print it doubled. The program crashes for `2.5`. Fix it.
+
+      | Input | Output |
+      | --- | --- |
+      | `2.5` | `Twice: 5.0` |
+      | `4` | `Twice: 8.0` |
+    starter: |
+      weight = int(input())
+      print("Twice:", weight * 2)
+    tests:
+      - in: [2.5]
+        out: |
+          Twice: 5.0
+      - in: [4]
+        out: |
+          Twice: 8.0
+        msg: "Whole numbers still print as floats"
+    hints:
+      - '`int()` only accepts text that looks like a whole number.'
+      - 'Use `float(input())`.'
+    solution: |
+      weight = float(input())
+      print("Twice:", weight * 2)
+  - id: u3-ex21
+    kind: fix-the-bug
+    difficulty: 1
+    title: Text plus number
+    concepts: [str, casting, concatenation]
+    prompt: |
+      Read the number of laps and print a message. Fix the `TypeError`.
+
+      | Input | Output |
+      | --- | --- |
+      | `5` | `Laps done: 5!` |
+    starter: |
+      laps = int(input())
+      print("Laps done: " + laps + "!")
+    tests:
+      - in: [5]
+        out: |
+          Laps done: 5!
+      - in: [12]
+        out: |
+          Laps done: 12!
+    hints:
+      - '`+` joins a str only with another str.'
+      - '`str(laps)`, or an f-string `f"Laps done: {laps}!"`.'
+    solution: |
+      laps = int(input())
+      print("Laps done: " + str(laps) + "!")
+  - id: u3-ex22
+    kind: fix-the-bug
+    difficulty: 2
+    title: The average
+    concepts: [precedence]
+    prompt: |
+      Read three sensor readings (whole numbers) and print their average. Fix the calculation.
+
+      | Input | Output |
+      | --- | --- |
+      | `3`<br>`4`<br>`5` | `Average: 4.0` |
+    starter: |
+      a = int(input())
+      b = int(input())
+      c = int(input())
+      average = a + b + c / 3
+      print("Average:", average)
+    tests:
+      - in: [3, 4, 5]
+        out: |
+          Average: 4.0
+      - in: [1, 2, 6]
+        out: |
+          Average: 3.0
+      - in: [0, 0, 1]
+        out: |
+          Average: 0.3333333333333333
+    hints:
+      - '`/` binds stronger than `+`. Which part is divided by 3 right now?'
+      - '`(a + b + c) / 3`'
+    solution: |
+      a = int(input())
+      b = int(input())
+      c = int(input())
+      average = (a + b + c) / 3
+      print("Average:", average)
+  - id: u3-ex23
+    kind: drill
+    combined: true
+    difficulty: 3
+    title: Delivery run
+    concepts: [input, floor-division, modulo, float, bool]
+    prompt: |
+      A delivery robot drives a distance at a constant speed. Read the distance in **metres** (whole number) and the speed in **km/h** (decimal). Print three lines:
+
+      1. the distance in km as a float
+      2. the travel time in whole hours and minutes; compute the total minutes as `int(distance_km / speed * 60)` (cut off), then split them
+      3. whether the trip is short: less than 1 hour **and** at most 10 km
+
+      | Input | Output |
+      | --- | --- |
+      | `12500`<br>`6` | `Distance: 12.5 km`<br>`Time: 2 h 5 min`<br>`Short trip? False` |
+      | `3000`<br>`4.5` | `Distance: 3.0 km`<br>`Time: 0 h 40 min`<br>`Short trip? True` |
+    starter: ""
+    tests:
+      - in: [12500, 6]
+        out: |
+          Distance: 12.5 km
+          Time: 2 h 5 min
+          Short trip? False
+      - in: [3000, 4.5]
+        out: |
+          Distance: 3.0 km
+          Time: 0 h 40 min
+          Short trip? True
+      - in: [10000, 20]
+        out: |
+          Distance: 10.0 km
+          Time: 0 h 30 min
+          Short trip? True
+        msg: "Exactly 10 km still counts"
+      - in: [10500, 20]
+        out: |
+          Distance: 10.5 km
+          Time: 0 h 31 min
+          Short trip? False
+        msg: "Above 10 km is not short"
+      - in: [6000, 6]
+        out: |
+          Distance: 6.0 km
+          Time: 1 h 0 min
+          Short trip? False
+        msg: "Exactly 1 hour is not less than 1 hour"
+    hints:
+      - '`distance_km = distance / 1000` is already a float.'
+      - 'Split the total minutes with `// 60` and `% 60`.'
+      - 'Short trip: `minutes_total < 60 and distance_km <= 10`'
+    solution: |
+      distance = int(input())
+      speed = float(input())
+      distance_km = distance / 1000
+      minutes_total = int(distance_km / speed * 60)
+      print("Distance:", distance_km, "km")
+      print("Time:", minutes_total // 60, "h", minutes_total % 60, "min")
+      print("Short trip?", minutes_total < 60 and distance_km <= 10)
+  - id: u3-ex24
+    kind: drill
+    combined: true
+    difficulty: 3
+    title: Field conditions
+    concepts: [bool, logic-operators, chained-comparison, input]
+    prompt: |
+      A field robot decides whether to go out. Read the temperature (decimal, °C), the humidity (whole number, %) and whether it is raining (`0` or `1`). Print four lines:
+
+      - `Is it hot?` — temperature above 25
+      - `Is it humid?` — humidity 70 or more
+      - `Good for the rover?` — not raining, temperature from 0 to 35 inclusive (write it as one chained comparison), and humidity below 90
+      - `Stay inside?` — raining, or temperature above 35
+
+      | Input | Output |
+      | --- | --- |
+      | `28.5`<br>`75`<br>`0` | `Is it hot? True`<br>`Is it humid? True`<br>`Good for the rover? True`<br>`Stay inside? False` |
+    starter: ""
+    tests:
+      - in: [28.5, 75, 0]
+        out: |
+          Is it hot? True
+          Is it humid? True
+          Good for the rover? True
+          Stay inside? False
+      - in: [25, 69, 1]
+        out: |
+          Is it hot? False
+          Is it humid? False
+          Good for the rover? False
+          Stay inside? True
+        msg: "25 is not above 25; 69 is below 70"
+      - in: [35, 90, 0]
+        out: |
+          Is it hot? True
+          Is it humid? True
+          Good for the rover? False
+          Stay inside? False
+        msg: "35 is inside the range, humidity 90 is too high"
+      - in: [-0.5, 10, 0]
+        out: |
+          Is it hot? False
+          Is it humid? False
+          Good for the rover? False
+          Stay inside? False
+        msg: "Below 0 is too cold"
+      - in: [35.1, 20, 0]
+        out: |
+          Is it hot? True
+          Is it humid? False
+          Good for the rover? False
+          Stay inside? True
+      - uses: [chained-comparison]
+        msg: Uses a chained comparison for the range
+    hints:
+      - 'Read the rain flag with `bool(int(input()))`.'
+      - '`0 <= temperature <= 35` is one chained comparison.'
+      - '`not raining and 0 <= temperature <= 35 and humidity < 90`'
+    solution: |
+      temperature = float(input())
+      humidity = int(input())
+      raining = bool(int(input()))
+      print("Is it hot?", temperature > 25)
+      print("Is it humid?", humidity >= 70)
+      print("Good for the rover?", not raining and 0 <= temperature <= 35 and humidity < 90)
+      print("Stay inside?", raining or temperature > 35)
