@@ -209,6 +209,7 @@ describe("SyncEngine (in-memory cloud)", () => {
     const progressDocs = new Map<string, Map<string, CloudExerciseDoc>>();
     const settingsDocs = new Map<string, CloudSettingsDoc>();
     const commits: CloudWrite[][] = [];
+    const deleteBatches: string[][] = [];
 
     const cloud: CloudAdapter = {
       async pullProgress(uid, sinceMs) {
@@ -235,13 +236,20 @@ describe("SyncEngine (in-memory cloud)", () => {
           }
         }
       },
+      async deleteProgress(uid, ids) {
+        deleteBatches.push([...ids]);
+        const map = progressDocs.get(uid);
+        if (!map) return;
+        for (const id of ids) map.delete(id);
+      },
     };
-    return { cloud, commits };
+    return { cloud, commits, deleteBatches };
   }
 
   function makeMemoryLocal(initial: Progress) {
     let state = structuredClone(initial);
     const dirty: DirtyState = { exercises: {}, settings: 0 };
+    let resetPendingAt = 0;
     const uids = new Map<string, UidSyncMeta>();
 
     const local: SyncLocalAdapter = {
@@ -260,6 +268,10 @@ describe("SyncEngine (in-memory cloud)", () => {
           dirty.settings = 0;
         }
       },
+      readResetPending: () => resetPendingAt,
+      clearResetPending(at) {
+        if (resetPendingAt > 0 && resetPendingAt <= at) resetPendingAt = 0;
+      },
       getUidMeta: (uid) => uids.get(uid) ?? null,
       setUidMeta: (uid, meta) => {
         uids.set(uid, meta);
@@ -271,6 +283,12 @@ describe("SyncEngine (in-memory cloud)", () => {
       editExercise(id: string, rec: ExerciseProgress) {
         state.exercises[id] = rec;
         dirty.exercises[id] = rec.updatedAt;
+      },
+      resetAll(at: number) {
+        state = { version: 1, exercises: {}, settings: state.settings, settingsUpdatedAt: at };
+        dirty.exercises = {};
+        dirty.settings = at;
+        resetPendingAt = at;
       },
       readDirty: () => local.readDirty(),
     };
@@ -345,6 +363,7 @@ describe("SyncEngine (in-memory cloud)", () => {
           resolveCommit = r;
         });
       },
+      async deleteProgress() {},
     };
     const eng = new SyncEngine({ local: dev.local, cloud, uid: "u1" });
     const p = eng.sync();
@@ -355,5 +374,32 @@ describe("SyncEngine (in-memory cloud)", () => {
     await p;
 
     assert.equal(dev.readDirty().exercises["u2-ex04"], 2000);
+  });
+
+  it("clears all cloud progress docs in <=500 batches on reset so solved exercises stay cleared", async () => {
+    const { cloud, deleteBatches } = makeMemoryCloud();
+    const initial: Record<string, ExerciseProgress> = {};
+    for (let i = 0; i < 505; i++) {
+      initial[`ex-${i}`] = ex({ solved: true, attempts: 1, updatedAt: 1000 + i });
+    }
+    const dev = makeMemoryLocal(makeProgress(initial, 2000));
+    const eng = new SyncEngine({ local: dev.local, cloud, uid: "u1" });
+
+    await eng.sync();
+    assert.equal((await cloud.pullProgress("u1", 0)).length, 505);
+
+    dev.resetAll(5000);
+    await eng.sync();
+
+    assert.deepEqual(
+      deleteBatches.map((b) => b.length),
+      [500, 5],
+    );
+    assert.deepEqual(await cloud.pullProgress("u1", 0), []);
+    assert.deepEqual(dev.getState().exercises, {});
+
+    // Subsequent sync does not bring solved exercises back.
+    await eng.sync();
+    assert.deepEqual(dev.getState().exercises, {});
   });
 });

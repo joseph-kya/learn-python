@@ -214,6 +214,7 @@ export class AccountController {
     if (m.kind === "exercise") syncLocal.markExerciseDirty(m.id, m.updatedAt);
     else if (m.kind === "settings") syncLocal.markSettingsDirty(m.updatedAt);
     else if (m.kind === "import") syncLocal.markAllDirty(store.progress());
+    else if (m.kind === "reset") syncLocal.markReset(Date.now(), store.progress().settingsUpdatedAt ?? 0);
   }
 
   private onLocalMutation(m: store.StoreMutation) {
@@ -224,8 +225,8 @@ export class AccountController {
     }
     if (!this.engine) return;
 
-    // After Check (or import), sync promptly (after current paint).
-    if ((m.kind === "exercise" && m.immediate) || m.kind === "import") {
+    // After Check, import, or reset, sync promptly (after current paint).
+    if ((m.kind === "exercise" && m.immediate) || m.kind === "import" || m.kind === "reset") {
       if (this.timer) {
         clearTimeout(this.timer);
         this.timer = null;

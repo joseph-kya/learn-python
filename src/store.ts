@@ -160,7 +160,7 @@ export function applySettings() {
 
 export function resetAll() {
   const settings = state.settings;
-  const settingsUpdatedAt = state.settingsUpdatedAt ?? 0;
+  const settingsUpdatedAt = Math.max(Date.now(), (state.settingsUpdatedAt ?? 0) + 1);
   state = empty();
   state.settings = settings;
   state.settingsUpdatedAt = settingsUpdatedAt;

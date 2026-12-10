@@ -4,6 +4,7 @@
  */
 import type { Progress } from "../types.ts";
 import {
+  MAX_BATCH_WRITES,
   chunkWrites,
   mergeSync,
   type CloudExerciseDoc,
@@ -22,6 +23,8 @@ export interface CloudAdapter {
   pullSettings(uid: string): Promise<CloudSettingsDoc | null>;
   /** One atomic batch (<= 500 writes). Adapter stamps server time `srv`. */
   commit(uid: string, writes: readonly CloudWrite[]): Promise<void>;
+  /** One atomic batch of deletes (<= 500 ids) in users/{uid}/progress. */
+  deleteProgress(uid: string, ids: readonly string[]): Promise<void>;
 }
 
 export interface SyncLocalAdapter {
@@ -29,6 +32,8 @@ export interface SyncLocalAdapter {
   applyProgress(next: Progress, changed: { exercises: boolean; settings: boolean }): void;
   readDirty(): DirtyState;
   clearDirty(clearedExercises: readonly { id: string; updatedAt: number }[], clearedSettingsAt: number | null): void;
+  readResetPending?(): number;
+  clearResetPending?(resetAt: number): void;
   getUidMeta(uid: string): UidSyncMeta | null;
   setUidMeta(uid: string, meta: UidSyncMeta): void;
 }
@@ -142,6 +147,17 @@ export class SyncEngine {
 
     this.setStatus({ kind: "syncing" });
     try {
+      const resetAt = local.readResetPending?.() ?? 0;
+      if (resetAt > 0) {
+        const existing = await withTimeout(cloud.pullProgress(uid, 0), timeout);
+        const ids = existing.map((d) => d.id);
+        for (let i = 0; i < ids.length; i += MAX_BATCH_WRITES) {
+          await withTimeout(cloud.deleteProgress(uid, ids.slice(i, i + MAX_BATCH_WRITES)), timeout);
+        }
+        local.clearResetPending?.(resetAt);
+        local.setUidMeta(uid, { initialized: false, cursorProgress: 0 });
+      }
+
       const uidMeta: UidSyncMeta = local.getUidMeta(uid) ?? { initialized: false, cursorProgress: 0 };
       const full = !uidMeta.initialized;
       const sinceMs = full ? 0 : Math.max(0, uidMeta.cursorProgress - SKEW_WINDOW_MS);
@@ -218,23 +234,25 @@ const SYNC_META_KEY = "learn-python:sync-meta:v1";
 
 interface StoredSyncMeta {
   dirty: DirtyState;
+  resetPendingAt: number;
   uids: Record<string, UidSyncMeta>;
 }
 
 function loadStoredMeta(): StoredSyncMeta {
   try {
     const raw = localStorage.getItem(SYNC_META_KEY);
-    if (!raw) return { dirty: { exercises: {}, settings: 0 }, uids: {} };
+    if (!raw) return { dirty: { exercises: {}, settings: 0 }, resetPendingAt: 0, uids: {} };
     const parsed = JSON.parse(raw) as Partial<StoredSyncMeta>;
     return {
       dirty: {
         exercises: parsed.dirty?.exercises && typeof parsed.dirty.exercises === "object" ? { ...parsed.dirty.exercises } : {},
         settings: typeof parsed.dirty?.settings === "number" ? parsed.dirty.settings : 0,
       },
+      resetPendingAt: typeof parsed.resetPendingAt === "number" ? parsed.resetPendingAt : 0,
       uids: parsed.uids && typeof parsed.uids === "object" ? { ...parsed.uids } : {},
     };
   } catch {
-    return { dirty: { exercises: {}, settings: 0 }, uids: {} };
+    return { dirty: { exercises: {}, settings: 0 }, resetPendingAt: 0, uids: {} };
   }
 }
 
@@ -250,6 +268,7 @@ export interface BrowserSyncLocal extends SyncLocalAdapter {
   markExerciseDirty(id: string, updatedAt: number): void;
   markSettingsDirty(updatedAt: number): void;
   markAllDirty(progress: Progress): void;
+  markReset(at: number, settingsUpdatedAt: number): void;
   hasDirty(): boolean;
 }
 
@@ -289,6 +308,15 @@ export function createBrowserSyncLocal(
       }
       if (changed) saveStoredMeta(meta);
     },
+    readResetPending() {
+      return meta.resetPendingAt;
+    },
+    clearResetPending(resetAt) {
+      if (meta.resetPendingAt > 0 && meta.resetPendingAt <= resetAt) {
+        meta.resetPendingAt = 0;
+        saveStoredMeta(meta);
+      }
+    },
     getUidMeta(uid) {
       return meta.uids[uid] ?? null;
     },
@@ -313,8 +341,14 @@ export function createBrowserSyncLocal(
       }
       saveStoredMeta(meta);
     },
+    markReset(at, settingsUpdatedAt) {
+      meta.dirty.exercises = {};
+      meta.dirty.settings = settingsUpdatedAt;
+      meta.resetPendingAt = Math.max(at, meta.resetPendingAt + 1);
+      saveStoredMeta(meta);
+    },
     hasDirty() {
-      return meta.dirty.settings > 0 || Object.keys(meta.dirty.exercises).length > 0;
+      return meta.resetPendingAt > 0 || meta.dirty.settings > 0 || Object.keys(meta.dirty.exercises).length > 0;
     },
   };
 }

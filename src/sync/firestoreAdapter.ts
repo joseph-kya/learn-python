@@ -86,5 +86,17 @@ export function firestoreAdapter(db: Firestore): CloudAdapter {
       }
       await batch.commit();
     },
+
+    async deleteProgress(uid, ids) {
+      if (ids.length === 0) return;
+      if (ids.length > MAX_BATCH_WRITES) {
+        throw new Error(`Batch of ${ids.length} exceeds ${MAX_BATCH_WRITES}`);
+      }
+      const batch = writeBatch(db);
+      for (const id of ids) {
+        batch.delete(doc(db, "users", uid, "progress", id));
+      }
+      await batch.commit();
+    },
   };
 }

@@ -52,6 +52,7 @@ function makeClient(name: string): { app: FirebaseApp; auth: ReturnType<typeof g
 function makeDevice(initial: Progress) {
   let state = structuredClone(initial);
   const dirty: DirtyState = { exercises: {}, settings: 0 };
+  let resetPendingAt = 0;
   const uids = new Map<string, UidSyncMeta>();
 
   const local: SyncLocalAdapter = {
@@ -69,6 +70,10 @@ function makeDevice(initial: Progress) {
       if (clearedSettingsAt !== null && (state.settingsUpdatedAt ?? 0) <= clearedSettingsAt) {
         dirty.settings = 0;
       }
+    },
+    readResetPending: () => resetPendingAt,
+    clearResetPending(at) {
+      if (resetPendingAt > 0 && resetPendingAt <= at) resetPendingAt = 0;
     },
     getUidMeta: (uid) => uids.get(uid) ?? null,
     setUidMeta: (uid, meta) => {
@@ -88,6 +93,12 @@ function makeDevice(initial: Progress) {
       state.settings = { ...state.settings, ...patch };
       state.settingsUpdatedAt = updatedAt;
       dirty.settings = updatedAt;
+    },
+    resetAll(at: number) {
+      state = { version: 1, exercises: {}, settings: state.settings, settingsUpdatedAt: at };
+      dirty.exercises = {};
+      dirty.settings = at;
+      resetPendingAt = at;
     },
   };
 }
@@ -232,6 +243,16 @@ describe("Firebase emulator sync and Firestore rules", () => {
     // 5. Idempotency: another sync writes nothing.
     const rIdle = await macEngine.sync();
     assert.equal(rIdle.pushedWrites, 0);
+
+    // 6. Reset progress while signed in clears all cloud progress docs so they do not come back.
+    macDev.resetAll(50_000);
+    await macEngine.sync();
+    assert.deepEqual(await firestoreAdapter(mac.db).pullProgress(uid, 0), []);
+    assert.deepEqual(macDev.state().exercises, {});
+
+    // Syncing again does not resurrect cleared exercises.
+    await macEngine.sync();
+    assert.deepEqual(macDev.state().exercises, {});
   });
 
   it("enforces ownership and field type/size validation in firestore.rules", async () => {
