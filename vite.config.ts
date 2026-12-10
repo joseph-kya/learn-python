@@ -33,7 +33,7 @@ function prerenderMarkdown(unit: Unit): Unit {
   };
 }
 
-const UNIT_ORDER = ["u1", "u2", "u3", "u4", "u5a", "u5b", "u5c", "u9"];
+const UNIT_ORDER = ["u1", "u2", "u3", "u4", "u5a", "u5b", "u5c", "u6", "u7", "u8", "u9"];
 const MANIFEST_ID = "virtual:unit-manifest";
 const RESOLVED_MANIFEST_ID = "\0" + MANIFEST_ID;
 
@@ -43,6 +43,7 @@ const GROUPS: ((e: Exercise) => boolean)[] = [
   (e) => e.kind === "quiz",
   (e) => e.kind === "fix-the-bug",
   (e) => !!e.combined,
+  (e) => e.kind === "mini-project" && !e.combined,
 ];
 
 function orderedExercises(unit: Unit): Exercise[] {

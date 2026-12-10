@@ -13,6 +13,9 @@ const UNIT_LOADERS: Record<string, () => Promise<{ default: Unit }>> = {
   u5a: () => import("../content/u5a.yaml"),
   u5b: () => import("../content/u5b.yaml"),
   u5c: () => import("../content/u5c.yaml"),
+  u6: () => import("../content/u6.yaml"),
+  u7: () => import("../content/u7.yaml"),
+  u8: () => import("../content/u8.yaml"),
   u9: () => import("../content/u9.yaml"),
 };
 
@@ -22,6 +25,7 @@ export const GROUPS: { key: string; title: string; test: (e: Exercise) => boolea
   { key: "quiz", title: "Exam-style questions", test: (e) => e.kind === "quiz" },
   { key: "fix", title: "Fix the bug", test: (e) => e.kind === "fix-the-bug" },
   { key: "combined", title: "Combined", test: (e) => !!e.combined },
+  { key: "mini-project", title: "Mini projects", test: (e) => e.kind === "mini-project" && !e.combined },
 ];
 
 const orderedCache = new WeakMap<Unit, Exercise[]>();

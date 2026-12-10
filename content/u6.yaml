@@ -1,0 +1,1279 @@
+id: u6
+number: "6"
+title: Functions
+short: Functions
+vaultRef: 6 Functions
+summary: |
+  A **function** packages a reusable piece of an algorithm under one name so you write it once and call it wherever needed. Breaking a program into small functions removes repetition, isolates local variables, and makes complex code easier to test and read.
+
+  ## Defining, calling, `return`, and `None`
+
+  A function definition has a **header** (`def name(params) -> ReturnType:`) and an indented **body**. Names in the header are **formal parameters**; values passed at the call site are **arguments** (actual parameters). Type annotations document the interface clearly, though Python does **not** enforce them at run time.
+
+  - **`return value`** ends the function immediately and hands `value` back to the caller.
+  - A function with no `return` (or bare `return` / `return None`) is a **procedure** (a `None`-returning function): it performs a side effect such as printing and returns `None`.
+  - **Built-in and library functions:** `print()`, `input()`, `len()`, `abs()`, `round()`, `all()`, `any()`, and `math.sin()`, `math.sqrt()`, `math.exp()`, `math.log()` after `import math`.
+
+  ```python
+  def fac(n: int) -> int:
+      result = 1
+      for i in range(2, n + 1):
+          result *= i
+      return result
+
+  def binom(n: int, k: int) -> int:
+      return fac(n) // (fac(k) * fac(n - k))
+
+  def greet(name: str) -> None:
+      print("Hi,", name)
+
+  print("7 over 4 =", binom(7, 4))
+  out = greet("Ada")
+  print("returned:", out)
+  ```
+
+  Output:
+
+  ```text
+  7 over 4 = 35
+  Hi, Ada
+  returned: None
+  ```
+
+  ## Structuring programs and modules (`import`)
+
+  Good decomposition separates **pure functions** (compute a result with no side effects, like `pluralize` or a Sudoku `is_valid` check that exits early with `return False`), **pure procedures** (side effects only, like printing a row of symbols), and **hybrid subroutines** (interact with the user *and* return a value, like a validated `ask_user` input helper in Nim).
+
+  Any `.py` file of reusable functions is a **module**:
+
+  - **`import math`** brings in the module name; call functions as qualified names (`math.gcd(12, 18)`).
+  - **`from math import gcd`** imports the name directly into your global scope (`gcd(12, 18)`).
+
+  ```python
+  import math
+  from math import sqrt
+
+  def row_ok(row: list[int]) -> bool:
+      seen: list[int] = []
+      for cell in row:
+          if cell > 0 and cell in seen:
+              return False
+          seen.append(cell)
+      return True
+
+  print(math.gcd(18, 24), int(sqrt(81)))
+  print(row_ok([8, 0, 1, 0, 7]), row_ok([4, 0, 4]))
+  ```
+
+  Output:
+
+  ```text
+  6 9
+  True False
+  ```
+
+  ## Call stack and scopes (`global`, `nonlocal`)
+
+  Each call gets its own **stack frame** with fresh parameters and local variables, created on entry and discarded on `return`. Python has **module (global) scope** and **function (local) scope** — there is **no block scope** inside `if` or `for`.
+
+  - Inside a function, global names can be **read** directly, but **assigning** to a name (`=`, `+=`, `for x in ...`) makes it **local** to the whole function.
+  - Use **`global x`** when a function must rebind a global variable.
+  - A **local (nested) function** defined inside another function can read the outer function's variables and rebind them with **`nonlocal y`**.
+
+  ```python
+  total = 10
+
+  def add_global(n: int) -> None:
+      global total
+      total += n
+
+  def outer(start: int) -> int:
+      m = start
+      def bump() -> None:
+          nonlocal m
+          m += 2
+      bump()
+      return m
+
+  add_global(5)
+  print(total, outer(3))
+  ```
+
+  Output: `15 5`
+
+  ## Positional, default, keyword, `*args`, `**kwargs`, and unpacking
+
+  - **Positional parameters** match arguments left to right.
+  - **Optional (default) parameters** supply a fallback value (`def f(n: int, ch: str = "*")`) and must come **after** required parameters.
+  - **Keyword arguments** match by parameter name (`f(5, ch="#")`) and must come **after** positional arguments in a call.
+  - **`*args`** packs extra positional arguments into a **tuple**; parameters after `*args` become **keyword-only**. **`**kwargs`** packs extra keyword arguments into a **dict**.
+  - **Unpacking in a call:** `*seq` spreads a list/tuple into positional arguments; `**mapping` spreads a dict into keyword arguments.
+
+  ```python
+  def combine(*values: int, factor: int = 1) -> int:
+      return sum(values) * factor
+
+  def tag(**info: str) -> str:
+      return ", ".join(f"{k}={v}" for k, v in info.items())
+
+  nums = [2, 3, 5]
+  print(combine(1, 2, 3), combine(*nums, factor=2))
+  print(tag(mode="auto", unit="m"))
+  ```
+
+  Output:
+
+  ```text
+  6 20
+  mode=auto, unit=m
+  ```
+
+  ## Parameter passing: object references and mutability
+
+  Python passes every argument by **object reference** (the formal parameter receives a copy of the reference to the caller's object):
+
+  - **Immutable objects (`int`, `float`, `str`, `tuple`):** operations like `x += 1` or `t += (3,)` create a new object and rebind only the local parameter — the caller sees no change (**IN** parameter).
+  - **Mutable objects (`list`, `dict`, `set`):** mutating the object in place (`x.append(3)`, `x += [3]`) modifies the caller's object (**INOUT** parameter). Plain rebinding (`x = x + [3]`) still affects only the local name.
+
+  ```python
+  def touch(n: int, a: list[int], b: list[int]) -> None:
+      n += 10
+      a = a + [99]    # rebinds local name a only
+      b += [99]       # mutates caller's list in place
+
+  x = 5
+  first = [1, 2]
+  second = [1, 2]
+  touch(x, first, second)
+  print(x, first, second)
+  ```
+
+  Output: `5 [1, 2] [1, 2, 99]`
+
+  ## Functions as objects, `lambda`, and numerical differentiation
+
+  Functions are values of type `function`: you can assign them to variables (`f = double`, **without** parentheses), pass them as arguments (`Callable[[float], float]`), or return them. Short one-expression anonymous functions are written with **`lambda params: expr`**. Reference: [docs.python.org: Defining Functions](https://docs.python.org/3/tutorial/controlflow.html#defining-functions).
+
+  ```python
+  def diff(f):
+      eps = 1e-4
+      return lambda x: (f(x + eps) - f(x)) / eps
+
+  poly = lambda x: x**3 - 5 * x**2
+  slope = diff(poly)
+  print(round(slope(2.0), 2))
+  words = ["sensor", "ai", "motor"]
+  print(sorted(words, key=lambda w: len(w)))
+  ```
+
+  Output:
+
+  ```text
+  -8.0
+  ['ai', 'motor', 'sensor']
+  ```
+
+  ## Common traps
+
+  - **Printing instead of returning:** `def double(x): print(2 * x)` prints `6` but returns `None`, so `y = double(3)` sets `y` to `None`.
+  - **Mutable default arguments:** `def add(item, log=[])` creates the list **once** at `def` time and shares it across calls. Use `log=None` and `if log is None: log = []`.
+  - **`UnboundLocalError` on `count += 1`:** assigning anywhere in a function marks `count` as local, so reading it before assignment crashes. Declare `global count` (or `nonlocal` for an enclosing function).
+  - **Wrong parameter/argument order:** a required parameter after a default (`def f(a=1, b):`) and a positional argument after a keyword (`f(a=1, 2)`) are both `SyntaxError`.
+  - **Calling when passing a function:** `f = double` stores the function object; `f = double()` tries to call it immediately.
+  - **Rebinding vs. mutating a list parameter:** `xs += [1]` mutates the caller's list, while `xs = xs + [1]` only rebinds the local parameter.
+  - **Unparenthesized direct `lambda` call:** `lambda x: 2 * x(5)` parses `(5)` inside the body; wrap the lambda as `(lambda x: 2 * x)(5)`.
+
+  ## Cheat-sheet
+
+  | Syntax | Meaning |
+  | --- | --- |
+  | `def f(x: int, y: int = 0) -> int:` | Function header with type hints and a default value |
+  | `return expr` / `return` | Return `expr` / exit early returning `None` |
+  | `import mod` / `from mod import fn` | Qualified (`mod.fn`) vs. direct (`fn`) import |
+  | `global x` / `nonlocal y` | Allow assignment to a module-global / enclosing-function variable |
+  | `def f(*args, flag: bool = False):` | Variadic tuple `args` + keyword-only `flag` |
+  | `def f(**kwargs):` | Collect extra keyword arguments in a `dict` |
+  | `f(*seq)` / `f(**mapping)` | Unpack sequence / dict into call arguments |
+  | `lambda x: x * 2` | Anonymous single-expression function |
+examples:
+  - title: Factorial, binomial coefficient, and early return
+    code: |
+      def fac(n: int) -> int:
+          result = 1
+          for i in range(2, n + 1):
+              result *= i
+          return result
+
+      def binom(n: int, k: int) -> int:
+          if k < 0 or k > n:
+              return 0
+          return fac(n) // (fac(k) * fac(n - k))
+
+      for k in range(6):
+          print(f"5 over {k} = {binom(5, k)}")
+    note: Each call to `fac()` gets its own stack frame with a fresh `n` and `result`.
+  - title: Defaults, keywords, *args, and unpacking
+    code: |
+      def banner(text: str, symbol: str = "-", width: int = 20) -> str:
+          return f" {text} ".center(width, symbol)
+
+      def total(*values: float, offset: float = 0.0) -> float:
+          return sum(values) + offset
+
+      print(banner("ROVER"))
+      print(banner("READY", width=15, symbol="*"))
+      readings = [1.5, 2.5, 4.0]
+      print(total(*readings, offset=1.0))
+    note: In the header `*values` packs arguments into a tuple; in the call `*readings` unpacks a list.
+  - title: IN vs. INOUT parameter passing
+    code: |
+      def mutate_demo(count: int, safe_list: list[int], live_list: list[int]) -> None:
+          count += 1
+          safe_list = safe_list + [99]
+          live_list.append(99)
+
+      c = 10
+      a = [1, 2]
+      b = [1, 2]
+      mutate_demo(c, a, b)
+      print("c =", c)
+      print("a =", a)
+      print("b =", b)
+    note: Only mutating the list object itself (`live_list.append`) is visible to the caller.
+  - title: Functions as objects and numerical differentiation
+    code: |
+      def diff(f):
+          eps = 1e-4
+          return lambda x: (f(x + eps) - f(x)) / eps
+
+      f = lambda x: x**2 + 3 * x
+      df = diff(f)
+      for x in [0, 1, 2, 5]:
+          print(f"x={x}: f(x)={f(x)}, approx f'(x)={df(x):.3f}")
+    note: "`diff` takes a function and returns a new function that remembers `f` and `eps`."
+exercises:
+  - id: u6-ex01
+    kind: drill
+    difficulty: 1
+    title: Clamp a sensor value
+    concepts: [def, return, comparison, type-hints]
+    prompt: |
+      Write a function `clamp(value: float, low: float, high: float) -> float` that returns `low` if `value < low`, `high` if `value > high`, and `value` otherwise.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(clamp(12, 0, 10))` | `10` |
+      | `print(clamp(-3.5, 0.0, 10.0))` | `0.0` |
+      | `print(clamp(4.5, 0.0, 10.0))` | `4.5` |
+    starter: |
+      def clamp(value: float, low: float, high: float) -> float:
+          pass
+    tests:
+      - expr: clamp(12, 0, 10)
+        expect: "10"
+      - expr: clamp(-3.5, 0.0, 10.0)
+        expect: "0.0"
+      - expr: clamp(4.5, 0.0, 10.0)
+        expect: "4.5"
+      - expr: clamp(0, 0, 10)
+        expect: "0"
+        msg: Lower boundary
+      - expr: clamp(10, 0, 10)
+        expect: "10"
+        msg: Upper boundary
+      - uses: [def, return]
+        forbid: [print]
+        msg: Returns the clamped value without printing
+    hints:
+      - 'Check `if value < low:` first, then `if value > high:`, otherwise return `value`.'
+      - 'Or in one line: `return max(low, min(high, value))`.'
+    solution: |
+      def clamp(value: float, low: float, high: float) -> float:
+          if value < low:
+              return low
+          if value > high:
+              return high
+          return value
+  - id: u6-ex02
+    kind: drill
+    difficulty: 1
+    title: Celsius to Kelvin
+    concepts: [def, return, float]
+    prompt: |
+      Write a function `celsius_to_kelvin(celsius: float) -> float` that converts a temperature from degrees Celsius to Kelvin by adding `273.15` and returns the result as a `float`. Do not print anything inside the function.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(celsius_to_kelvin(0))` | `273.15` |
+      | `print(celsius_to_kelvin(-273.15))` | `0.0` |
+    starter: |
+      # Define celsius_to_kelvin(celsius: float) -> float
+    tests:
+      - expr: celsius_to_kelvin(0)
+        expect: "273.15"
+      - expr: celsius_to_kelvin(-273.15)
+        expect: "0.0"
+      - expr: celsius_to_kelvin(25.0)
+        expect: "298.15"
+      - expr: celsius_to_kelvin(-40)
+        expect: "233.15"
+      - uses: [def, return]
+        forbid: [print]
+        msg: Defines a function that returns the value and does not print
+    hints:
+      - 'Use `def celsius_to_kelvin(celsius: float) -> float:` and `return celsius + 273.15`.'
+    solution: |
+      def celsius_to_kelvin(celsius: float) -> float:
+          return celsius + 273.15
+  - id: u6-ex03
+    kind: drill
+    difficulty: 1
+    title: Print a symbol bar
+    concepts: [def, procedure, None, default-param]
+    prompt: |
+      Write a procedure `print_bar(count: int, symbol: str = "#") -> None` that prints `symbol` repeated `count` times on a single line (followed by a newline) and returns `None`. If `count <= 0`, print an empty line.
+
+      | Test | Result |
+      | --- | --- |
+      | `print_bar(5)` | `#####` |
+      | `print_bar(3, "*")` | `***` |
+    starter: |
+      def print_bar(count: int, symbol: str = "#") -> None:
+          pass
+    tests:
+      - post: print_bar(5)
+        out: "#####"
+        msg: Default symbol '#'
+      - post: print_bar(3, "*")
+        out: "***"
+        msg: Custom symbol '*'
+      - post: print_bar(0, "=")
+        out: ""
+        msg: Zero prints an empty line
+      - post: print_bar(-2)
+        out: ""
+        msg: Negative count prints an empty line
+      - assert: |
+          assert print_bar(2) is None, "print_bar should return None"
+        msg: Procedure returns None
+      - uses: [def, print]
+        msg: Defines a procedure using print()
+    hints:
+      - 'In Python, `symbol * count` repeats `symbol` `count` times (and gives `""` when `count <= 0`).'
+      - '`print(symbol * count)` prints the bar and ends with a newline.'
+    solution: |
+      def print_bar(count: int, symbol: str = "#") -> None:
+          print(symbol * count)
+  - id: u6-ex04
+    kind: drill
+    difficulty: 1
+    title: Singular or plural label
+    concepts: [def, return, conditional-expr, f-string]
+    prompt: |
+      Write a pure function `count_label(n: int, singular: str, plural: str) -> str` that returns `"<n> <singular>"` when `n == 1` and `"<n> <plural>"` otherwise (including `0` and negative numbers).
+
+      | Test | Result |
+      | --- | --- |
+      | `print(count_label(1, "sensor", "sensors"))` | `1 sensor` |
+      | `print(count_label(0, "sensor", "sensors"))` | `0 sensors` |
+      | `print(count_label(4, "battery", "batteries"))` | `4 batteries` |
+    starter: |
+      def count_label(n: int, singular: str, plural: str) -> str:
+          pass
+    tests:
+      - expr: count_label(1, "sensor", "sensors")
+        expect: "'1 sensor'"
+      - expr: count_label(0, "sensor", "sensors")
+        expect: "'0 sensors'"
+      - expr: count_label(4, "battery", "batteries")
+        expect: "'4 batteries'"
+      - expr: count_label(2, "match", "matches")
+        expect: "'2 matches'"
+      - expr: count_label(-1, "step", "steps")
+        expect: "'-1 steps'"
+      - uses: [def, return]
+        forbid: [print]
+        msg: Pure function with return, no print
+    hints:
+      - 'Pick the word with `singular if n == 1 else plural`.'
+      - 'Return `f"{n} {singular if n == 1 else plural}"`.'
+    solution: |
+      def count_label(n: int, singular: str, plural: str) -> str:
+          word = singular if n == 1 else plural
+          return f"{n} {word}"
+  - id: u6-ex05
+    kind: drill
+    difficulty: 2
+    title: Binomial coefficient with a helper
+    concepts: [def, return, factorial, integer-division]
+    prompt: |
+      Write two functions:
+      1. `factorial(n: int) -> int` returning $n!$ for $n \ge 0$ (with $0! = 1$), using a loop (do not import `math`).
+      2. `choose(n: int, k: int) -> int` returning $\binom{n}{k} = \frac{n!}{k!(n-k)!}$ as an `int` by calling `factorial`. If `k < 0` or `k > n`, return `0`.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(factorial(5))` | `120` |
+      | `print(choose(7, 4))` | `35` |
+      | `print(choose(5, 6))` | `0` |
+    starter: |
+      def factorial(n: int) -> int:
+          pass
+
+      def choose(n: int, k: int) -> int:
+          pass
+    tests:
+      - expr: factorial(0)
+        expect: "1"
+      - expr: factorial(5)
+        expect: "120"
+      - expr: choose(7, 4)
+        expect: "35"
+      - expr: choose(6, 0)
+        expect: "1"
+      - expr: choose(6, 6)
+        expect: "1"
+      - expr: choose(5, 6)
+        expect: "0"
+      - expr: choose(5, -1)
+        expect: "0"
+      - uses: [def, return, "call:factorial"]
+        forbid: ["import math"]
+        msg: Calls factorial() and does not import math
+    hints:
+      - 'In `factorial(n)`, start `res = 1` and multiply by every `i` in `range(2, n + 1)`.'
+      - 'In `choose(n, k)`, guard `if k < 0 or k > n: return 0`, then use `//` so the result is an `int`.'
+    solution: |
+      def factorial(n: int) -> int:
+          res = 1
+          for i in range(2, n + 1):
+              res *= i
+          return res
+
+      def choose(n: int, k: int) -> int:
+          if k < 0 or k > n:
+              return 0
+          return factorial(n) // (factorial(k) * factorial(n - k))
+  - id: u6-ex06
+    kind: drill
+    difficulty: 2
+    title: Formatted telemetry reading
+    concepts: [def, default-param, keyword-arg, f-string]
+    prompt: |
+      Write a function `format_reading(value: float, unit: str = "m", decimals: int = 2) -> str` that formats `value` with `decimals` digits after the decimal point, followed by a space and `unit`.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(format_reading(3.456))` | `3.46 m` |
+      | `print(format_reading(12.5, "V", 1))` | `12.5 V` |
+      | `print(format_reading(9, decimals=0, unit="cm"))` | `9 cm` |
+    starter: |
+      def format_reading(value: float, unit: str = "m", decimals: int = 2) -> str:
+          pass
+    tests:
+      - expr: format_reading(3.456)
+        expect: "'3.46 m'"
+      - expr: format_reading(12.5, "V", 1)
+        expect: "'12.5 V'"
+      - expr: format_reading(9, decimals=0, unit="cm")
+        expect: "'9 cm'"
+      - expr: format_reading(-0.5, unit="m/s")
+        expect: "'-0.50 m/s'"
+      - expr: format_reading(1.2345, decimals=3)
+        expect: "'1.234 m'"
+      - uses: [def, return, f-string]
+        msg: Uses a function with an f-string
+    hints:
+      - 'An f-string can take a variable precision: `f"{value:.{decimals}f} {unit}"`.'
+    solution: |
+      def format_reading(value: float, unit: str = "m", decimals: int = 2) -> str:
+          return f"{value:.{decimals}f} {unit}"
+  - id: u6-ex07
+    kind: drill
+    difficulty: 2
+    title: Scaled sum with *args
+    concepts: [def, varargs, keyword-only, float]
+    prompt: |
+      Write a function `scaled_sum(*values: float, factor: float = 1.0) -> float` that sums any number of positional numeric arguments, multiplies the total by the keyword-only parameter `factor`, and returns the result as a `float`. With no positional arguments, return `0.0`.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(scaled_sum(2, 3, 5))` | `10.0` |
+      | `print(scaled_sum(2, 3, 5, factor=0.5))` | `5.0` |
+      | `print(scaled_sum())` | `0.0` |
+    starter: |
+      def scaled_sum(*values: float, factor: float = 1.0) -> float:
+          pass
+    tests:
+      - expr: scaled_sum(2, 3, 5)
+        expect: "10.0"
+      - expr: scaled_sum(2, 3, 5, factor=0.5)
+        expect: "5.0"
+      - expr: scaled_sum()
+        expect: "0.0"
+      - expr: scaled_sum(*[1.5, 2.5], factor=2)
+        expect: "8.0"
+        msg: Works when unpacking a list with *
+      - expr: scaled_sum(-4, factor=3)
+        expect: "-12.0"
+      - uses: [def, varargs, return]
+        msg: Uses a variadic parameter (*values)
+    hints:
+      - '`values` is a tuple of all positional arguments, so `sum(values)` adds them up.'
+      - 'Make sure the return type is `float`: `return float(sum(values) * factor)`.'
+    solution: |
+      def scaled_sum(*values: float, factor: float = 1.0) -> float:
+          return float(sum(values) * factor)
+  - id: u6-ex08
+    kind: drill
+    difficulty: 2
+    title: Calibrate in place (INOUT)
+    concepts: [def, parameter-passing, mutability, in-place]
+    prompt: |
+      Write a procedure `apply_offset(readings: list[float], offset: float) -> None` that adds `offset` to every element of `readings` **in place** (modifying the caller's list) and returns `None`.
+
+      | Test | Result |
+      | --- | --- |
+      | `xs = [1.0, 2.5, -0.5]`<br>`apply_offset(xs, 0.5)`<br>`print(xs)` | `[1.5, 3.0, 0.0]` |
+    starter: |
+      def apply_offset(readings: list[float], offset: float) -> None:
+          pass
+    tests:
+      - assert: |
+          xs = [1.0, 2.5, -0.5]
+          same = xs
+          res = apply_offset(xs, 0.5)
+          assert res is None, f"Expected None, got {res!r}"
+          assert xs is same, "Must modify the original list object, not create a new one"
+          assert xs == [1.5, 3.0, 0.0], f"Expected [1.5, 3.0, 0.0], got {xs!r}"
+        msg: Modifies list in place and returns None
+      - assert: |
+          xs = []
+          assert apply_offset(xs, 10.0) is None
+          assert xs == []
+        msg: Empty list stays empty
+      - assert: |
+          xs = [4.0, -2.0]
+          apply_offset(xs, -1.5)
+          assert xs == [2.5, -3.5], f"Got {xs!r}"
+        msg: Works with a negative offset
+      - uses: [def]
+        msg: Defines a function
+    hints:
+      - 'Looping `for x in readings: x += offset` only rebinds the local variable `x` and leaves the list unchanged.'
+      - 'Loop by index: `for i in range(len(readings)): readings[i] += offset`.'
+    solution: |
+      def apply_offset(readings: list[float], offset: float) -> None:
+          for i in range(len(readings)):
+              readings[i] += offset
+  - id: u6-ex09
+    kind: drill
+    difficulty: 2
+    title: Scaled copy (pure function)
+    concepts: [def, return, pure-function, list-comprehension]
+    prompt: |
+      Write a pure function `scaled_copy(readings: list[float], factor: float) -> list[float]` that returns a **new** list where every element is multiplied by `factor`, leaving `readings` untouched.
+
+      | Test | Result |
+      | --- | --- |
+      | `xs = [2.0, 4.0]`<br>`print(scaled_copy(xs, 0.5), xs)` | `[1.0, 2.0] [2.0, 4.0]` |
+    starter: |
+      def scaled_copy(readings: list[float], factor: float) -> list[float]:
+          pass
+    tests:
+      - assert: |
+          xs = [2.0, 4.0]
+          out = scaled_copy(xs, 0.5)
+          assert out == [1.0, 2.0], f"Expected [1.0, 2.0], got {out!r}"
+          assert xs == [2.0, 4.0], f"Input list was mutated: {xs!r}"
+          assert out is not xs, "Must return a new list"
+        msg: Returns a new scaled list without mutating the input
+      - expr: scaled_copy([], 3.0)
+        expect: "[]"
+      - expr: scaled_copy([-1.5, 0.0, 2.0], 2.0)
+        expect: "[-3.0, 0.0, 4.0]"
+      - uses: [def, return]
+        msg: Defines a function with return
+    hints:
+      - 'Build a brand new list instead of modifying `readings[i]`.'
+      - '`return [x * factor for x in readings]` builds and returns a fresh list.'
+    solution: |
+      def scaled_copy(readings: list[float], factor: float) -> list[float]:
+          return [x * factor for x in readings]
+  - id: u6-ex10
+    kind: drill
+    difficulty: 2
+    title: Valid puzzle group (early return)
+    concepts: [def, return, early-return, list]
+    prompt: |
+      In a Sudoku row, column, or 3×3 block, `0` marks an empty cell and digits `1`–`9` may appear at most once. Write a function `group_valid(cells: list[int]) -> bool` that returns `True` if no non-zero number appears more than once in `cells` (and every value is in `0..9`), and `False` otherwise.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(group_valid([8, 0, 1, 0, 7, 0, 0, 0, 2]))` | `True` |
+      | `print(group_valid([4, 0, 4, 1, 0]))` | `False` |
+      | `print(group_valid([0, 0, 10]))` | `False` |
+    starter: |
+      def group_valid(cells: list[int]) -> bool:
+          pass
+    tests:
+      - expr: group_valid([8, 0, 1, 0, 7, 0, 0, 0, 2])
+        expect: "True"
+      - expr: group_valid([4, 0, 4, 1, 0])
+        expect: "False"
+      - expr: group_valid([0, 0, 10])
+        expect: "False"
+      - expr: group_valid([0, 0, 0, 0])
+        expect: "True"
+        msg: Zeros may repeat
+      - expr: group_valid([-1, 2, 3])
+        expect: "False"
+        msg: Negative value is invalid
+      - expr: group_valid([])
+        expect: "True"
+      - uses: [def, return]
+        msg: Defines a function with return
+    hints:
+      - 'Keep a `seen` list (or set) of non-zero digits encountered so far.'
+      - 'Inside the loop, if `c < 0 or c > 9`, return `False`. If `c > 0` and `c in seen`, return `False`; otherwise record `c`.'
+    solution: |
+      def group_valid(cells: list[int]) -> bool:
+          seen: list[int] = []
+          for c in cells:
+              if c < 0 or c > 9:
+                  return False
+              if c > 0:
+                  if c in seen:
+                      return False
+                  seen.append(c)
+          return True
+  - id: u6-ex11
+    kind: drill
+    difficulty: 2
+    title: Nearest waypoints first (lambda key)
+    concepts: [def, lambda, sorted, tuple]
+    prompt: |
+      Each waypoint is a tuple `(name, x, y)`. Write a function `sort_by_distance(points: list[tuple[str, float, float]]) -> list[tuple[str, float, float]]` that returns a **new** list of waypoints sorted by distance from the origin `(0, 0)` in ascending order. Use `sorted()` with a `lambda` as the `key` argument.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(sort_by_distance([("B", 3, 4), ("A", 1, 0), ("C", 0, 2)]))` | `[('A', 1, 0), ('C', 0, 2), ('B', 3, 4)]` |
+    starter: |
+      def sort_by_distance(points: list[tuple[str, float, float]]) -> list[tuple[str, float, float]]:
+          pass
+    tests:
+      - expr: sort_by_distance([("B", 3, 4), ("A", 1, 0), ("C", 0, 2)])
+        expect: "[('A', 1, 0), ('C', 0, 2), ('B', 3, 4)]"
+      - expr: sort_by_distance([("far", -5, -5), ("origin", 0, 0), ("mid", -3, 1)])
+        expect: "[('origin', 0, 0), ('mid', -3, 1), ('far', -5, -5)]"
+      - expr: sort_by_distance([])
+        expect: "[]"
+      - assert: |
+          pts = [("B", 3, 4), ("A", 1, 0)]
+          out = sort_by_distance(pts)
+          assert pts == [("B", 3, 4), ("A", 1, 0)], "Do not mutate the input list"
+          assert out == [("A", 1, 0), ("B", 3, 4)]
+        msg: Does not mutate input list
+      - uses: [def, lambda, "call:sorted"]
+        msg: Uses sorted() with a lambda key
+    hints:
+      - 'Distance squared `p[1] ** 2 + p[2] ** 2` has the exact same ordering as `sqrt(x**2 + y**2)`.'
+      - '`return sorted(points, key=lambda p: p[1] ** 2 + p[2] ** 2)`.'
+    solution: |
+      def sort_by_distance(points: list[tuple[str, float, float]]) -> list[tuple[str, float, float]]:
+          return sorted(points, key=lambda p: p[1] ** 2 + p[2] ** 2)
+  - id: u6-ex12
+    kind: drill
+    difficulty: 2
+    title: Build a speed limiter
+    concepts: [def, function-object, lambda, closure]
+    prompt: |
+      Write a function `make_limiter(limit: float)` that returns a **new function** taking one `float` `x` and returning `limit` if `x > limit`, `-limit` if `x < -limit`, and `x` otherwise (assume `limit >= 0`).
+
+      | Test | Result |
+      | --- | --- |
+      | `cap = make_limiter(5.0)`<br>`print(cap(8.0), cap(-7.0), cap(2.5))` | `5.0 -5.0 2.5` |
+    starter: |
+      def make_limiter(limit: float):
+          pass
+    tests:
+      - assert: |
+          cap = make_limiter(5.0)
+          assert callable(cap), "make_limiter must return a function"
+          assert cap(8.0) == 5.0 and cap(-7.0) == -5.0 and cap(2.5) == 2.5
+        msg: Limits positive, negative, and in-range values
+      - assert: |
+          slow = make_limiter(1.0)
+          fast = make_limiter(10.0)
+          assert slow(4.0) == 1.0 and fast(4.0) == 4.0
+        msg: Independent limiters keep their own limits
+      - assert: |
+          zero = make_limiter(0.0)
+          assert zero(3.0) == 0.0 and zero(-3.0) == 0.0
+        msg: Zero limit caps everything to 0.0
+      - uses: [def, return]
+        msg: Defines and returns a function
+    hints:
+      - 'Return either a nested `def limiter(x: float) -> float:` or a `lambda x: ...`.'
+      - '`return lambda x: max(-limit, min(limit, x))` works in one line.'
+    solution: |
+      def make_limiter(limit: float):
+          def limiter(x: float) -> float:
+              if x > limit:
+                  return limit
+              if x < -limit:
+                  return -limit
+              return x
+          return limiter
+  - id: u6-ex13
+    kind: drill
+    difficulty: 3
+    title: Numerical derivative at a point
+    concepts: [def, function-object, callable, float]
+    prompt: |
+      Write a function `approx_derivative(f, x: float, eps: float = 1e-4) -> float` that approximates the derivative $f'(x)$ of any function `f: float -> float` using the difference quotient $\frac{f(x + \varepsilon) - f(x)}{\varepsilon}$.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(round(approx_derivative(lambda x: x**2, 3.0), 3))` | `6.0` |
+      | `print(round(approx_derivative(lambda x: x**3 - 5*x**2, 2.0), 2))` | `-8.0` |
+    starter: |
+      def approx_derivative(f, x: float, eps: float = 1e-4) -> float:
+          pass
+    tests:
+      - expr: "round(approx_derivative(lambda x: x**2, 3.0), 3)"
+        expect: "6.0"
+      - expr: "round(approx_derivative(lambda x: x**3 - 5 * x**2, 2.0), 2)"
+        expect: "-8.0"
+      - expr: "round(approx_derivative(lambda x: 7.0, 10.0), 6)"
+        expect: "0.0"
+        msg: Derivative of a constant is 0
+      - expr: "round(approx_derivative(lambda x: 3 * x + 1, -4.0, eps=0.01), 6)"
+        expect: "3.0"
+        msg: Respects custom eps keyword argument
+      - uses: [def, return]
+        msg: Defines a function with return
+    hints:
+      - 'Call the passed function `f` just like any other function: `f(x + eps)` and `f(x)`.'
+      - '`return (f(x + eps) - f(x)) / eps`.'
+    solution: |
+      def approx_derivative(f, x: float, eps: float = 1e-4) -> float:
+          return (f(x + eps) - f(x)) / eps
+  - id: u6-ex14
+    kind: drill
+    difficulty: 3
+    title: Stateful counter with nonlocal
+    concepts: [def, nested-function, nonlocal, closure]
+    prompt: |
+      Write a function `make_counter(start: int = 0)` that defines and returns a nested zero-argument function `step() -> int`. Each call to the returned function increments the enclosed count by `1` using `nonlocal` and returns the new value (so starting at `0`, the calls return `1`, `2`, `3`, …).
+
+      | Test | Result |
+      | --- | --- |
+      | `c = make_counter(10)`<br>`print(c(), c(), c())` | `11 12 13` |
+    starter: |
+      def make_counter(start: int = 0):
+          pass
+    tests:
+      - assert: |
+          c = make_counter(10)
+          assert [c(), c(), c()] == [11, 12, 13]
+        msg: Increments from custom start
+      - assert: |
+          a = make_counter()
+          b = make_counter(5)
+          assert a() == 1 and b() == 6 and a() == 2 and b() == 7
+        msg: Two counters keep separate state
+      - uses: [def, nonlocal, return]
+        msg: Uses a nested function with nonlocal
+    hints:
+      - 'Store `count = start` inside `make_counter`, then define `def step() -> int:` inside it.'
+      - 'Put `nonlocal count` at the top of `step`, then `count += 1` and `return count`.'
+    solution: |
+      def make_counter(start: int = 0):
+          count = start
+          def step() -> int:
+              nonlocal count
+              count += 1
+              return count
+          return step
+  - id: u6-ex15
+    kind: drill
+    difficulty: 3
+    title: Compress consecutive runs
+    concepts: [def, return, list, tuple, type-hints]
+    prompt: |
+      Write a function `compress_runs(items: list[str]) -> list[tuple[str, int]]` that groups consecutive equal strings in `items` into `(value, count)` tuples, preserving order. For an empty list, return `[]`.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(compress_runs(["L", "L", "R", "F", "F", "F"]))` | `[('L', 2), ('R', 1), ('F', 3)]` |
+      | `print(compress_runs(["A", "B", "A"]))` | `[('A', 1), ('B', 1), ('A', 1)]` |
+      | `print(compress_runs([]))` | `[]` |
+    starter: |
+      def compress_runs(items: list[str]) -> list[tuple[str, int]]:
+          pass
+    tests:
+      - expr: compress_runs(["L", "L", "R", "F", "F", "F"])
+        expect: "[('L', 2), ('R', 1), ('F', 3)]"
+      - expr: compress_runs(["A", "B", "A"])
+        expect: "[('A', 1), ('B', 1), ('A', 1)]"
+      - expr: compress_runs([])
+        expect: "[]"
+      - expr: compress_runs(["X"])
+        expect: "[('X', 1)]"
+      - expr: compress_runs(["ok", "ok", "ok"])
+        expect: "[('ok', 3)]"
+      - uses: [def, return]
+        msg: Defines compress_runs with return
+    hints:
+      - 'Handle `if not items: return []` first.'
+      - 'Track `current = items[0]` and `count = 1`, then walk `items[1:]`: if equal increment `count`, else append `(current, count)` and reset.'
+      - 'Remember to append the final `(current, count)` after the loop finishes!'
+    solution: |
+      def compress_runs(items: list[str]) -> list[tuple[str, int]]:
+          if not items:
+              return []
+          result: list[tuple[str, int]] = []
+          current = items[0]
+          count = 1
+          for item in items[1:]:
+              if item == current:
+                  count += 1
+              else:
+                  result.append((current, count))
+                  current = item
+                  count = 1
+          result.append((current, count))
+          return result
+  - id: u6-ex16
+    kind: predict-output
+    difficulty: 1
+    title: Local shadow and None
+    concepts: [scope, local, procedure, None]
+    prompt: |
+      What does this program print?
+    starter: ""
+    tests: []
+    hints:
+      - 'Assigning `x = 10` inside `show()` creates a local variable; the global `x` does not change.'
+      - '`show()` has no `return` statement, so `print(show())` prints its return value too.'
+    solution: |
+      x = 3
+
+      def show():
+          x = 10
+          print("in:", x)
+
+      print("out:", show())
+      print("after:", x)
+  - id: u6-ex17
+    kind: predict-output
+    difficulty: 2
+    title: IN versus INOUT
+    concepts: [parameter-passing, mutability, list, tuple]
+    prompt: |
+      What does this program print?
+    starter: ""
+    tests: []
+    hints:
+      - '`n += 5` and `t += (9,)` create new immutable objects and rebind only the local parameter.'
+      - '`a = a + [9]` rebinds only the local `a`, whereas `b += [9]` mutates the caller list in place.'
+    solution: |
+      def probe(n, t, a, b):
+          n += 5
+          t += (9,)
+          a = a + [9]
+          b += [9]
+
+      num = 4
+      tup = (1, 2)
+      xs = [1, 2]
+      ys = [1, 2]
+      probe(num, tup, xs, ys)
+      print(num)
+      print(tup)
+      print(xs)
+      print(ys)
+  - id: u6-ex18
+    kind: predict-output
+    difficulty: 3
+    title: Defaults, unpacking, and lambda
+    concepts: [default-param, varargs, unpacking, lambda]
+    prompt: |
+      What does this program print?
+    starter: ""
+    tests: []
+    hints:
+      - '`*pair` unpacks `[3, 5]` into `a=3, b=5`; `step` stays at its default `1` unless named.'
+      - 'Trace each call to `f` in the list comprehension.'
+    solution: |
+      def span(a, b, step=1):
+          return list(range(a, b, step))
+
+      pair = [2, 8]
+      print(span(*pair))
+      print(span(*pair, step=2))
+      f = lambda x: x * 2 + 1
+      print([f(n) for n in range(3)])
+  - id: u6-ex19
+    kind: quiz
+    difficulty: 1
+    title: Function terminology and rules
+    concepts: [def, parameter, argument, procedure, None, type-hints]
+    prompt: |
+      Answer the questions about Python functions.
+    parts:
+      - choice: Select all statements that are true.
+        multi: true
+        options:
+          - "A function with no `return` statement returns `None`."
+          - "Type annotations in `def f(n: int) -> int:` make Python raise a `TypeError` automatically if you call `f(\"hi\")`."
+          - "Each call to a function gets its own stack frame for parameters and local variables."
+          - "A parameter with a default value may come before a required positional parameter."
+          - "A pure function computes its result solely from its parameters and produces no side effects."
+        answer: [0, 2, 4]
+      - blank: "In `def area(r): ...` followed by `area(5)`, `r` is the formal … and `5` is the actual parameter (argument)."
+        options: [parameter, return value, module, global]
+        answer: [parameter]
+      - blank: A subroutine that only prints to the console and returns `None` is called a …
+        options: [procedure, lambda, module, class]
+        answer: [procedure]
+    explain: |
+      Python type annotations are documentation for readers and static checkers (like mypy); they are not enforced at run time. In a header, parameters with defaults must come after required positional parameters.
+    hints:
+      - 'Check whether Python enforces type hints at run time, and where default parameters must appear.'
+    starter: ""
+    tests: []
+  - id: u6-ex20
+    kind: quiz
+    difficulty: 2
+    title: Scopes and parameter passing
+    concepts: [scope, global, nonlocal, parameter-passing, mutability]
+    prompt: |
+      Answer the questions about scopes and argument passing in Python.
+    parts:
+      - choice: Select all statements that are true.
+        multi: true
+        options:
+          - "Inside a function, you can read a global variable without writing `global` if you never assign to that name in the function."
+          - "Python has block scope: a variable created inside an `if` block disappears when the `if` ends."
+          - "To rebind a variable from an enclosing (outer) function inside a nested function, declare it `nonlocal`."
+          - "Passing a list to a function and calling `xs.append(1)` inside changes the caller's list."
+          - "Passing an `int` to a function and running `n += 1` inside changes the caller's variable."
+        answer: [0, 2, 3]
+      - blank: Reading a global variable `k` inside a function that later executes `k += 1` without `global k` raises …
+        options: [UnboundLocalError, SyntaxError, TypeError, ValueError]
+        answer: [UnboundLocalError]
+      - blank: In `import io_utils`, calling `ask_user` requires the … name `io_utils.ask_user`.
+        options: [qualified, anonymous, variadic, local]
+        answer: [qualified]
+    explain: |
+      Python has module (global) and function (local) scope, no block scope. Assigning anywhere in a function body makes a name local, so `k += 1` without `global k` raises `UnboundLocalError`. Mutable arguments (`list`) can be modified in place (INOUT); immutable arguments (`int`, `tuple`) cannot.
+    hints:
+      - 'Remember: Python only creates a new scope on `def` (and module/class), never on `if` or `for`.'
+    starter: ""
+    tests: []
+  - id: u6-ex21
+    kind: quiz
+    difficulty: 2
+    title: Console output with functions
+    concepts: [def, varargs, default-param, lambda, scope]
+    prompt: |
+      Type the console output of each statement, run after this code.
+    show: |
+      def calc(base, *nums, mult=1):
+          return (base + sum(nums)) * mult
+
+      def apply_twice(fn, x):
+          return fn(fn(x))
+    parts:
+      - output: print(calc(10, 2, 3))
+      - output: print(calc(1, 2, 3, mult=4))
+      - output: print(calc(5))
+      - output: "print(apply_twice(lambda n: n + 3, 4))"
+    explain: |
+      `calc(10, 2, 3)` sets `base=10`, `nums=(2, 3)`, `mult=1` → `15`. `calc(5)` has `nums=()` → `5`. `apply_twice` computes `(4 + 3) + 3 = 10`.
+    hints:
+      - '`*nums` collects zero or more extra positional arguments into a tuple.'
+    starter: ""
+    tests: []
+  - id: u6-ex22
+    kind: fix-the-bug
+    difficulty: 1
+    title: Returning None by accident
+    concepts: [def, return, print, None]
+    prompt: |
+      Write a function `rect_area(width: float, height: float) -> float` that returns the area of a rectangle. The starter code prints the area instead of returning it, so callers get `None`. Fix it so the function returns the area and prints nothing.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(rect_area(3.0, 4.0))` | `12.0` |
+      | `print(rect_area(2.5, 2.0))` | `5.0` |
+    starter: |
+      def rect_area(width: float, height: float) -> float:
+          area = width * height
+          print(area)
+    tests:
+      - expr: rect_area(3.0, 4.0)
+        expect: "12.0"
+      - expr: rect_area(2.5, 2.0)
+        expect: "5.0"
+      - expr: rect_area(0.0, 9.0)
+        expect: "0.0"
+      - uses: [def, return]
+        forbid: [print]
+        msg: Returns the area without printing
+    hints:
+      - 'Replace `print(area)` with `return area`.'
+    solution: |
+      def rect_area(width: float, height: float) -> float:
+          area = width * height
+          return area
+  - id: u6-ex23
+    kind: fix-the-bug
+    difficulty: 2
+    title: The shared default list
+    concepts: [def, default-param, mutability, None]
+    prompt: |
+      `add_log(entry: str, entries: list[str] | None = None) -> list[str]` should append `entry` to `entries` and return the list. If `entries` is omitted, it should start from a **fresh** empty list each time. The starter code leaks items between calls. Fix it.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(add_log("boot"))`<br>`print(add_log("ready"))` | `['boot']`<br>`['ready']` |
+    starter: |
+      def add_log(entry: str, entries: list[str] = []) -> list[str]:
+          entries.append(entry)
+          return entries
+    tests:
+      - assert: |
+          a = add_log("boot")
+          b = add_log("ready")
+          assert a == ["boot"], f"Expected ['boot'], got {a!r}"
+          assert b == ["ready"], f"Expected ['ready'], got {b!r}"
+        msg: Separate default calls get separate lists
+      - assert: |
+          buf = ["init"]
+          res = add_log("ok", buf)
+          assert res is buf and buf == ["init", "ok"]
+        msg: Appends to a caller-supplied list
+      - uses: [def, return]
+        msg: Defines add_log with return
+    hints:
+      - 'A list literal in the header `entries=[]` is created only once when `def` runs.'
+      - 'Use `entries: list[str] | None = None`, and inside write `if entries is None: entries = []`.'
+    solution: |
+      def add_log(entry: str, entries: list[str] | None = None) -> list[str]:
+          if entries is None:
+              entries = []
+          entries.append(entry)
+          return entries
+  - id: u6-ex24
+    kind: fix-the-bug
+    difficulty: 2
+    title: Updating a global counter
+    concepts: [def, global, scope, UnboundLocalError]
+    prompt: |
+      The module keeps a global `pings = 0`. Calling `record_ping(step: int = 1) -> int` should add `step` to the global `pings` and return the new value. Right now calling `record_ping()` crashes with `UnboundLocalError`. Fix it using `global`.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(record_ping(), record_ping(3), pings)` | `1 4 4` |
+    starter: |
+      pings = 0
+
+      def record_ping(step: int = 1) -> int:
+          pings += step
+          return pings
+    tests:
+      - assert: |
+          assert record_ping() == 1
+          assert record_ping(3) == 4
+          assert pings == 4
+        msg: Updates and returns global pings
+      - assert: |
+          pings = 10
+          assert record_ping(-2) == 8
+          assert pings == 8
+        msg: Works with custom global value and negative step
+      - uses: [def, global, return]
+        msg: Uses global inside record_ping
+    hints:
+      - 'Because `pings += step` assigns to `pings`, Python treats `pings` as a local variable unless declared `global`.'
+      - 'Add `global pings` as the first line inside `record_ping`.'
+    solution: |
+      pings = 0
+
+      def record_ping(step: int = 1) -> int:
+          global pings
+          pings += step
+          return pings
+  - id: u6-ex25
+    kind: mini-project
+    difficulty: 3
+    title: Sensor-reading toolkit
+    concepts: [def, return, list, tuple, try, default-param, pure-function]
+    prompt: |
+      Build a small toolkit of three cooperating functions to process raw rover telemetry lines:
+
+      1. `parse_readings(line: str) -> list[float]` — splits `line` on `","`, strips whitespace around each piece, converts valid numbers with `float()`, and skips any piece that is empty or raises `ValueError`.
+      2. `filter_range(values: list[float], low: float = 0.0, high: float = 100.0) -> list[float]` — returns a **new** list containing only values with `low <= v <= high` (leaving `values` unchanged).
+      3. `summarize(values: list[float]) -> tuple[int, float, float] | None` — returns `(count, mean, maximum)` with `mean` rounded to 2 decimals (`round(mean, 2)`), or `None` if `values` is empty.
+
+      | Test | Result |
+      | --- | --- |
+      | `raw = parse_readings("12.5, err, 150, 27.5, ")`<br>`clean = filter_range(raw, 0, 100)`<br>`print(raw)`<br>`print(clean)`<br>`print(summarize(clean))` | `[12.5, 150.0, 27.5]`<br>`[12.5, 27.5]`<br>`(2, 20.0, 27.5)` |
+    starter: |
+      def parse_readings(line: str) -> list[float]:
+          pass
+
+      def filter_range(values: list[float], low: float = 0.0, high: float = 100.0) -> list[float]:
+          pass
+
+      def summarize(values: list[float]) -> tuple[int, float, float] | None:
+          pass
+    tests:
+      - expr: parse_readings("12.5, err, 150, 27.5, ")
+        expect: "[12.5, 150.0, 27.5]"
+        msg: parse_readings skips invalid and empty entries
+      - expr: parse_readings("")
+        expect: "[]"
+        msg: parse_readings on empty string
+      - assert: |
+          raw = [12.5, 150.0, -3.0, 27.5, 100.0, 0.0]
+          clean = filter_range(raw)
+          assert clean == [12.5, 27.5, 100.0, 0.0], f"Got {clean!r}"
+          assert raw == [12.5, 150.0, -3.0, 27.5, 100.0, 0.0], "filter_range must not mutate input"
+        msg: filter_range default bounds and immutability
+      - expr: filter_range([-5.0, 0.0, 5.0, 10.0], low=-5.0, high=5.0)
+        expect: "[-5.0, 0.0, 5.0]"
+        msg: filter_range with keyword bounds
+      - expr: summarize([12.5, 27.5])
+        expect: "(2, 20.0, 27.5)"
+        msg: summarize returns (count, mean, max)
+      - expr: summarize([1.0, 2.0, 3.0, 4.0, 4.0])
+        expect: "(5, 2.8, 4.0)"
+      - expr: summarize([])
+        expect: "None"
+        msg: summarize returns None on empty list
+      - assert: |
+          raw = parse_readings("bad, 999, -10")
+          clean = filter_range(raw, 0, 50)
+          assert summarize(clean) is None
+          raw2 = parse_readings("10, 20, 31, bad")
+          assert summarize(filter_range(raw2)) == (3, 20.33, 31.0)
+        msg: Full pipeline end-to-end
+      - uses: [def, return, try]
+        msg: Uses functions, return, and try/except
+    hints:
+      - 'In `parse_readings`, loop over `line.split(",")`, strip each chunk, and convert inside `try: ... except ValueError: continue`.'
+      - 'In `filter_range`, a list comprehension `[v for v in values if low <= v <= high]` keeps the original list untouched.'
+      - 'In `summarize`, check `if not values: return None`, then return `(len(values), round(sum(values) / len(values), 2), max(values))`.'
+    solution: |
+      def parse_readings(line: str) -> list[float]:
+          result: list[float] = []
+          for part in line.split(","):
+              text = part.strip()
+              if not text:
+                  continue
+              try:
+                  result.append(float(text))
+              except ValueError:
+                  continue
+          return result
+
+      def filter_range(values: list[float], low: float = 0.0, high: float = 100.0) -> list[float]:
+          return [v for v in values if low <= v <= high]
+
+      def summarize(values: list[float]) -> tuple[int, float, float] | None:
+          if not values:
+              return None
+          return (len(values), round(sum(values) / len(values), 2), max(values))
+  - id: u6-ex26
+    kind: mini-project
+    difficulty: 3
+    title: Stone-pile game subroutines
+    concepts: [def, return, default-param, modulo, tuple, structuring]
+    prompt: |
+      Restructure a two-player stone-pile game (where players take `1` to `max_take` stones per turn and the player who takes the last stone wins) into three clean subroutines:
+
+      1. `pile_bar(stones: int, pack: int = 5) -> str` — returns `stones` vertical bars `"|"` grouped in packs of `pack` separated by a single space (no trailing space; `""` if `stones <= 0`).
+      2. `best_move(stones: int, max_take: int = 3) -> int` — returns the optimal number of stones to take: if `stones <= max_take`, take all `stones`; otherwise take `stones % (max_take + 1)`, or `1` if that remainder is `0`.
+      3. `apply_turn(stones: int, take: int, max_take: int = 3) -> tuple[bool, int]` — checks that `1 <= take <= min(stones, max_take)`. If valid, returns `(True, stones - take)`; otherwise returns `(False, stones)`.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(pile_bar(7))` | `||||| ||` |
+      | `print(best_move(10, 3))` | `2` |
+      | `print(apply_turn(5, 3))` | `(True, 2)` |
+      | `print(apply_turn(2, 3))` | `(False, 2)` |
+    starter: |
+      def pile_bar(stones: int, pack: int = 5) -> str:
+          pass
+
+      def best_move(stones: int, max_take: int = 3) -> int:
+          pass
+
+      def apply_turn(stones: int, take: int, max_take: int = 3) -> tuple[bool, int]:
+          pass
+    tests:
+      - expr: pile_bar(7)
+        expect: "'||||| ||'"
+      - expr: pile_bar(10)
+        expect: "'||||| |||||'"
+        msg: Exact multiple of pack has no trailing space
+      - expr: pile_bar(0)
+        expect: "''"
+      - expr: pile_bar(8, pack=3)
+        expect: "'||| ||| ||'"
+      - expr: best_move(10, 3)
+        expect: "2"
+      - expr: best_move(8, 3)
+        expect: "1"
+        msg: Remainder 0 falls back to 1
+      - expr: best_move(2, 3)
+        expect: "2"
+        msg: Takes all remaining stones when stones <= max_take
+      - expr: apply_turn(5, 3)
+        expect: "(True, 2)"
+      - expr: apply_turn(2, 3)
+        expect: "(False, 2)"
+        msg: Cannot take more stones than remain
+      - expr: apply_turn(5, 0)
+        expect: "(False, 5)"
+        msg: Must take at least 1 stone
+      - assert: |
+          stones = 9
+          moves = []
+          while stones > 0:
+              t = best_move(stones, 3)
+              ok, stones = apply_turn(stones, t, 3)
+              assert ok
+              moves.append(t)
+          assert stones == 0 and moves[0] == 1
+        msg: Simulated game reaches 0 cleanly
+      - uses: [def, return]
+        msg: Implements all subroutines with def and return
+    hints:
+      - 'For `pile_bar`, build chunks of `"|" * pack` (for `stones // pack` full groups) plus `"|" * (stones % pack)` if non-zero, then `" ".join(...)`.'
+      - 'For `best_move`, handle `stones <= max_take` first, then compute `rem = stones % (max_take + 1)` and return `rem if rem > 0 else 1`.'
+      - 'For `apply_turn`, check `1 <= take <= min(stones, max_take)`.'
+    solution: |
+      def pile_bar(stones: int, pack: int = 5) -> str:
+          if stones <= 0:
+              return ""
+          groups = ["|" * pack] * (stones // pack)
+          rem = stones % pack
+          if rem:
+              groups.append("|" * rem)
+          return " ".join(groups)
+
+      def best_move(stones: int, max_take: int = 3) -> int:
+          if stones <= max_take:
+              return stones
+          rem = stones % (max_take + 1)
+          return rem if rem > 0 else 1
+
+      def apply_turn(stones: int, take: int, max_take: int = 3) -> tuple[bool, int]:
+          if 1 <= take <= min(stones, max_take):
+              return (True, stones - take)
+          return (False, stones)

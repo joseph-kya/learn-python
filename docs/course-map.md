@@ -75,41 +75,41 @@ The vault is read-only for this project.
 - Tuples, packing and unpacking.
 - String methods: `split`, `join`, `find`, `index`, `rfind`, `partition`, `replace`, `upper`/`lower`/`title`, `startswith`, `isdigit`/`isalpha` …; f-strings with format specs (`:.3f`, widths, alignment).
 
-### 6 Functions
+### 6 Functions — built (`content/u6.yaml`)
 `slides/6 Functions.md`
 - Defining and calling functions, `return`, `None`-returning procedures, useful built-ins.
 - Binomial coefficient; Nim restructured with subroutines; modules and `import`.
-- Sudoku as a running example (print, draw, check).
+- Sudoku as a running example (checking; desktop tkinter drawing omitted in the browser).
 - Scopes: global, function, block; `global`, `nonlocal`, local functions.
 - Positional, optional (default), keyword, `*args`/`**kwargs`, argument unpacking.
 - Parameter passing in Python (object references; mutable arguments).
-- Functions as objects, `lambda`, plotting a function, numerical differentiation.
+- Functions as objects, `lambda`, numerical differentiation (`Graph.py` plotting omitted in the browser).
 
-### 7 Classes and objects
-`slides/7 Classes and Objects.md`, `materials/GrayScaleImage_two_more_methods.py`, `UBOLive.py`, `UBO*.zip`, `GrayScale*.zip`
+### 7 Classes and objects — built (`content/u7.yaml`)
+`slides/7 Classes and Objects.md`, `materials/GrayScaleImage_two_more_methods.py`, `materials/UBOLive.py`
 - Classes as user-defined types; `Fraction` from version 0.1 to 1.2.
-- Instance variables (private `__x`), methods, `self`, constructors with optional parameters, getters.
+- Instance variables (private `__x`), methods, `self`, constructors with optional parameters, getters, mutators.
 - Class invariants with `assert`; `Stack` on top of a list.
 - Class variables, class methods (`@classmethod`), summary of method kinds.
-- Special methods: `__str__`, `__float__`, `__eq__`/`__lt__`/…, `__add__`/`__mul__`/…, mixed operands with `isinstance`.
-- Sudoku as a class; grayscale image processing (binarize, rotate, histogram); bouncing balls as objects (`UBO`) with collision.
-- **Note:** the "Ideas for exercises (riddles for merit points)" in this chapter (blur, flip, spread, solarize, histogram) earn merit points. The site must not offer them or their solutions.
+- Special methods: `__str__`, `__float__`, `__eq__`/`__lt__`/…, `__add__`/`__mul__`/…, mixed operands with `isinstance` and `NotImplemented`.
+- Sudoku as a class; grayscale pixel grids (negative, binarize — **not** the merit-point riddles); bouncing-ball simulation (`UBO`) described conceptually without tkinter.
+- **Note:** the "Ideas for exercises (riddles for merit points)" in this chapter (blur, flip, spread, solarize, histogram) earn merit points. The site does not offer them or their solutions.
 
-### 8 Dictionaries and sets
+### 8 Dictionaries and sets — built (`content/u8.yaml`)
 `slides/8 Dictionaries and Sets.md`
 - `dict`: creation, keys must be hashable, access, `get`, `setdefault`, `pop`, `popitem`, `update`, `|`, views, iteration, insertion order.
 - Counting characters (case-insensitive, sorted output).
 - `globals()`, `locals()`, `vars()`; dictionary comprehensions.
-- `set`/`frozenset`: creation, `| & - ^`, subset tests, iteration (no order), mutating methods.
+- `set`/`frozenset`: creation, set comprehensions, `| & - ^`, subset tests, iteration (no order), mutating methods.
 
-### 9 Exception handling
+### 9 Exception handling — built (`content/u9.yaml`)
 `slides/9 Exception Handling.md`, `materials/exercises/Tutorial slides – Error Handling.pdf`
 - Why exceptions; error codes vs exceptions; `try`/`except`, specific handlers, `as`, `else`, `finally`.
 - `ask_user()` input loop; common built-in exceptions.
 - UBO command processing; `raise`; `Fraction` revisited; custom exception classes (`class MyError(Exception)`).
 
 ### Known gaps
-The course objectives (`slides/0 …md`) list **recursion**, **derived classes (inheritance)** and **reading UML class diagrams**. No slides cover them yet. The site leaves these units empty until notes exist. (On Moodle, chapter 9's PDF is named "Control Structures IV", so a Control Structures II/III may still come.)
+The course objectives (`slides/0 …md`) list **recursion**, **derived classes (inheritance)** and **reading UML class diagrams**. No VO slides cover them yet, and units 6–8 deliberately leave inheritance/derived classes out until notes exist. (On Moodle, chapter 9's PDF is named "Control Structures IV", so a Control Structures II/III may still come.)
 
 ---
 

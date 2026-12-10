@@ -1,0 +1,1145 @@
+id: u8
+number: "8"
+title: Dictionaries and sets
+short: Dictionaries and sets
+vaultRef: 8 Dictionaries and Sets
+summary: |
+  Unlike sequences (which look elements up by integer position), **dictionaries** (`dict`) map **keys** to values and **sets** (`set`, `frozenset`) store distinct elements with fast membership and set-algebra operations. Both hash their keys/elements, so keys and set items must be **immutable (hashable)**.
+
+  ## Creating dictionaries, hashable keys, and insertion order
+
+  A `dict` stores `key: value` pairs. Keys must be unique and **hashable** (`int`, `float`, `str`, `bool`, `tuple` of immutables, `frozenset` — **never** `list`, `dict`, or `set`); values can be any object.
+
+  - **Creation:** literal `{"a": 1, "b": 2}`, empty dict `{}`, `dict([("a", 1), ("b", 2)])`, keyword form `dict(a=1, b=2)`, or `dict.fromkeys(keys, default)`.
+  - **Duplicate keys overwrite** the earlier value.
+  - **Order:** since Python 3.7, dictionaries preserve **insertion order**.
+
+  ```python
+  d1 = {"house": "casa", "sea": "mare", "sea": "oceano"}
+  d2 = dict([("x", 1), ("y", 2)])
+  d3 = dict.fromkeys(["lidar", "imu"], 0)
+  print(d1)
+  print(d2, d3)
+  ```
+
+  Output:
+
+  ```text
+  {'house': 'casa', 'sea': 'oceano'}
+  {'x': 1, 'y': 2} {'lidar': 0, 'imu': 0}
+  ```
+
+  ## Reading, updating, views, and merging
+
+  - **`d[k]`** reads the value (raising `KeyError` if `k` is missing) or assigns/inserts `d[k] = v`. **`del d[k]`** removes a key; **`k in d`** tests key membership; **`len(d)`** counts pairs.
+  - **`d.get(k, default)`** returns `d[k]` if present, else `default` (`None` if omitted), without modifying `d`.
+  - **`d.setdefault(k, default)`** inserts `k: default` only if `k` is missing, and returns `d[k]`.
+  - **`d.pop(k)`** removes and returns `d[k]`; **`d.popitem()`** removes and returns the last-inserted `(k, v)` pair.
+  - **Merging:** `d1 | d2` creates a **new** dict (`d2` wins on shared keys); `d1 |= d2` and `d1.update(d2)` mutate `d1` in place.
+  - **Views and iteration:** `for k in d:` (keys), `d.keys()`, `d.values()`, `d.items()` (`for k, v in d.items():`).
+
+  ```python
+  cfg = {"speed": 2, "mode": "eco"}
+  print(cfg.get("timeout", 30))
+  cfg.setdefault("retries", 3)
+  merged = cfg | {"speed": 5, "boost": True}
+  print(merged)
+  print(cfg.pop("mode"), cfg)
+  ```
+
+  Output:
+
+  ```text
+  30
+  {'speed': 5, 'mode': 'eco', 'retries': 3, 'boost': True}
+  eco {'speed': 2, 'retries': 3}
+  ```
+
+  ## Counting, grouping, and dictionary comprehensions
+
+  The classic frequency-counter loop checks `if c in counter:` (or uses `counter[c] = counter.get(c, 0) + 1`). Because a dict has no `.sort()` method, sort its keys with `sorted(counter)` for ordered output. A **dictionary comprehension** builds a new dict in one expression: `{k_expr: v_expr for ... if ...}`.
+
+  ```python
+  text = "RoboLab"
+  counts: dict[str, int] = {}
+  for ch in text.upper():
+      counts[ch] = counts.get(ch, 0) + 1
+  print({k: counts[k] for k in sorted(counts)})
+
+  scores = {"Ada": 88, "Ben": 41, "Cora": 73}
+  passed = {name: s for name, s in scores.items() if s >= 50}
+  print(passed)
+  ```
+
+  Output:
+
+  ```text
+  {'A': 1, 'B': 2, 'L': 1, 'O': 2, 'R': 1}
+  {'Ada': 88, 'Cora': 73}
+  ```
+
+  ## System dictionaries: `globals()`, `locals()`, and `vars()`
+
+  Python stores its own namespaces and object attributes as dictionaries:
+
+  - **`globals()`** returns the current module's global namespace dict.
+  - **`locals()`** returns a dict of the current local scope (inside a function: parameters and local variables).
+  - **`vars(obj)`** returns `obj.__dict__` (including name-mangled private attributes like `_Sensor__id`). With no argument, `vars()` acts like `locals()` (which equals `globals()` at module top level).
+
+  ```python
+  class Sensor:
+      def __init__(self, pin: int) -> None:
+          self.__pin = pin
+
+  def demo(a: int, b: int) -> dict[str, int]:
+      total = a + b
+      return locals()
+
+  print(demo(3, 4))
+  print(vars(Sensor(7)))
+  ```
+
+  Output:
+
+  ```text
+  {'a': 3, 'b': 4, 'total': 7}
+  {'_Sensor__pin': 7}
+  ```
+
+  ## Sets and `frozenset`: creation, algebra, and mutators
+
+  A **`set`** is a mutable collection of unique, hashable elements with **no index and no defined iteration order** (order can change between program runs, though it stays fixed during a single unmodified run). A **`frozenset`** is its immutable counterpart (so a `frozenset` can itself be a dict key or an element of another set).
+
+  - **Creation:** `{1, 2, 3}`, `set(iterable)`, `set()` for the empty set (**`{}` is an empty `dict`!**), `frozenset(iterable)`, or a **set comprehension** `{x * x for x in range(5)}`.
+  - **Algebra:** union `s | t` (`s.union(t)`), intersection `s & t` (`s.intersection(t)`), difference `s - t` (`s.difference(t)`), symmetric difference `s ^ t` (`s.symmetric_difference(t)`). Operators require sets on both sides; methods accept any iterable.
+  - **Comparisons:** `s <= t` (subset), `s < t` (proper subset), `s >= t`, `s > t`, `s.isdisjoint(t)`.
+  - **Mutating `set` methods:** `add(x)`, `update(t)`, `discard(x)` (silent if absent), `remove(x)` (`KeyError` if absent), `pop()`, `clear()`. Reference: [docs.python.org: Data Structures](https://docs.python.org/3/tutorial/datastructures.html#sets).
+
+  ```python
+  a = {"lidar", "imu", "gps"}
+  b = {"imu", "camera"}
+  print("both:", sorted(a & b))
+  print("only a:", sorted(a - b))
+  print("xor:", sorted(a ^ b))
+  print("subset:", {"imu"} <= a, {"imu"} < {"imu"})
+  ```
+
+  Output:
+
+  ```text
+  both: ['imu']
+  only a: ['gps', 'lidar']
+  xor: ['camera', 'gps', 'lidar']
+  subset: True False
+  ```
+
+  ## Common traps
+
+  - **`{}` is an empty `dict`, not a `set`:** calling `{}.add(1)` raises `AttributeError`. Always write `set()` for an empty set.
+  - **Changing a dict's size while iterating over it:** deleting keys inside `for k in d:` raises `RuntimeError`. Iterate over `list(d)` or build a new dict with a comprehension.
+  - **Shallow `d.copy()`:** copies only the outer mapping; nested lists or dicts are still shared.
+  - **Using a mutable key or set element:** `{[1, 2]: "x"}` raises `TypeError: unhashable type: 'list'`. Use a `tuple` or `frozenset` instead.
+  - **`s.remove(x)` vs. `s.discard(x)`:** `remove` raises `KeyError` if `x` is missing; `discard` quietly does nothing.
+  - **Set operators with a non-set:** `{1, 2} | [3]` raises `TypeError`; use `{1, 2}.union([3])` or `{1, 2} | set([3])`.
+  - **Relying on `set` print order:** string hash randomization changes set order between runs; use `sorted(s)` whenever stable output matters.
+
+  ## Cheat-sheet
+
+  | Operation | Meaning |
+  | --- | --- |
+  | `{}`, `{"k": v}`, `dict(pairs)` | Empty / literal / constructor `dict` (preserves insertion order) |
+  | `d.get(k, x)` / `d.setdefault(k, x)` | Safe read with fallback / insert `k: x` if absent and return `d[k]` |
+  | `d.pop(k)` / `d.popitem()` / `del d[k]` | Remove & return key / remove last pair / delete key |
+  | `d1 \| d2` / `d1.update(d2)` | New merged dict / in-place update (right-hand side wins) |
+  | `{k: v for k, v in d.items() if cond}` | Dictionary comprehension |
+  | `globals()`, `locals()`, `vars(obj)` | Module, local, and object attribute dictionaries |
+  | `set()`, `{1, 2}`, `frozenset(seq)`, `{x for x in seq}` | Empty set / literal / immutable set / set comprehension |
+  | `s \| t`, `s & t`, `s - t`, `s ^ t` | Union, intersection, difference, symmetric difference |
+  | `s <= t`, `s < t`, `s.isdisjoint(t)` | Subset, proper subset, no common elements |
+  | `s.add(x)`, `s.discard(x)`, `s.remove(x)` | Add / remove silently / remove or raise `KeyError` |
+examples:
+  - title: Dictionary lookup, get, setdefault, and merge
+    code: |
+      ports = {"lidar": 5001, "imu": 5002}
+      print("lidar:", ports["lidar"])
+      print("gps:", ports.get("gps", -1))
+      ports.setdefault("camera", 5003)
+      ports.setdefault("lidar", 9999)   # existing key is NOT overwritten
+      updated = ports | {"imu": 6002, "gps": 5004}
+      print("ports:", ports)
+      print("updated:", updated)
+    note: "`setdefault` leaves existing keys untouched, whereas `|` lets the right-hand dictionary win."
+  - title: Case-insensitive character counter (sorted)
+    stdin: |
+      Rover 1: OK!
+    code: |
+      text = input()
+      counts: dict[str, int] = {}
+      for ch in text.upper():
+          if ch.isalpha():
+              counts[ch] = counts.get(ch, 0) + 1
+      for ch in sorted(counts):
+          print(f"{ch}: {counts[ch]}")
+    note: Sorting the keys with `sorted(counts)` guarantees alphabetical output.
+  - title: Comprehensions and grouping
+    code: |
+      words = ["arm", "rover", "imu", "motor", "ai"]
+      by_len: dict[int, list[str]] = {}
+      for w in words:
+          by_len.setdefault(len(w), []).append(w)
+      print("grouped:", by_len)
+      long_only = {k: v for k, v in by_len.items() if k >= 4}
+      print("len >= 4:", long_only)
+    note: "`setdefault(key, []).append(item)` is the idiomatic grouping pattern."
+  - title: Set operations and frozenset
+    code: |
+      rover_a = {"lidar", "imu", "sonar"}
+      rover_b = {"imu", "camera", "gps"}
+      print("both:", sorted(rover_a & rover_b))
+      print("either:", sorted(rover_a | rover_b))
+      print("only A:", sorted(rover_a - rover_b))
+      print("exactly one:", sorted(rover_a ^ rover_b))
+      locked = frozenset(rover_a)
+      print("frozenset as dict key:", {locked: "standard"}[locked])
+    note: "`frozenset` is hashable, so it can serve as a dictionary key."
+exercises:
+  - id: u8-ex01
+    kind: drill
+    difficulty: 1
+    title: Status lamp lookup
+    concepts: [dict, dict-literal, in, input]
+    prompt: |
+      Read a single-letter lamp code from input and print its meaning using a dictionary:
+
+      | Code | Meaning |
+      | --- | --- |
+      | `G` | `Ready` |
+      | `Y` | `Charging` |
+      | `R` | `Fault` |
+      | `B` | `Calibrating` |
+
+      For any other input, print `Unknown code!`. Use a dictionary literal (do not use `match`).
+
+      | Input | Result |
+      | --- | --- |
+      | `Y` | `Charging` |
+      | `X` | `Unknown code!` |
+    starter: |
+      code = input()
+    tests:
+      - in: [G]
+        out: Ready
+      - in: [Y]
+        out: Charging
+      - in: [R]
+        out: Fault
+      - in: [B]
+        out: Calibrating
+      - in: [X]
+        out: Unknown code!
+      - in: [g]
+        out: Unknown code!
+        msg: Keys are case-sensitive
+      - uses: [dict-literal]
+        forbid: [match]
+        msg: Uses a dictionary literal and no match
+    hints:
+      - 'Create `lamps = {"G": "Ready", "Y": "Charging", "R": "Fault", "B": "Calibrating"}`.'
+      - 'Print `lamps.get(code, "Unknown code!")` (or check `if code in lamps:`).'
+    solution: |
+      code = input()
+      lamps = {"G": "Ready", "Y": "Charging", "R": "Fault", "B": "Calibrating"}
+      print(lamps.get(code, "Unknown code!"))
+  - id: u8-ex02
+    kind: drill
+    difficulty: 1
+    title: Safe port lookup with get()
+    concepts: [dict, get, def, return]
+    prompt: |
+      Write a function `lookup_port(ports: dict[str, int], name: str) -> int` that returns the port number for `name` if it exists in `ports`, or `-1` otherwise. Use `.get()` and do not use an `if` statement.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(lookup_port({"lidar": 5001, "imu": 5002}, "imu"))` | `5002` |
+      | `print(lookup_port({"lidar": 5001}, "gps"))` | `-1` |
+    starter: |
+      def lookup_port(ports: dict[str, int], name: str) -> int:
+          pass
+    tests:
+      - expr: 'lookup_port({"lidar": 5001, "imu": 5002}, "imu")'
+        expect: "5002"
+      - expr: 'lookup_port({"lidar": 5001}, "gps")'
+        expect: "-1"
+      - expr: lookup_port({}, "lidar")
+        expect: "-1"
+      - expr: 'lookup_port({"zero": 0}, "zero")'
+        expect: "0"
+        msg: Value 0 is valid and must not fall back to -1
+      - uses: [def, return, "method:get"]
+        forbid: [if]
+        msg: Uses dict.get() without if
+    hints:
+      - '`ports.get(name, -1)` returns `ports[name]` when present, else `-1`.'
+    solution: |
+      def lookup_port(ports: dict[str, int], name: str) -> int:
+          return ports.get(name, -1)
+  - id: u8-ex03
+    kind: drill
+    difficulty: 1
+    title: Merge two configs
+    concepts: [dict, merge, union-operator]
+    prompt: |
+      Write a function `merge_configs(defaults: dict[str, int], overrides: dict[str, int]) -> dict[str, int]` that returns a **new** dictionary containing all pairs from `defaults` updated with all pairs from `overrides` (so `overrides` wins on shared keys). Neither input dictionary may be modified.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(merge_configs({"speed": 2, "tries": 3}, {"speed": 5, "port": 80}))` | `{'speed': 5, 'tries': 3, 'port': 80}` |
+    starter: |
+      def merge_configs(defaults: dict[str, int], overrides: dict[str, int]) -> dict[str, int]:
+          pass
+    tests:
+      - assert: |
+          a = {"speed": 2, "tries": 3}
+          b = {"speed": 5, "port": 80}
+          m = merge_configs(a, b)
+          assert m == {"speed": 5, "tries": 3, "port": 80}
+          assert a == {"speed": 2, "tries": 3} and b == {"speed": 5, "port": 80}, "Do not mutate inputs"
+          assert m is not a and m is not b
+        msg: Merges without mutating inputs
+      - expr: 'merge_configs({}, {"a": 1})'
+        expect: "{'a': 1}"
+      - expr: 'merge_configs({"a": 1}, {})'
+        expect: "{'a': 1}"
+      - uses: [def, return]
+        msg: Defines merge_configs with return
+    hints:
+      - 'The merge operator `defaults | overrides` creates a brand-new dictionary with right-hand precedence.'
+    solution: |
+      def merge_configs(defaults: dict[str, int], overrides: dict[str, int]) -> dict[str, int]:
+          return defaults | overrides
+  - id: u8-ex04
+    kind: drill
+    difficulty: 1
+    title: Count distinct IDs
+    concepts: [set, len, deduplicate]
+    prompt: |
+      Write a function `unique_count(ids: list[str]) -> int` that returns the number of **distinct** strings in `ids`. Do not use loops (`for` or `while`); use `set()`.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(unique_count(["A1", "B2", "A1", "C3", "B2"]))` | `3` |
+      | `print(unique_count([]))` | `0` |
+    starter: |
+      def unique_count(ids: list[str]) -> int:
+          pass
+    tests:
+      - expr: unique_count(["A1", "B2", "A1", "C3", "B2"])
+        expect: "3"
+      - expr: unique_count([])
+        expect: "0"
+      - expr: unique_count(["X", "X", "X"])
+        expect: "1"
+      - expr: unique_count(["a", "A"])
+        expect: "2"
+      - uses: [def, "call:set", "call:len"]
+        forbid: [for, while]
+        msg: Uses set() and len(), no loops
+    hints:
+      - 'Converting `ids` to a `set` removes duplicates; `len(...)` counts what remains.'
+    solution: |
+      def unique_count(ids: list[str]) -> int:
+          return len(set(ids))
+  - id: u8-ex05
+    kind: drill
+    difficulty: 2
+    title: Case-insensitive letter frequency
+    concepts: [dict, counting, get, string, isalpha]
+    prompt: |
+      Write a function `count_letters(text: str) -> dict[str, int]` that counts how often each letter (`ch.isalpha()`) appears in `text`, ignoring case. Store keys as **lowercase** letters. Ignore digits, spaces, and punctuation.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(count_letters("AI-Lab 2!"))` | `{'a': 2, 'i': 1, 'l': 1, 'b': 1}` |
+      | `print(count_letters("123!"))` | `{}` |
+    starter: |
+      def count_letters(text: str) -> dict[str, int]:
+          pass
+    tests:
+      - expr: count_letters("AI-Lab 2!")
+        expect: "{'a': 2, 'i': 1, 'l': 1, 'b': 1}"
+      - expr: count_letters("123!")
+        expect: "{}"
+      - expr: count_letters("")
+        expect: "{}"
+      - expr: count_letters("RoBoT")
+        expect: "{'r': 1, 'o': 2, 'b': 1, 't': 1}"
+      - assert: |
+          res = count_letters("ZzAaZ")
+          assert list(res.items()) == [("z", 3), ("a", 2)]
+        msg: Preserves order of first appearance
+      - uses: [def, return]
+        msg: Defines count_letters with return
+    hints:
+      - 'Loop over `for ch in text.lower():` and check `if ch.isalpha():`.'
+      - 'Update the count with `counts[ch] = counts.get(ch, 0) + 1`.'
+    solution: |
+      def count_letters(text: str) -> dict[str, int]:
+          counts: dict[str, int] = {}
+          for ch in text.lower():
+              if ch.isalpha():
+                  counts[ch] = counts.get(ch, 0) + 1
+          return counts
+  - id: u8-ex06
+    kind: drill
+    difficulty: 2
+    title: Group codes by prefix
+    concepts: [dict, setdefault, grouping, list]
+    prompt: |
+      Write a function `group_by_prefix(codes: list[str]) -> dict[str, list[str]]` that groups non-empty strings by their first character (in order of appearance). Skip empty strings `""`. Use `.setdefault()`.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(group_by_prefix(["S1", "M2", "S3", "", "M1"]))` | `{'S': ['S1', 'S3'], 'M': ['M2', 'M1']}` |
+    starter: |
+      def group_by_prefix(codes: list[str]) -> dict[str, list[str]]:
+          pass
+    tests:
+      - expr: group_by_prefix(["S1", "M2", "S3", "", "M1"])
+        expect: "{'S': ['S1', 'S3'], 'M': ['M2', 'M1']}"
+      - expr: group_by_prefix([])
+        expect: "{}"
+      - expr: group_by_prefix(["", ""])
+        expect: "{}"
+      - expr: group_by_prefix(["A", "B", "A2"])
+        expect: "{'A': ['A', 'A2'], 'B': ['B']}"
+      - uses: [def, return, "method:setdefault"]
+        msg: Uses dict.setdefault()
+    hints:
+      - 'For each non-empty `code`, call `groups.setdefault(code[0], []).append(code)`.'
+    solution: |
+      def group_by_prefix(codes: list[str]) -> dict[str, list[str]]:
+          groups: dict[str, list[str]] = {}
+          for code in codes:
+              if code:
+                  groups.setdefault(code[0], []).append(code)
+          return groups
+  - id: u8-ex07
+    kind: drill
+    difficulty: 2
+    title: Squares dictionary comprehension
+    concepts: [dict-comprehension, range]
+    prompt: |
+      Write a function `squares_map(n: int) -> dict[int, int]` that returns a dictionary mapping each integer `k` from `1` to `n` inclusive to `k * k` (or `{}` when `n <= 0`). Use a **dictionary comprehension** and no `for`/`while` loops outside it.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(squares_map(4))` | `{1: 1, 2: 4, 3: 9, 4: 16}` |
+      | `print(squares_map(0))` | `{}` |
+    starter: |
+      def squares_map(n: int) -> dict[int, int]:
+          pass
+    tests:
+      - expr: squares_map(4)
+        expect: "{1: 1, 2: 4, 3: 9, 4: 16}"
+      - expr: squares_map(1)
+        expect: "{1: 1}"
+      - expr: squares_map(0)
+        expect: "{}"
+      - expr: squares_map(-3)
+        expect: "{}"
+      - uses: [def, dict-comprehension]
+        forbid: [for, while]
+        msg: Uses a dictionary comprehension and no loops
+    hints:
+      - '`return {k: k * k for k in range(1, n + 1)}`.'
+    solution: |
+      def squares_map(n: int) -> dict[int, int]:
+          return {k: k * k for k in range(1, n + 1)}
+  - id: u8-ex08
+    kind: drill
+    difficulty: 2
+    title: Filter entries by threshold
+    concepts: [dict-comprehension, items, filter]
+    prompt: |
+      Write a function `filter_above(readings: dict[str, float], threshold: float) -> dict[str, float]` that returns a new dictionary keeping only entries whose value is `>= threshold`. Use a **dictionary comprehension** and no loops outside it.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(filter_above({"s1": 12.5, "s2": 4.0, "s3": 10.0}, 10.0))` | `{'s1': 12.5, 's3': 10.0}` |
+    starter: |
+      def filter_above(readings: dict[str, float], threshold: float) -> dict[str, float]:
+          pass
+    tests:
+      - expr: 'filter_above({"s1": 12.5, "s2": 4.0, "s3": 10.0}, 10.0)'
+        expect: "{'s1': 12.5, 's3': 10.0}"
+      - expr: 'filter_above({"a": 1.0, "b": 2.0}, 5.0)'
+        expect: "{}"
+      - expr: filter_above({}, 0.0)
+        expect: "{}"
+      - assert: |
+          orig = {"a": 1.0, "b": 9.0}
+          out = filter_above(orig, 5.0)
+          assert orig == {"a": 1.0, "b": 9.0} and out == {"b": 9.0}
+        msg: Does not mutate original dictionary
+      - uses: [def, dict-comprehension]
+        forbid: [for, while]
+        msg: Uses a dictionary comprehension and no loops
+    hints:
+      - 'Iterate over `readings.items()` inside `{k: v for k, v in ... if v >= threshold}`.'
+    solution: |
+      def filter_above(readings: dict[str, float], threshold: float) -> dict[str, float]:
+          return {k: v for k, v in readings.items() if v >= threshold}
+  - id: u8-ex09
+    kind: drill
+    difficulty: 2
+    title: Invert a dictionary
+    concepts: [dict-comprehension, items]
+    prompt: |
+      Write a function `invert_map(mapping: dict[str, str]) -> dict[str, str]` that returns a new dictionary where each value becomes a key and its original key becomes the value (assume values are unique). Use a **dictionary comprehension** and no loops outside it.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(invert_map({"N": "north", "S": "south"}))` | `{'north': 'N', 'south': 'S'}` |
+    starter: |
+      def invert_map(mapping: dict[str, str]) -> dict[str, str]:
+          pass
+    tests:
+      - expr: 'invert_map({"N": "north", "S": "south"})'
+        expect: "{'north': 'N', 'south': 'S'}"
+      - expr: invert_map({})
+        expect: "{}"
+      - expr: 'invert_map({"k": "v"})'
+        expect: "{'v': 'k'}"
+      - uses: [def, dict-comprehension]
+        forbid: [for, while]
+        msg: Uses a dictionary comprehension and no loops
+    hints:
+      - 'Swap `k` and `v` in the key-value expression: `{v: k for k, v in mapping.items()}`.'
+    solution: |
+      def invert_map(mapping: dict[str, str]) -> dict[str, str]:
+          return {v: k for k, v in mapping.items()}
+  - id: u8-ex10
+    kind: drill
+    difficulty: 2
+    title: Comparing two sensor lists (set algebra)
+    concepts: [set, intersection, union, difference, sorted]
+    prompt: |
+      Write a function `compare_sensors(a: list[str], b: list[str]) -> tuple[list[str], list[str], list[str]]` that converts both lists to sets and returns a 3-tuple of **sorted** lists:
+      1. sensors present in **both** `a` and `b`,
+      2. sensors present in **at least one** of `a` or `b`,
+      3. sensors present **only in `a`** (not in `b`).
+
+      | Test | Result |
+      | --- | --- |
+      | `print(compare_sensors(["imu", "gps", "imu"], ["gps", "lidar"]))` | `(['gps'], ['gps', 'imu', 'lidar'], ['imu'])` |
+    starter: |
+      def compare_sensors(a: list[str], b: list[str]) -> tuple[list[str], list[str], list[str]]:
+          pass
+    tests:
+      - expr: compare_sensors(["imu", "gps", "imu"], ["gps", "lidar"])
+        expect: "(['gps'], ['gps', 'imu', 'lidar'], ['imu'])"
+      - expr: compare_sensors(["a", "b"], ["c"])
+        expect: "([], ['a', 'b', 'c'], ['a', 'b'])"
+      - expr: compare_sensors([], ["x", "x"])
+        expect: "([], ['x'], [])"
+      - expr: compare_sensors(["cam"], ["cam"])
+        expect: "(['cam'], ['cam'], [])"
+      - uses: [def, "call:set", "call:sorted"]
+        msg: Uses set() and sorted()
+    hints:
+      - 'Convert first: `sa, sb = set(a), set(b)`.'
+      - 'Return `(sorted(sa & sb), sorted(sa | sb), sorted(sa - sb))`.'
+    solution: |
+      def compare_sensors(a: list[str], b: list[str]) -> tuple[list[str], list[str], list[str]]:
+          sa = set(a)
+          sb = set(b)
+          return (sorted(sa & sb), sorted(sa | sb), sorted(sa - sb))
+  - id: u8-ex11
+    kind: drill
+    difficulty: 2
+    title: Exclusive elements (symmetric difference)
+    concepts: [set, symmetric-difference, sorted]
+    prompt: |
+      Write a function `exclusive_ids(a: set[int], b: set[int]) -> list[int]` that returns a sorted list of IDs that belong to **exactly one** of `a` or `b` (not both).
+
+      | Test | Result |
+      | --- | --- |
+      | `print(exclusive_ids({1, 2, 3}, {2, 3, 4}))` | `[1, 4]` |
+    starter: |
+      def exclusive_ids(a: set[int], b: set[int]) -> list[int]:
+          pass
+    tests:
+      - expr: exclusive_ids({1, 2, 3}, {2, 3, 4})
+        expect: "[1, 4]"
+      - expr: exclusive_ids({5, 6}, {5, 6})
+        expect: "[]"
+      - expr: exclusive_ids(set(), {3, 1})
+        expect: "[1, 3]"
+      - expr: exclusive_ids({10, 20}, {30})
+        expect: "[10, 20, 30]"
+      - uses: [def, return]
+        msg: Defines exclusive_ids with return
+    hints:
+      - 'Symmetric difference is `a ^ b` (or `a.symmetric_difference(b)`).'
+      - 'Return `sorted(a ^ b)`.'
+    solution: |
+      def exclusive_ids(a: set[int], b: set[int]) -> list[int]:
+          return sorted(a ^ b)
+  - id: u8-ex12
+    kind: drill
+    difficulty: 2
+    title: Permission check with subset and frozenset
+    concepts: [set, frozenset, subset, isdisjoint]
+    prompt: |
+      Write two functions:
+      1. `is_permitted(requested: set[str], allowed: frozenset[str]) -> bool` — returns `True` if every item in `requested` is in `allowed` (subset check).
+      2. `has_conflict(requested: set[str], blocked: frozenset[str]) -> bool` — returns `True` if `requested` shares at least one item with `blocked`.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(is_permitted({"read"}, frozenset({"read", "log"})))`<br>`print(has_conflict({"move", "stop"}, frozenset({"stop"})))` | `True`<br>`True` |
+    starter: |
+      def is_permitted(requested: set[str], allowed: frozenset[str]) -> bool:
+          pass
+
+      def has_conflict(requested: set[str], blocked: frozenset[str]) -> bool:
+          pass
+    tests:
+      - expr: is_permitted({"read"}, frozenset({"read", "log"}))
+        expect: "True"
+      - expr: is_permitted(set(), frozenset({"read"}))
+        expect: "True"
+        msg: Empty set is a subset of any set
+      - expr: is_permitted({"read", "write"}, frozenset({"read", "log"}))
+        expect: "False"
+      - expr: has_conflict({"move", "stop"}, frozenset({"stop"}))
+        expect: "True"
+      - expr: has_conflict({"move"}, frozenset({"stop"}))
+        expect: "False"
+      - uses: [def, return]
+        msg: Implements both checks
+    hints:
+      - 'Subset check: `requested <= allowed` (or `requested.issubset(allowed)`).'
+      - 'Conflict check: `not requested.isdisjoint(blocked)` (or `bool(requested & blocked)`).'
+    solution: |
+      def is_permitted(requested: set[str], allowed: frozenset[str]) -> bool:
+          return requested <= allowed
+
+      def has_conflict(requested: set[str], blocked: frozenset[str]) -> bool:
+          return not requested.isdisjoint(blocked)
+  - id: u8-ex13
+    kind: drill
+    difficulty: 2
+    title: Prune banned tags in place
+    concepts: [set, discard, mutator, in-place]
+    prompt: |
+      Write a procedure `prune_tags(tags: set[str], banned: list[str]) -> None` that removes every tag listed in `banned` from `tags` **in place**, ignoring any banned tag that is not present in `tags` (never raising `KeyError`), and returns `None`.
+
+      | Test | Result |
+      | --- | --- |
+      | `s = {"ok", "debug", "beta"}`<br>`prune_tags(s, ["debug", "old"])`<br>`print(sorted(s))` | `['beta', 'ok']` |
+    starter: |
+      def prune_tags(tags: set[str], banned: list[str]) -> None:
+          pass
+    tests:
+      - assert: |
+          s = {"ok", "debug", "beta"}
+          ref = s
+          res = prune_tags(s, ["debug", "old"])
+          assert res is None
+          assert s is ref, "Modify tags in place"
+          assert s == {"ok", "beta"}
+        msg: Removes present banned tags and ignores absent ones in place
+      - assert: |
+          s = {"a", "b"}
+          prune_tags(s, ["a", "b"])
+          assert s == set()
+        msg: Can empty the set
+      - assert: |
+          s = set()
+          prune_tags(s, ["x"])
+          assert s == set()
+        msg: Works on an empty set
+      - uses: [def]
+        msg: Defines prune_tags
+    hints:
+      - 'Either call `tags.difference_update(banned)` or loop `for item in banned: tags.discard(item)`.'
+    solution: |
+      def prune_tags(tags: set[str], banned: list[str]) -> None:
+          tags.difference_update(banned)
+  - id: u8-ex14
+    kind: drill
+    difficulty: 3
+    title: Distinct word lengths (set comprehension)
+    concepts: [set-comprehension, len]
+    prompt: |
+      Write a function `word_lengths(words: list[str]) -> set[int]` that returns the set of lengths of all **non-empty** strings in `words`. Use a **set comprehension** and no `for`/`while` loops outside it.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(sorted(word_lengths(["ai", "bot", "", "rover", "arm"])))` | `[2, 3, 5]` |
+    starter: |
+      def word_lengths(words: list[str]) -> set[int]:
+          pass
+    tests:
+      - expr: word_lengths(["ai", "bot", "", "rover", "arm"])
+        expect: "{2, 3, 5}"
+      - expr: word_lengths(["", ""])
+        expect: "set()"
+      - expr: word_lengths([])
+        expect: "set()"
+      - expr: word_lengths(["sensor"])
+        expect: "{6}"
+      - uses: [def, set-comprehension]
+        forbid: [for, while]
+        msg: Uses a set comprehension and no loops
+    hints:
+      - '`return {len(w) for w in words if w}` builds a set comprehension skipping empty strings.'
+    solution: |
+      def word_lengths(words: list[str]) -> set[int]:
+          return {len(w) for w in words if w}
+  - id: u8-ex15
+    kind: drill
+    difficulty: 3
+    title: Build a nested rover registry (exam-style)
+    concepts: [dict, nested-dict, zip, int, f-string]
+    prompt: |
+      Write a function `build_fleet(rows: list[list[str]], fields: list[str]) -> dict[str, dict[str, object]]` that converts tabular rover records into a nested dictionary keyed by each rover's `"id"` field:
+
+      - Each inner dictionary maps each name in `fields` to the matching value in that row.
+      - Convert the `"battery"` field to an `int`.
+      - Store the `"mass_kg"` field as a string with `" kg"` appended (e.g. `"14"` → `"14 kg"`).
+
+      | Test | Result |
+      | --- | --- |
+      | `fields = ["id", "role", "battery", "mass_kg"]`<br>`rows = [["R1", "scout", "85", "14"], ["R2", "cargo", "60", "32"]]`<br>`fleet = build_fleet(rows, fields)`<br>`print(fleet["R1"]["role"], fleet["R1"]["battery"] + 5, fleet["R2"]["mass_kg"])` | `scout 90 32 kg` |
+    starter: |
+      def build_fleet(rows: list[list[str]], fields: list[str]) -> dict[str, dict[str, object]]:
+          pass
+    tests:
+      - assert: |
+          fields = ["id", "role", "battery", "mass_kg"]
+          rows = [["R1", "scout", "85", "14"], ["R2", "cargo", "60", "32"]]
+          fleet = build_fleet(rows, fields)
+          assert fleet["R1"] == {"id": "R1", "role": "scout", "battery": 85, "mass_kg": "14 kg"}
+          assert fleet["R2"] == {"id": "R2", "role": "cargo", "battery": 60, "mass_kg": "32 kg"}
+          assert isinstance(fleet["R1"]["battery"], int)
+        msg: Builds nested dict with converted battery and formatted mass_kg
+      - assert: |
+          fields = ["role", "id", "mass_kg", "battery"]
+          rows = [["mapper", "M9", "8", "100"]]
+          fleet = build_fleet(rows, fields)
+          assert fleet == {"M9": {"role": "mapper", "id": "M9", "mass_kg": "8 kg", "battery": 100}}
+        msg: Works regardless of field column order
+      - expr: build_fleet([], ["id", "battery", "mass_kg"])
+        expect: "{}"
+      - uses: [def, return]
+        msg: Defines build_fleet with return
+    hints:
+      - 'For each `row`, start with `entry = dict(zip(fields, row))` (or a loop over `zip(fields, row)`).'
+      - 'Convert `entry["battery"] = int(entry["battery"])` and `entry["mass_kg"] = f"{entry[\"mass_kg\"]} kg"`, then store `fleet[entry["id"]] = entry`.'
+    solution: |
+      def build_fleet(rows: list[list[str]], fields: list[str]) -> dict[str, dict[str, object]]:
+          fleet: dict[str, dict[str, object]] = {}
+          for row in rows:
+              entry: dict[str, object] = dict(zip(fields, row))
+              entry["battery"] = int(str(entry["battery"]))
+              entry["mass_kg"] = f"{entry['mass_kg']} kg"
+              fleet[str(entry["id"])] = entry
+          return fleet
+  - id: u8-ex16
+    kind: predict-output
+    difficulty: 1
+    title: Overwrites, setdefault, and merge
+    concepts: [dict, setdefault, get, merge]
+    prompt: |
+      What does this program print?
+    starter: ""
+    tests: []
+    hints:
+      - 'In a literal with duplicate keys, the later value wins; `setdefault` only inserts if the key is missing.'
+      - 'In `a | b`, keys from `b` override keys from `a`.'
+    solution: |
+      d = {"x": 1, "y": 2, "x": 9}
+      r1 = d.setdefault("y", 99)
+      r2 = d.setdefault("z", 5)
+      print(r1, r2)
+      print(d | {"z": 0, "w": 4})
+  - id: u8-ex17
+    kind: predict-output
+    difficulty: 2
+    title: Shallow copy of a dictionary
+    concepts: [dict, copy, aliasing, mutability]
+    prompt: |
+      What does this program print?
+    starter: ""
+    tests: []
+    hints:
+      - '`copy()` makes a new outer dictionary, so adding key `"b"` to `cloned` does not add `"b"` to `orig`.'
+      - 'Both dictionaries still point to the **same** inner list under key `"a"`.'
+    solution: |
+      orig = {"a": [1, 2]}
+      cloned = orig.copy()
+      cloned["b"] = [3]
+      cloned["a"].append(9)
+      print(orig)
+      print(cloned)
+  - id: u8-ex18
+    kind: predict-output
+    difficulty: 3
+    title: Set algebra and frozenset rebinding
+    concepts: [set, frozenset, subset, symmetric-difference]
+    prompt: |
+      What does this program print?
+    starter: ""
+    tests: []
+    hints:
+      - '`s < t` is **proper** subset (`False` when equal); `s <= t` allows equality.'
+      - '`frozenset` is immutable: `b |= {3}` creates a new `frozenset` and rebinds only `b`, leaving `a` unchanged.'
+    solution: |
+      p = {1, 2, 3}
+      q = {3, 4}
+      print(sorted(p & q), sorted(p ^ q))
+      print(p <= {1, 2, 3}, p < {1, 2, 3})
+      a = frozenset({1, 2})
+      b = a
+      b |= {3}
+      print(sorted(a), sorted(b))
+  - id: u8-ex19
+    kind: quiz
+    difficulty: 1
+    title: Dictionary and set essentials
+    concepts: [dict, set, frozenset, hashable, insertion-order]
+    prompt: |
+      Answer the questions about `dict`, `set`, and `frozenset`.
+    parts:
+      - blank: The type of `{}` is …
+        options: [dict, set, frozenset, tuple]
+        answer: [dict]
+      - blank: To create an empty mutable set, write …
+        options: ["set()", "{}", "[]", "frozenset()"]
+        answer: ["set()"]
+      - choice: Which of these objects can be used as a `dict` key or `set` element? (Select all that apply.)
+        multi: true
+        options:
+          - "`42` (`int`)"
+          - "`\"lidar\"` (`str`)"
+          - "`[1, 2]` (`list`)"
+          - "`(1, 2)` (`tuple` of `int`s)"
+          - "`frozenset({1, 2})`"
+          - "`{\"a\": 1}` (`dict`)"
+        answer: [0, 1, 3, 4]
+      - blank: Removing a missing element from a `set` raises `KeyError` with `.remove(x)`, whereas … does nothing silently.
+        options: [".discard(x)", ".pop()", ".clear()", "del s[x]"]
+        answer: [".discard(x)"]
+    explain: |
+      `{}` is always an empty `dict`; an empty set is `set()`. Keys and set elements must be hashable (immutable): `int`, `str`, tuples of immutables, and `frozenset` work, whereas mutable `list`, `dict`, and `set` raise `TypeError: unhashable type`.
+    hints:
+      - 'Ask whether each object is mutable or immutable.'
+    starter: ""
+    tests: []
+  - id: u8-ex20
+    kind: quiz
+    difficulty: 2
+    title: Iteration, namespaces, and set operators
+    concepts: [dict, set, globals, locals, vars, RuntimeError, TypeError]
+    prompt: |
+      Answer the questions about dictionary/set behavior and Python system dictionaries.
+    parts:
+      - choice: Select all statements that are true.
+        multi: true
+        options:
+          - "Since Python 3.7, iterating over a `dict` follows insertion order."
+          - "Iterating over a `set` is guaranteed to follow insertion order."
+          - "Deleting keys from a `dict` inside `for k in d:` raises `RuntimeError`."
+          - "`{1, 2} | [3]` works just like `{1, 2}.union([3])`."
+          - "`vars(obj)` returns the object's attribute dictionary `obj.__dict__`."
+        answer: [0, 2, 4]
+      - blank: Inside a function, the built-in that returns a dictionary of the current function's parameters and local variables is …
+        options: ["locals()", "globals()", "dict()", "items()"]
+        answer: ["locals()"]
+      - blank: 'In `{"a": 1, "b": 2} | {"b": 9, "c": 3}`, the value stored for `"b"` is …'
+        options: ["9", "2", "11", "KeyError"]
+        answer: ["9"]
+    explain: |
+      `dict` preserves insertion order, while `set` iteration order is undefined. Set operators (`|`, `&`, `-`, `^`) require sets on both sides (`{1, 2} | [3]` raises `TypeError`), while methods like `.union([3])` accept any iterable.
+    hints:
+      - 'Distinguish `dict` vs `set` ordering, and operator `|` vs method `.union()`.'
+    starter: ""
+    tests: []
+  - id: u8-ex21
+    kind: quiz
+    difficulty: 2
+    title: Console output with dicts and sets
+    concepts: [dict, set, pop, get, KeyError, items]
+    prompt: |
+      Type the console output of each statement, run after this code. If a statement raises an exception, type the last line of the traceback.
+    show: |
+      inv = {"bolt": 12, "nut": 8, "gear": 4}
+      a = {2, 4, 6}
+      b = {4, 6, 8}
+    parts:
+      - output: print(inv.get("pin", 0), len(inv))
+      - output: print(inv.pop("nut"), list(inv.keys()))
+      - output: print(sorted(a - b), sorted(a & b))
+      - output: print(inv["pin"])
+    explain: |
+      `inv.get("pin", 0)` returns `0` without adding `"pin"`. `inv.pop("nut")` removes `"nut"` and returns `8`, leaving `['bolt', 'gear']` in insertion order. `inv["pin"]` raises `KeyError: 'pin'`.
+    hints:
+      - 'Notice that the output statements run independently against the `show` setup.'
+    starter: ""
+    tests: []
+  - id: u8-ex22
+    kind: fix-the-bug
+    difficulty: 1
+    title: Empty braces are not a set
+    concepts: [set, dict, AttributeError]
+    prompt: |
+      `collect_unique(words: list[str]) -> list[str]` should collect all unique lowercase words into a `set` and return them sorted. The starter crashes with `AttributeError`. Fix it.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(collect_unique(["Go", "go", "Stop"]))` | `['go', 'stop']` |
+    starter: |
+      def collect_unique(words: list[str]) -> list[str]:
+          seen = {}
+          for w in words:
+              seen.add(w.lower())
+          return sorted(seen)
+    tests:
+      - expr: collect_unique(["Go", "go", "Stop"])
+        expect: "['go', 'stop']"
+      - expr: collect_unique([])
+        expect: "[]"
+      - expr: collect_unique(["A", "b", "a"])
+        expect: "['a', 'b']"
+      - uses: [def, "call:set"]
+        msg: Initializes an empty set with set()
+    hints:
+      - '`{}` creates an empty `dict`, which has no `.add()` method.'
+      - 'Change `seen = {}` to `seen = set()`.'
+    solution: |
+      def collect_unique(words: list[str]) -> list[str]:
+          seen: set[str] = set()
+          for w in words:
+              seen.add(w.lower())
+          return sorted(seen)
+  - id: u8-ex23
+    kind: fix-the-bug
+    difficulty: 2
+    title: Deleting while iterating
+    concepts: [dict, iteration, RuntimeError, del]
+    prompt: |
+      `drop_zeros(counts: dict[str, int]) -> None` should delete every key whose value is `0` from `counts` **in place**. Running the starter raises `RuntimeError: dictionary changed size during iteration`. Fix it.
+
+      | Test | Result |
+      | --- | --- |
+      | `d = {"a": 2, "b": 0, "c": 5, "d": 0}`<br>`drop_zeros(d)`<br>`print(d)` | `{'a': 2, 'c': 5}` |
+    starter: |
+      def drop_zeros(counts: dict[str, int]) -> None:
+          for k in counts:
+              if counts[k] == 0:
+                  del counts[k]
+    tests:
+      - assert: |
+          d = {"a": 2, "b": 0, "c": 5, "d": 0}
+          ref = d
+          assert drop_zeros(d) is None
+          assert d is ref and d == {"a": 2, "c": 5}
+        msg: Deletes zero entries in place without RuntimeError
+      - assert: |
+          d = {"x": 0}
+          drop_zeros(d)
+          assert d == {}
+        msg: Handles removing every entry
+      - assert: |
+          d = {"x": 1, "y": -2}
+          drop_zeros(d)
+          assert d == {"x": 1, "y": -2}
+        msg: Leaves non-zero entries untouched
+      - uses: [def]
+        msg: Defines drop_zeros
+    hints:
+      - 'Iterate over a snapshot of the keys instead of the live dictionary: `for k in list(counts):`.'
+    solution: |
+      def drop_zeros(counts: dict[str, int]) -> None:
+          for k in list(counts):
+              if counts[k] == 0:
+                  del counts[k]
+  - id: u8-ex24
+    kind: fix-the-bug
+    difficulty: 2
+    title: KeyError in a counter
+    concepts: [dict, KeyError, get, counting]
+    prompt: |
+      `tally(items: list[str]) -> dict[str, int]` should return a dictionary counting how many times each string appears in `items`. The starter crashes with `KeyError` on the first item. Fix it.
+
+      | Test | Result |
+      | --- | --- |
+      | `print(tally(["up", "down", "up"]))` | `{'up': 2, 'down': 1}` |
+    starter: |
+      def tally(items: list[str]) -> dict[str, int]:
+          counts = {}
+          for item in items:
+              counts[item] += 1
+          return counts
+    tests:
+      - expr: tally(["up", "down", "up"])
+        expect: "{'up': 2, 'down': 1}"
+      - expr: tally([])
+        expect: "{}"
+      - expr: tally(["ok"])
+        expect: "{'ok': 1}"
+      - uses: [def, return]
+        msg: Defines tally with return
+    hints:
+      - '`counts[item] += 1` reads `counts[item]` before writing, raising `KeyError` when `item` is new.'
+      - 'Use `counts[item] = counts.get(item, 0) + 1` (or `if item in counts: ... else: counts[item] = 1`).'
+    solution: |
+      def tally(items: list[str]) -> dict[str, int]:
+          counts: dict[str, int] = {}
+          for item in items:
+              counts[item] = counts.get(item, 0) + 1
+          return counts
+  - id: u8-ex25
+    kind: mini-project
+    difficulty: 3
+    title: Sensor log aggregator
+    concepts: [dict, set, setdefault, dict-comprehension, try, float]
+    prompt: |
+      Build a three-function sensor log analyzer:
+
+      1. `aggregate_log(lines: list[str]) -> dict[str, list[float]]` — each valid line has the form `"<sensor>: <number>"` (case-insensitive sensor name, stripped and stored in **lowercase**). Skip any line without `":"`, with an empty sensor name, or whose value cannot be converted with `float()`. Group readings in a list per sensor in order of appearance.
+      2. `sensor_stats(data: dict[str, list[float]]) -> dict[str, tuple[int, float, float]]` — returns `{sensor: (count, round(mean, 2), max_value)}` for every sensor in `data` that has at least one reading.
+      3. `active_sensors(data: dict[str, list[float]], min_readings: int = 1) -> set[str]` — returns the set of sensor names with at least `min_readings` readings.
+
+      | Test | Result |
+      | --- | --- |
+      | `log = ["Lidar: 4.5", "imu: bad", "lidar: 5.5", "GPS: 12"]`<br>`agg = aggregate_log(log)`<br>`print(agg)`<br>`print(sensor_stats(agg))`<br>`print(sorted(active_sensors(agg, 2)))` | `{'lidar': [4.5, 5.5], 'gps': [12.0]}`<br>`{'lidar': (2, 5.0, 5.5), 'gps': (1, 12.0, 12.0)}`<br>`['lidar']` |
+    starter: |
+      def aggregate_log(lines: list[str]) -> dict[str, list[float]]:
+          pass
+
+      def sensor_stats(data: dict[str, list[float]]) -> dict[str, tuple[int, float, float]]:
+          pass
+
+      def active_sensors(data: dict[str, list[float]], min_readings: int = 1) -> set[str]:
+          pass
+    tests:
+      - expr: 'aggregate_log(["Lidar: 4.5", "imu: bad", "lidar: 5.5", "GPS: 12", "broken", ": 3.0"])'
+        expect: "{'lidar': [4.5, 5.5], 'gps': [12.0]}"
+        msg: Parses valid lines, normalizes names, skips malformed lines
+      - expr: aggregate_log([])
+        expect: "{}"
+      - expr: 'sensor_stats({"lidar": [4.5, 5.5], "gps": [12.0], "empty": []})'
+        expect: "{'lidar': (2, 5.0, 5.5), 'gps': (1, 12.0, 12.0)}"
+        msg: Computes (count, mean, max) and skips empty lists
+      - expr: 'active_sensors({"lidar": [1.0, 2.0], "gps": [3.0], "imu": []}, 2)'
+        expect: "{'lidar'}"
+      - expr: 'active_sensors({"lidar": [1.0, 2.0], "gps": [3.0], "imu": []})'
+        expect: "{'lidar', 'gps'}"
+      - assert: |
+          log = ["Temp: 20.0", "TEMP: 21.5", "temp: 22.0", "volt: err", "Volt: 11.8"]
+          agg = aggregate_log(log)
+          stats = sensor_stats(agg)
+          assert stats["temp"] == (3, 21.17, 22.0)
+          assert stats["volt"] == (1, 11.8, 11.8)
+          assert active_sensors(agg, 2) == {"temp"}
+        msg: End-to-end log aggregation pipeline
+      - uses: [def, return, try]
+        msg: Uses functions, return, and try/except
+    hints:
+      - 'In `aggregate_log`, check `if ":" not in line: continue`, split once with `name, raw = line.split(":", 1)`, normalize `name = name.strip().lower()`, and parse `float(raw.strip())` in `try`/`except ValueError`.'
+      - 'Use `data.setdefault(name, []).append(val)` to group values.'
+      - 'A dict comprehension works neatly for `sensor_stats`, and a set comprehension for `active_sensors`.'
+    solution: |
+      def aggregate_log(lines: list[str]) -> dict[str, list[float]]:
+          data: dict[str, list[float]] = {}
+          for line in lines:
+              if ":" not in line:
+                  continue
+              name_part, val_part = line.split(":", 1)
+              name = name_part.strip().lower()
+              if not name:
+                  continue
+              try:
+                  val = float(val_part.strip())
+              except ValueError:
+                  continue
+              data.setdefault(name, []).append(val)
+          return data
+
+      def sensor_stats(data: dict[str, list[float]]) -> dict[str, tuple[int, float, float]]:
+          return {
+              name: (len(vals), round(sum(vals) / len(vals), 2), max(vals))
+              for name, vals in data.items()
+              if vals
+          }
+
+      def active_sensors(data: dict[str, list[float]], min_readings: int = 1) -> set[str]:
+          return {name for name, vals in data.items() if len(vals) >= min_readings}
+  - id: u8-ex26
+    kind: mini-project
+    difficulty: 3
+    title: Command frequency and vocabulary analyzer
+    concepts: [dict, set, frozenset, sorted, lambda, counting]
+    prompt: |
+      Build a three-function analyzer for robot command scripts:
+
+      1. `count_commands(script: str) -> dict[str, int]` — splits `script` on whitespace, converts each command to **UPPERCASE**, and counts occurrences in a dictionary.
+      2. `top_commands(counts: dict[str, int], k: int = 3) -> list[tuple[str, int]]` — returns up to `k` `(command, count)` pairs sorted by **count descending**, breaking ties **alphabetically ascending** by command name.
+      3. `unknown_commands(counts: dict[str, int], valid: frozenset[str]) -> list[str]` — returns a **sorted** list of commands in `counts` that are not in `valid`.
+
+      | Test | Result |
+      | --- | --- |
+      | `c = count_commands("move left move scan jump left")`<br>`print(top_commands(c, 2))`<br>`print(unknown_commands(c, frozenset({"MOVE", "LEFT", "SCAN"})))` | `[('LEFT', 2), ('MOVE', 2)]`<br>`['JUMP']` |
+    starter: |
+      def count_commands(script: str) -> dict[str, int]:
+          pass
+
+      def top_commands(counts: dict[str, int], k: int = 3) -> list[tuple[str, int]]:
+          pass
+
+      def unknown_commands(counts: dict[str, int], valid: frozenset[str]) -> list[str]:
+          pass
+    tests:
+      - expr: count_commands("move left move scan jump left")
+        expect: "{'MOVE': 2, 'LEFT': 2, 'SCAN': 1, 'JUMP': 1}"
+      - expr: count_commands("   ")
+        expect: "{}"
+      - expr: 'top_commands({"MOVE": 2, "LEFT": 2, "SCAN": 1, "JUMP": 1}, 2)'
+        expect: "[('LEFT', 2), ('MOVE', 2)]"
+        msg: Breaks ties alphabetically ascending
+      - expr: 'top_commands({"STOP": 5, "GO": 1}, 10)'
+        expect: "[('STOP', 5), ('GO', 1)]"
+        msg: Handles k larger than dict size
+      - expr: top_commands({}, 3)
+        expect: "[]"
+      - expr: 'unknown_commands({"MOVE": 2, "JUMP": 1, "FLY": 3}, frozenset({"MOVE", "STOP"}))'
+        expect: "['FLY', 'JUMP']"
+      - expr: 'unknown_commands({"MOVE": 1}, frozenset({"MOVE"}))'
+        expect: "[]"
+      - assert: |
+          c = count_commands("go stop go halt go wait")
+          assert top_commands(c) == [("GO", 3), ("HALT", 1), ("STOP", 1)]
+          assert unknown_commands(c, frozenset({"GO", "STOP"})) == ["HALT", "WAIT"]
+        msg: End-to-end script analysis
+      - uses: [def, return, "call:sorted"]
+        msg: Uses functions, return, and sorted()
+    hints:
+      - 'In `count_commands`, `for token in script.upper().split(): counts[token] = counts.get(token, 0) + 1`.'
+      - 'In `top_commands`, sort `counts.items()` with `key=lambda pair: (-pair[1], pair[0])` and slice `[:k]`.'
+      - 'In `unknown_commands`, `sorted(set(counts) - valid)` finds and sorts all unknown keys cleanly.'
+    solution: |
+      def count_commands(script: str) -> dict[str, int]:
+          counts: dict[str, int] = {}
+          for token in script.upper().split():
+              counts[token] = counts.get(token, 0) + 1
+          return counts
+
+      def top_commands(counts: dict[str, int], k: int = 3) -> list[tuple[str, int]]:
+          ordered = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
+          return ordered[:k]
+
+      def unknown_commands(counts: dict[str, int], valid: frozenset[str]) -> list[str]:
+          return sorted(set(counts) - valid)
