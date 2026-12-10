@@ -402,16 +402,24 @@ export const t13: Twin = {
 
 // ---------------------------------------------------------------- 14 Conic Pendulum
 
-const conicFig = () => {
+const conicFig = (p: P) => {
+  const angle = rad(p.th);
+  const x = 160;
+  const y = 24;
+  const radius = 120 * Math.sin(angle);
+  const level = y + 120 * Math.cos(angle);
+  const bob = x - radius;
   const body =
-    hatch(110, 20, 210, 20, -1) +
-    line(160, 20, 110, 130, "fig-ink") +
-    line(160, 20, 160, 130, "fig-grid", true) +
-    path("M60 130 A100 18 0 1 0 260 130 A100 18 0 1 0 60 130", "fig-grid", true) +
-    circle(110, 130, 9, "fig-fill-ink") +
-    text(127, 72, sym("l"), "end", "fig-label") +
-    text(166, 52, "θ", "start", "fig-label") +
-    text(135, 146, sym("r"), "middle", "fig-label");
+    hatch(110, y, 210, y, -1) +
+    line(x, y, bob, level, "fig-ink") +
+    line(x, y, x, level, "fig-grid", true) +
+    path(`M${bob} ${level} a${radius} 14 0 1 0 ${2 * radius} 0 a${radius} 14 0 1 0 ${-2 * radius} 0`, "fig-grid", true) +
+    line(bob, level, x, level, "fig-axis-line", true) +
+    circle(bob, level, 8, "fig-fill-ink") +
+    text((x + bob) / 2 - 7, (y + level) / 2, sym("l"), "end", "fig-label") +
+    path(`M${x} ${y + 27} A27 27 0 0 1 ${x - 27 * Math.sin(angle)} ${y + 27 * Math.cos(angle)}`, "fig-axis-line") +
+    text(x + 7, y + 31, `θ = ${f(p.th)}°`, "start", "fig-small") +
+    text((x + bob) / 2, level - 5, sym("r"), "middle", "fig-label");
   return svgFig(300, 170, body, "Conic pendulum: a ball on a rope of length l moves on a horizontal circle of radius r; the rope makes the angle θ with the vertical.");
 };
 
