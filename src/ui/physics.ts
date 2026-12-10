@@ -599,10 +599,10 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
       if (!bar) return;
       const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
       if (kb > 0) {
-        bar.style.setProperty("--kb", `${kb}px`);
+        page.style.setProperty("--kb", `${kb}px`);
         bar.dataset.kb = "";
       } else if ("kb" in bar.dataset) {
-        bar.style.removeProperty("--kb");
+        page.style.removeProperty("--kb");
         delete bar.dataset.kb;
       }
     };

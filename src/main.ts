@@ -264,6 +264,14 @@ function route(silent = false) {
     return;
   }
 
+  if (path !== "/") {
+    mountPage(path, h("div", { class: "unit-page" },
+      h("h1", { tabindex: "-1" }, "Page not found"),
+      h("p", null, h("a", { class: "btn", href: "#/" }, "Back to home")),
+    ), silent);
+    return;
+  }
+
   mountPage(path, homePage(cleanups, prefetchRoute), silent);
 }
 

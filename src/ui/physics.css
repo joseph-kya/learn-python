@@ -173,11 +173,10 @@
 .tw-part.kind-forces .option,
 .tw-part.kind-choice .option {
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 150ms ease, box-shadow 150ms ease, transform 120ms var(--ease-out);
+  transition: background-color 150ms ease, transform 120ms var(--ease-out);
 }
 .tw-part.kind-forces .option:active,
 .tw-part.kind-choice .option:active {
-  background: var(--raised);
   transform: scale(0.99);
 }
 .tw-part.kind-choice .option:has(input:checked) {
@@ -196,6 +195,7 @@
   .tw-part.kind-forces .option:active,
   .tw-part.kind-choice .option:active {
     transform: none;
+    transition: none;
   }
 }
 .tw-preview {
@@ -306,6 +306,7 @@
   max-width: 360px;
   height: auto;
   overflow: visible;
+  margin-inline: auto;
 }
 .tw-model .fig-svg + .fig-svg {
   margin-top: var(--s3);
@@ -488,7 +489,7 @@
     display: inline;
   }
   .tw-page {
-    padding-bottom: calc(72px + var(--s4) + env(safe-area-inset-bottom));
+    padding-bottom: calc(72px + var(--s4) + env(safe-area-inset-bottom) + var(--kb, 0px));
   }
   html:has(> body[data-page="p-twin"]) {
     scroll-padding-bottom: calc(72px + var(--s4) + env(safe-area-inset-bottom));

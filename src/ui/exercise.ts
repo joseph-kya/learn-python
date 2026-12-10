@@ -459,10 +459,10 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
       raf = 0;
       const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
       if (kb > 0) {
-        toolbar.style.setProperty("--kb", `${kb}px`);
+        page.style.setProperty("--kb", `${kb}px`);
         toolbar.dataset.kb = "";
       } else if ("kb" in toolbar.dataset) {
-        toolbar.style.removeProperty("--kb");
+        page.style.removeProperty("--kb");
         delete toolbar.dataset.kb;
       }
     };

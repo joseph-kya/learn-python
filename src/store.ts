@@ -11,7 +11,7 @@ export type StoreMutation =
 const KEY = "learn-python:progress:v1";
 export const HINTS_AND_ATTEMPTS_FOR_SOLUTION = 3;
 
-export const DEFAULT_SETTINGS: Settings = { theme: "system", fontSize: 15, homeGradient: true };
+export const DEFAULT_SETTINGS: Settings = { theme: "system", fontSize: 15, homeGradient: false };
 
 function empty(): Progress {
   return { version: 1, exercises: {}, settings: { ...DEFAULT_SETTINGS }, settingsUpdatedAt: 0 };
