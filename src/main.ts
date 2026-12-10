@@ -267,7 +267,7 @@ function route(silent = false) {
   if (path !== "/") {
     mountPage(path, h("div", { class: "unit-page" },
       h("h1", { tabindex: "-1" }, "Page not found"),
-      h("p", null, h("a", { class: "btn", href: "#/" }, "Back to home")),
+      h("p", null, h("a", { class: "btn small", href: "#/" }, "Back to home")),
     ), silent);
     return;
   }

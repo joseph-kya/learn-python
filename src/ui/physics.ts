@@ -117,7 +117,7 @@ export function sheetById(id: string): Sheet | undefined {
 }
 
 export function sheetPage(sheet: Sheet | undefined): HTMLElement {
-  if (!sheet) return h("div", { class: "unit-page" }, h("h1", { tabindex: "-1" }, "Sheet not found"), h("p", null, h("a", { href: "#/p" }, "All sheets")));
+  if (!sheet) return h("div", { class: "unit-page" }, h("h1", { tabindex: "-1" }, "Sheet not found"), h("p", null, h("a", { class: "btn small", href: "#/p" }, "All sheets")));
   const c = ps.sheetCounts(sheetIds(sheet));
   const open = nextOpen(sheet);
   return h(
@@ -183,7 +183,7 @@ function partKey(i: number, j = 0) {
 
 export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
   const found = findTwin(id);
-  if (!found) return h("div", { class: "unit-page" }, h("h1", { tabindex: "-1" }, "Twin not found"), h("p", null, h("a", { href: "#/p" }, "All sheets")));
+  if (!found) return h("div", { class: "unit-page" }, h("h1", { tabindex: "-1" }, "Twin not found"), h("p", null, h("a", { class: "btn small", href: "#/p" }, "All sheets")));
   const { sheet, twin, index } = found;
   const prev = sheet.twins[index - 1];
   const next = sheet.twins[index + 1];
