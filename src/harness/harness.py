@@ -381,15 +381,22 @@ def _run_test(test, code, compiled=None):
         expr = test["expr"]
         expect = eval(test["expect"], {})
         res["expected"] = test["expect"]
+        out = CappedOutput()
+        old = sys.stdout
+        sys.stdout = out
         try:
             got = eval(compile(expr, "<check>", "eval"), ns)
         except NameError:
             res["detail"] = f"{expr.split('(')[0].split('[')[0]} is not defined after your program ran."
             return res
+        except Timeout:
+            raise
         except Exception as e:  # noqa: BLE001
             res["error"] = _error(e, code)
             res["detail"] = f"Evaluating {expr} raised {type(e).__name__}."
             return res
+        finally:
+            sys.stdout = old
         res["got"] = repr(got)
         if _same(got, expect):
             res["ok"] = True
