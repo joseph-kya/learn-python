@@ -102,9 +102,9 @@ export function checkForces(part: ForcesPart, input: string, p: P): PartResult {
   const want = new Set(forceAnswer(part, p));
   const extra = opts.filter((o) => got.has(o.id) && !want.has(o.id));
   const missing = opts.filter((o) => want.has(o.id) && !got.has(o.id));
-  if (!extra.length && !missing.length) return { verdict: "pass", message: `Right: these are all the forces on ${part.body}.` };
+  if (!extra.length && !missing.length) return { verdict: "pass", message: `Right. These are all the forces on ${part.body}.` };
   const msgs: string[] = [];
-  for (const o of extra.slice(0, 2)) msgs.push(o.extra ?? `“${o.label}” does not act on ${part.body}.`);
+  for (const o of extra.slice(0, 2)) msgs.push(o.extra ?? `“${o.label.replace(/_/g, "")}” does not act on ${part.body}.`);
   if (missing.length) {
     const m = missing[0].missing ?? `A force on ${part.body} is missing: go round everything that touches it, then add gravity.`;
     msgs.push(missing.length > 1 ? `${m} (${missing.length} forces are missing.)` : m);

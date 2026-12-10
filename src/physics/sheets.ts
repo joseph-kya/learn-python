@@ -8,12 +8,15 @@ import { set01b } from "./sets/set01b.ts";
 import { set01c } from "./sets/set01c.ts";
 import { set02a } from "./sets/set02a.ts";
 import { set02b } from "./sets/set02b.ts";
+import { set04a } from "./sets/set04a.ts";
+import { set04b } from "./sets/set04b.ts";
 import type { Label, P, Part, Sheet, Twin } from "./types.ts";
 
 export const SHEETS: Sheet[] = [
   { n: 0, id: "sheet0", title: "Vectors, SI, Centre of Mass", source: "Set 00 – Vectors, SI, Centre of Mass", twins: set00 },
   { n: 1, id: "sheet1", title: "Kinematics", source: "Set 01 – Kinematics", twins: [...set01a, ...set01b, ...set01c] },
   { n: 2, id: "sheet2", title: "Linear Dynamics", source: "Set 02 – Linear Dynamics", twins: [...set02a, ...set02b] },
+  { n: 4, id: "sheet4", title: "Work, Energy and Momentum", source: "Set 04 – Work, Energy and Momentum", note: "Moodle calls it sheet 3", twins: [...set04a, ...set04b] },
 ];
 
 export function findTwin(id: string): { sheet: Sheet; twin: Twin; index: number } | undefined {

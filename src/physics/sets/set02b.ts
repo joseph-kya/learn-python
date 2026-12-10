@@ -410,7 +410,7 @@ const conicFig = () => {
     path("M60 130 A100 18 0 1 0 260 130 A100 18 0 1 0 60 130", "fig-grid", true) +
     circle(110, 130, 9, "fig-fill-ink") +
     text(127, 72, sym("l"), "end", "fig-label") +
-    text(152, 48, "θ", "end", "fig-label") +
+    text(166, 52, "θ", "start", "fig-label") +
     text(135, 146, sym("r"), "middle", "fig-label");
   return svgFig(300, 170, body, "Conic pendulum: a ball on a rope of length l moves on a horizontal circle of radius r; the rope makes the angle θ with the vertical.");
 };
