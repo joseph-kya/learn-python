@@ -26,9 +26,16 @@ export function append(el: Node, children: Child[]) {
   }
 }
 
-/** An element from an SVG string (icons). */
+const svgCache = new Map<string, Element>();
+
+/** An element from an SVG string (icons), cloned from a cached template node. */
 export function svg(markup: string): Element {
-  const t = document.createElement("template");
-  t.innerHTML = markup.trim();
-  return t.content.firstElementChild!;
+  let cached = svgCache.get(markup);
+  if (!cached) {
+    const t = document.createElement("template");
+    t.innerHTML = markup.trim();
+    cached = t.content.firstElementChild!;
+    svgCache.set(markup, cached);
+  }
+  return cached.cloneNode(true) as Element;
 }

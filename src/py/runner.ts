@@ -119,8 +119,15 @@ class Runner {
   }
 }
 
+const payloadCache = new WeakMap<Exercise, string>();
+
 function payloadOf(e: Exercise): string {
-  return JSON.stringify({ kind: e.kind, tests: e.tests, solution: e.solution, stdin: e.stdin ?? "", parts: e.parts ?? [], show: e.show ?? "" });
+  let s = payloadCache.get(e);
+  if (!s) {
+    s = JSON.stringify({ kind: e.kind, tests: e.tests, solution: e.solution, stdin: e.stdin ?? "", parts: e.parts ?? [], show: e.show ?? "" });
+    payloadCache.set(e, s);
+  }
+  return s;
 }
 
 export const runner = new Runner();

@@ -1,6 +1,7 @@
-import { GROUPS, ordered, unitById } from "../content.ts";
+import type { EditorView } from "@codemirror/view";
+import { GROUPS, ordered } from "../content.ts";
 import { h, svg } from "../dom.ts";
-import { createEditor } from "../editor.ts";
+import { createEditor, staticCode } from "../editor.ts";
 import { icons } from "../icons.ts";
 import { md } from "../md.ts";
 import { runner } from "../py/runner.ts";
@@ -12,6 +13,8 @@ import { renderRun } from "./results.ts";
 function exampleBlock(ex: Example, i: number, cleanups: (() => void)[]): HTMLElement {
   const out = h("div", { "aria-live": "polite" });
   const frame = h("div", { class: "editor-frame" });
+  const initialDoc = ex.code.replace(/\n$/, "");
+  let view: EditorView | null = null;
   let busy = false;
   const btn = h("button", { class: "btn small", type: "button" }, svg(icons.play), "Run") as HTMLButtonElement;
   const run = async () => {
@@ -21,15 +24,28 @@ function exampleBlock(ex: Example, i: number, cleanups: (() => void)[]): HTMLEle
     }
     busy = true;
     btn.replaceChildren(svg(icons.stop), "Stop");
-    const res = await runner.run(view.state.doc.toString(), ex.stdin ?? "");
+    const code = view ? view.state.doc.toString() : initialDoc;
+    const res = await runner.run(code, ex.stdin ?? "");
     out.replaceChildren(renderRun(res));
     busy = false;
     btn.replaceChildren(svg(icons.play), "Run");
   };
   btn.addEventListener("click", run);
-  const view = createEditor({ doc: ex.code.replace(/\n$/, ""), parent: frame, label: `Example ${i + 1} code, editable`, onPrimary: run, onSecondary: run });
-  cleanups.push(() => view.destroy());
-  return h(
+
+  // Render a lightweight syntax-highlighted preview immediately; upgrade to live CodeMirror on
+  // first pointerdown or focus so unit navigation mounts zero EditorViews.
+  const preview = staticCode(initialDoc, frame, `Example ${i + 1} code, editable`, "python", true);
+  let destroyed = false;
+  const mountLive = (focusAfter = false) => {
+    if (view || destroyed) return;
+    preview.destroy();
+    view = createEditor({ doc: initialDoc, parent: frame, label: `Example ${i + 1} code, editable`, onPrimary: run, onSecondary: run });
+    if (focusAfter) view.focus();
+  };
+  frame.addEventListener("pointerdown", () => mountLive(true), { once: true });
+  frame.addEventListener("focusin", () => mountLive(true), { once: true });
+
+  const article = h(
     "article",
     { class: "example" },
     h("div", { class: "example-head" }, h("h3", null, ex.title), btn),
@@ -38,13 +54,19 @@ function exampleBlock(ex: Example, i: number, cleanups: (() => void)[]): HTMLEle
     ex.note ? h("div", { class: "example-note prose", html: md(ex.note) }) : null,
     out,
   );
+
+  cleanups.push(() => {
+    destroyed = true;
+    view?.destroy();
+  });
+  return article;
 }
 
-export function unitPage(id: string, cleanups: (() => void)[]): HTMLElement {
-  const unit = unitById(id) as Unit | undefined;
+export function unitPage(unit: Unit | undefined, cleanups: (() => void)[], prefetch?: (href: string) => void): HTMLElement {
   if (!unit) return h("div", { class: "unit-page" }, h("h1", { tabindex: "-1" }, "Unit not found"), h("p", null, h("a", { href: "#/" }, "All units")));
   const list = ordered(unit);
   const firstOpen = list.find((e) => !store.get(e.id).solved) ?? list[0];
+  if (prefetch) prefetch(`#/e/${firstOpen.id}`);
 
   const done = solvedCount(unit);
   return h(

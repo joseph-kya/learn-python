@@ -1,7 +1,6 @@
 import { h, svg } from "../dom.ts";
 import { icons } from "../icons.ts";
 import * as store from "../store.ts";
-import type { Exercise, Unit } from "../types.ts";
 
 export type Status = "todo" | "tried" | "solved";
 
@@ -25,10 +24,12 @@ export function difficulty(d: number): HTMLElement {
   );
 }
 
-export function strip(exs: Exercise[]): HTMLElement {
+export function strip(exs: { id: string }[]): HTMLElement {
   return h("span", { class: "strip", "aria-hidden": "true" }, exs.map((e) => h("i", { dataset: { s: statusOf(e.id) } })));
 }
 
-export function solvedCount(unit: Unit): number {
-  return unit.exercises.filter((e) => store.get(e.id).solved).length;
+export function solvedCount(unit: { exercises: { id: string }[] }): number {
+  let n = 0;
+  for (const e of unit.exercises) if (store.get(e.id).solved) n++;
+  return n;
 }

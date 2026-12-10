@@ -7,14 +7,10 @@ The same file runs in two places:
 Learner code is compiled as "<main>" so tracebacks can be cut down to the learner's own lines.
 """
 
-import ast
 import builtins
 import io
 import json
-import linecache
-import math
 import sys
-import traceback
 
 FILENAME = "<main>"
 MAX_OUTPUT = 100_000
@@ -46,6 +42,9 @@ FRIENDLY = {
 
 
 def _error(e, code):
+    import linecache
+    import traceback
+
     linecache.cache[FILENAME] = (len(code), None, code.splitlines(True), FILENAME)
     name = type(e).__name__
     if isinstance(e, OutputLimit):
@@ -73,7 +72,7 @@ def _error(e, code):
 
 # ---------------------------------------------------------------- running
 
-def _exec(code, stdin="", pre="", post=""):
+def _exec(code, stdin="", pre="", post="", compiled=None):
     """Run `code` as a program. `pre` runs before it in the same namespace (a test's preset
     variables, like CodeRunner's Test column), `post` after it (e.g. `print(new_numbers)`).
     Returns (stdout, error_or_None, namespace)."""
@@ -85,7 +84,7 @@ def _exec(code, stdin="", pre="", post=""):
     try:
         if pre:
             exec(compile(pre, "<test>", "exec"), ns)
-        exec(compile(code, FILENAME, "exec"), ns)
+        exec(compiled if compiled is not None else compile(code, FILENAME, "exec"), ns)
         if post:
             exec(compile(post, "<test>", "exec"), ns)
     except Timeout:
@@ -146,6 +145,7 @@ def _same(a, b):
     if type(a) is not type(b):
         return False
     if isinstance(a, float):
+        import math
         return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9) or (math.isnan(a) and math.isnan(b))
     if isinstance(a, (list, tuple)):
         return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
@@ -155,6 +155,7 @@ def _same(a, b):
 # ---------------------------------------------------------------- uses (AST)
 
 def _constructs(code):
+    import ast
     tree = ast.parse(code)
     found = set()
     for node in ast.walk(tree):
@@ -271,7 +272,7 @@ def _describe(c):
 
 # ---------------------------------------------------------------- tests
 
-def _run_test(test, code):
+def _run_test(test, code, compiled=None):
     kind = test["kind"]
     res = {"kind": kind, "msg": test.get("msg", ""), "ok": False}
 
@@ -297,7 +298,7 @@ def _run_test(test, code):
         res["stdin"] = stdin
     if test.get("pre"):
         res["pre"] = test["pre"]
-    stdout, err, ns = _exec(code, stdin, test.get("pre", ""), test.get("post", ""))
+    stdout, err, ns = _exec(code, stdin, test.get("pre", ""), test.get("post", ""), compiled=compiled)
 
     if kind == "io":
         expected = test["stdout"]
@@ -443,7 +444,11 @@ def _check(exercise, submission):
                 else _first_diff(_norm_typed(expected), _norm_typed(submission))
             )
         return [res]
-    return [_run_test(t, submission) for t in exercise["tests"]]
+    try:
+        compiled = compile(submission, FILENAME, "exec")
+    except SyntaxError:
+        compiled = None
+    return [_run_test(t, submission, compiled=compiled) for t in exercise["tests"]]
 
 
 def check(exercise_json, submission):
