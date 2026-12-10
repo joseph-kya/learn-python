@@ -15,6 +15,7 @@ const UNIT_LOADERS: Record<string, () => Promise<{ default: Unit }>> = {
   u5c: () => import("../content/u5c.yaml"),
   u6: () => import("../content/u6.yaml"),
   u7: () => import("../content/u7.yaml"),
+  u8: () => import("../content/u8.yaml"),
   u9: () => import("../content/u9.yaml"),
 };
 
