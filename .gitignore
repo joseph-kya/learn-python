@@ -11,3 +11,6 @@ verify-artifacts
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
+
+__pycache__/
+*.pyc
