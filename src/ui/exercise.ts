@@ -186,7 +186,11 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
   const setupNote = runPre
     ? h("p", { class: "setup-note" }, "Run first sets ", h("code", null, runPre.trim().split("\n").join("; ")), runPost ? [", then runs ", h("code", null, runPost.trim())] : null, ".")
     : null;
-  if (stdinBox) stdinBox.value = (sample ?? "").replace(/\n$/, "");
+  if (stdinBox) {
+    stdinBox.value = (sample ?? "").replace(/\n$/, "");
+    // as many rows as the sample input has lines (desktop keeps its 64px minimum)
+    stdinBox.rows = Math.min(6, Math.max(1, stdinBox.value.split("\n").length));
+  }
 
   // ---------- hints + solution (incremental DOM updates; no full rebuild on hint click or check)
   const help = h("div", { class: "help", "aria-label": "Hints and solution", role: "region" });
@@ -397,6 +401,7 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
   }
   cleanups.push(() => document.removeEventListener("keydown", clearEmptyOnKey));
 
+  const helpPane = h("section", { class: "pane help-pane", "aria-label": "Hints and solution" });
   page = h(
     "div",
     { class: `ex-page${isQuiz ? " is-quiz" : ""}${store.get(ex.id).solved ? " is-solved" : ""}` },
@@ -431,7 +436,19 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
       stdinField ? h("div", { class: "stdin-wrap" }, stdinField, setupNote) : null,
     ),
     h("section", { class: "pane results-pane", "aria-label": "Results" }, live, results, output),
+    helpPane,
   );
+
+  // ---------- phones: hints and the solution move below the editor and results, so the task card stays
+  // short and the code and its Input box are on screen on first view
+  const phone = matchMedia("(max-width: 699px)");
+  const placeHelp = () => {
+    if (phone.matches) helpPane.append(help);
+    else page!.querySelector(".task-pane")!.append(help);
+  };
+  placeHelp();
+  phone.addEventListener("change", placeHelp);
+  cleanups.push(() => phone.removeEventListener("change", placeHelp));
 
   // ---------- phones: the toolbar is a bar pinned to the bottom; lift it above the on-screen keyboard
   const toolbar = page.querySelector<HTMLElement>(".toolbar");

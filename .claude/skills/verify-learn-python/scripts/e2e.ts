@@ -473,11 +473,35 @@ const journeys: Journey[] = [
           expect(b.height >= 44 && b.width >= 44, `${sel} is at least 44 x 44 (got ${Math.round(b.width)} x ${Math.round(b.height)})`);
         }
         expect(!(await page.locator(".results-empty .key-list").isVisible()), "no keyboard-shortcut card on a phone");
+        expect((await page.locator(".help-pane #hint").count()) === 1, "hints sit in their own card below the editor on a phone");
+        for (const [w, hgt] of [[360, 780], [430, 932], [390, 844]] as const) {
+          await page.setViewportSize({ width: w, height: hgt });
+          await page.evaluate(() => window.scrollTo(0, 0));
+          const gap = await page.evaluate(() => document.querySelector(".toolbar")!.getBoundingClientRect().top - document.querySelector("#stdin")!.getBoundingClientRect().bottom);
+          note(`${w}x${hgt}: Input box ends ${Math.round(gap)} px above the bottom bar on load`);
+          expect(gap >= 0, `${w}x${hgt}: the whole Input box is above the bottom bar on load`);
+        }
+        const pill = await page.locator(".py-status").evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color }));
+        expect(pill.bg !== "rgba(0, 0, 0, 0)" && pill.bg !== "transparent", `Python status is a visible pill on the plain bar (${pill.bg})`);
         await page.tap(".editor-pane .cm-content");
         await page.keyboard.press(`${MOD}+A`);
         await page.keyboard.insertText('name = input()  # read the name from the console, then greet\nprint("Hello, " + name + "!")');
         const wrapped = await page.locator(".editor-pane .cm-scroller").evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
         expect(wrapped, "long code lines wrap inside the editor instead of running off the right edge");
+        // leftmost x of each visual row of the wrapped first line: continuation rows start further right
+        const rowLefts = await page.locator(".editor-pane .cm-line").first().evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const rows = new Map<number, number>();
+          for (const r of range.getClientRects()) {
+            if (r.width === 0) continue;
+            const top = Math.round(r.top);
+            rows.set(top, Math.min(rows.get(top) ?? Infinity, Math.round(r.left)));
+          }
+          return [...rows.entries()].sort((x, y) => x[0] - y[0]).map(([, left]) => left);
+        });
+        note(`wrapped line 1: row starts at x = ${rowLefts.join(", ")}`);
+        expect(rowLefts.length >= 2 && rowLefts.slice(1).every((x) => x > rowLefts[0]), "wrapped continuation rows are indented (hanging indent)");
         await page.tap("#check");
         await page.waitForSelector(".verdict.pass");
         await page.waitForTimeout(500);
@@ -496,6 +520,7 @@ const journeys: Journey[] = [
         await page.waitForSelector(".settings h1");
         await expectNoOverflow(page, "settings", note);
         expect((await page.locator(".segmented button").first().boundingBox())!.height >= 44, "segmented buttons are 44 px tall");
+        expect(!(await page.locator(".keys-group").isVisible()), "Keyboard shortcut list hidden on a touch screen");
         note((await page.locator("#acct-h").count()) ? "account section present and covered by the settings check" : "account section not in this build (no Firebase config); popover not reachable");
         await shot("settings");
       } finally {

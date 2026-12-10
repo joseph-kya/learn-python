@@ -109,7 +109,7 @@ export function settingsPage(cleanups: (() => void)[] = []): HTMLElement {
     ),
     h(
       "section",
-      { class: "set-group", "aria-labelledby": "keys-h" },
+      { class: "set-group keys-group", "aria-labelledby": "keys-h" },
       h("h2", { id: "keys-h" }, "Keyboard"),
       h(
         "dl",

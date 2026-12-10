@@ -4,8 +4,8 @@ import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { python, pythonLanguage } from "@codemirror/lang-python";
 import { HighlightStyle, bracketMatching, indentOnInput, indentUnit, syntaxHighlighting } from "@codemirror/language";
-import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
-import { EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers, placeholder as ph } from "@codemirror/view";
+import { Compartment, EditorState, Prec, RangeSetBuilder, type Extension } from "@codemirror/state";
+import { Decoration, EditorView, ViewPlugin, drawSelection, highlightActiveLine, keymap, lineNumbers, placeholder as ph, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { highlightCode, tagHighlighter, tags as t } from "@lezer/highlight";
 
 const highlight = HighlightStyle.define([
@@ -44,8 +44,53 @@ const theme = EditorView.theme({
 // Phones: wrap long lines instead of hiding them past the right edge, and keep the caret clear of
 // the bottom action bar (a fixed .toolbar) when CodeMirror scrolls it into view.
 const phone = typeof matchMedia === "function" ? matchMedia("(max-width: 699px)") : null;
+// Hanging indent for wrapped rows: a continuation row starts 2 columns deeper than its line's own
+// indentation. Python indents in steps of 4, so a continuation can never line up with a real block
+// level and never reads as a dedent. Done with padding-left + negative text-indent on the line.
+const HANG = 2;
+const hangCache = new Map<number, Decoration>();
+function hangDeco(cols: number): Decoration {
+  let d = hangCache.get(cols);
+  if (!d) {
+    d = Decoration.line({ attributes: { style: `padding-left: calc(6px + ${cols}ch); text-indent: -${cols}ch` } });
+    hangCache.set(cols, d);
+  }
+  return d;
+}
+function hangingIndent(view: EditorView): DecorationSet {
+  const b = new RangeSetBuilder<Decoration>();
+  const tab = view.state.tabSize;
+  for (const { from, to } of view.visibleRanges) {
+    for (let pos = from; pos <= to; ) {
+      const line = view.state.doc.lineAt(pos);
+      let cols = 0;
+      for (const ch of line.text) {
+        if (ch === " ") cols++;
+        else if (ch === "\t") cols += tab - (cols % tab);
+        else break;
+      }
+      b.add(line.from, line.from, hangDeco(cols + HANG));
+      pos = line.to + 1;
+    }
+  }
+  return b.finish();
+}
+const hangingIndentPlugin = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = hangingIndent(view);
+    }
+    update(u: ViewUpdate) {
+      if (u.docChanged || u.viewportChanged) this.decorations = hangingIndent(u.view);
+    }
+  },
+  { decorations: (v) => v.decorations },
+);
+
 const phoneExts: Extension = [
   EditorView.lineWrapping,
+  hangingIndentPlugin,
   EditorView.scrollMargins.of((view) => {
     const bar = view.dom.closest(".editor-pane")?.querySelector<HTMLElement>(".toolbar");
     return bar && getComputedStyle(bar).position === "fixed" ? { bottom: bar.offsetHeight + 8 } : null;

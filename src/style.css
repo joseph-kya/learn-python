@@ -205,23 +205,34 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: var(--s2);
+  height: 28px;
+  padding: 0 var(--s3) 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
   font-size: 13px;
-  color: var(--muted);
+  font-weight: 600;
+  color: var(--ink);
   white-space: nowrap;
 }
 .py-status::before {
   content: "";
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--faint);
-  transition: background-color 200ms ease;
+  transition: background-color 200ms ease, box-shadow 200ms ease;
 }
 .py-status[data-state="ready"]::before {
   background: var(--pass);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--pass) 22%, transparent);
 }
 .py-status[data-state="busy"]::before {
   background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent);
+}
+.py-status[data-state="error"] {
+  color: var(--fail);
 }
 .py-status[data-state="error"]::before {
   background: var(--fail);
@@ -271,16 +282,10 @@ body[data-page="home"][data-mesh] .wordmark {
   --logo-glyph: #13286b;
 }
 body[data-page="home"][data-mesh] .py-status {
-  height: 28px;
-  padding: 0 var(--s3) 0 10px;
-  border-radius: var(--r-pill);
   background: rgba(255, 255, 255, 0.16);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
-  font-weight: 600;
 }
 body[data-page="home"][data-mesh] .py-status::before {
-  width: 8px;
-  height: 8px;
   background: rgba(255, 255, 255, 0.6);
 }
 body[data-page="home"][data-mesh] .py-status[data-state="ready"]::before {
@@ -1107,6 +1112,9 @@ body[data-page="e"] .topbar-inner {
   font-size: 12px;
 }
 
+.help-pane:empty {
+  display: none;
+}
 .results-pane {
   padding: var(--s4);
   display: flex;
@@ -1952,7 +1960,8 @@ dialog[open] {
     min-height: 44px;
   }
   /* shortcut keys mean nothing without a keyboard */
-  .results-empty .key-list {
+  .results-empty .key-list,
+  .keys-group {
     display: none;
   }
 }
@@ -1987,8 +1996,29 @@ dialog[open] {
     container-type: normal;
     min-height: 0;
   }
+  /* editor + Input fit above the bottom bar on first view: the editor starts at three lines and grows
+     with the code, the Input box is as tall as its sample */
   .editor-pane .editor-frame .cm-editor {
-    min-height: 240px;
+    min-height: calc(3 * 1.6em + 24px);
+  }
+  .stdin-wrap {
+    padding: var(--s3) var(--s4) var(--s4);
+  }
+  .stdin textarea {
+    min-height: 44px;
+    padding: 10px var(--s4);
+  }
+  .task-pane {
+    padding-bottom: var(--s5);
+  }
+  .help-pane {
+    padding: var(--s4) var(--s5) var(--s5);
+  }
+  .help-pane .help {
+    margin-top: 0;
+  }
+  .task-nav {
+    margin-bottom: var(--s2);
   }
   .toolbar {
     position: fixed;
