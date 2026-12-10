@@ -2,6 +2,7 @@ import "./style.css";
 import { h, svg } from "./dom.ts";
 import { icons } from "./icons.ts";
 import { runner, type RunnerState } from "./py/runner.ts";
+import { progress } from "./store.ts";
 import { exercisePage } from "./ui/exercise.ts";
 import { homePage } from "./ui/home.ts";
 import { applySettings, settingsPage } from "./ui/settings.ts";
@@ -32,7 +33,7 @@ document.body.append(
       { class: "topbar-inner" },
       h("a", { class: "wordmark", href: "#/" }, svg(icons.logo), "Python reps"),
       status,
-      h("a", { class: "icon-link", href: "#/settings", "aria-label": "Settings", title: "Settings" }, svg(icons.gear)),
+      h("a", { class: "icon-btn", href: "#/settings", "aria-label": "Settings", title: "Settings" }, svg(icons.gear)),
     ),
   ),
   main,
@@ -49,7 +50,10 @@ function route() {
   if ((m = path.match(/^\/u\/([\w-]+)$/))) page = unitPage(m[1], cleanups);
   else if ((m = path.match(/^\/e\/([\w-]+)$/))) page = exercisePage(m[1], cleanups);
   else if (path === "/settings") page = settingsPage();
-  else page = homePage();
+  else page = homePage(cleanups);
+  document.body.dataset.page = path === "/" || !/^\/(u|e|settings)/.test(path) ? "home" : path.split("/")[1];
+  if (progress().settings.homeGradient) document.body.dataset.mesh = "";
+  else delete document.body.dataset.mesh;
   main.replaceChildren(page);
   window.scrollTo(0, 0);
   const title = page.querySelector("h1")?.textContent;

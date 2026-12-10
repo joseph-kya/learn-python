@@ -4,7 +4,7 @@ import type { Exercise, ExerciseProgress, Progress, Settings } from "./types.ts"
 const KEY = "learn-python:progress:v1";
 export const HINTS_AND_ATTEMPTS_FOR_SOLUTION = 3;
 
-const DEFAULT_SETTINGS: Settings = { theme: "system", fontSize: 15 };
+const DEFAULT_SETTINGS: Settings = { theme: "system", fontSize: 15, homeGradient: true };
 
 function empty(): Progress {
   return { version: 1, exercises: {}, settings: { ...DEFAULT_SETTINGS } };

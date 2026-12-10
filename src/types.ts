@@ -126,6 +126,7 @@ export interface ExerciseProgress {
 export interface Settings {
   theme: "system" | "light" | "dark";
   fontSize: number; // editor font px
+  homeGradient: boolean; // the mesh gradient on the home page
 }
 
 export interface Progress {

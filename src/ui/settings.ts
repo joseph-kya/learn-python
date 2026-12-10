@@ -1,5 +1,7 @@
-import { h } from "../dom.ts";
+import { h, svg } from "../dom.ts";
+import { icons } from "../icons.ts";
 import * as store from "../store.ts";
+import type { Settings } from "../types.ts";
 import { confirmDialog } from "./dialog.ts";
 
 export function applySettings() {
@@ -10,32 +12,35 @@ export function applySettings() {
   root.style.setProperty("--code-size", `${s.fontSize}px`);
 }
 
+/** A pill segmented control. */
+function segmented<T extends string>(label: string, options: [T, string][], value: T, onPick: (v: T) => void): HTMLElement {
+  const buttons = options.map(([v, text]) =>
+    h("button", { type: "button", "aria-pressed": String(v === value), onclick: () => {
+      for (const b of buttons) b.setAttribute("aria-pressed", String(b === btnOf(v)));
+      onPick(v);
+    } }, text),
+  );
+  const btnOf = (v: T) => buttons[options.findIndex(([o]) => o === v)];
+  return h("div", { class: "segmented", role: "group", "aria-label": label }, buttons);
+}
+
+function row(title: string, control: HTMLElement, note?: string): HTMLElement {
+  return h("div", { class: "set-row" }, h("div", { class: "set-text" }, h("span", { class: "set-title" }, title), note ? h("span", { class: "set-note" }, note) : null), control);
+}
+
 export function settingsPage(): HTMLElement {
   const s = store.progress().settings;
   const notice = h("p", { class: "notice", role: "status" });
+  const set = (patch: Partial<Settings>) => {
+    store.setSettings(patch);
+    applySettings();
+  };
 
-  const themeBtns = (["system", "light", "dark"] as const).map((t) =>
-    h(
-      "button",
-      {
-        type: "button",
-        "aria-pressed": String(s.theme === t),
-        onclick: () => {
-          store.setSettings({ theme: t });
-          applySettings();
-          for (const b of themeBtns) b.setAttribute("aria-pressed", String(b.textContent!.toLowerCase().startsWith(t)));
-        },
-      },
-      t === "system" ? "System" : t === "light" ? "Light" : "Dark",
-    ),
-  );
-
-  const sizeOut = h("output", { "aria-live": "polite" }, `${s.fontSize} px`);
+  const sizeOut = h("output", { class: "size-out", "aria-live": "polite" }, `${s.fontSize}`);
   const setSize = (d: number) => {
     const v = Math.min(22, Math.max(12, store.progress().settings.fontSize + d));
-    store.setSettings({ fontSize: v });
-    applySettings();
-    sizeOut.textContent = `${v} px`;
+    set({ fontSize: v });
+    sizeOut.textContent = `${v}`;
   };
 
   const file = h("input", { type: "file", accept: "application/json,.json", class: "visually-hidden", id: "import-file" }) as HTMLInputElement;
@@ -45,7 +50,7 @@ export function settingsPage(): HTMLElement {
     try {
       const text = await f.text();
       store.parseProgress(JSON.parse(text)); // validate before asking
-      if (await confirmDialog("Replace your progress?", "The imported file replaces the progress saved in this browser.", "Replace")) {
+      if (await confirmDialog("Replace your progress?", "The file replaces the progress saved in this browser.", "Replace")) {
         store.importJson(text);
         applySettings();
         notice.textContent = `Imported ${Object.keys(store.progress().exercises).length} exercise records.`;
@@ -56,7 +61,7 @@ export function settingsPage(): HTMLElement {
     file.value = "";
   });
 
-  const exportBtn = h("button", { class: "btn", type: "button", onclick: () => {
+  const exportProgress = () => {
     const blob = new Blob([store.exportJson()], { type: "application/json" });
     const a = h("a", { href: URL.createObjectURL(blob), download: `learn-python-progress-${new Date().toISOString().slice(0, 10)}.json` });
     document.body.append(a);
@@ -64,42 +69,63 @@ export function settingsPage(): HTMLElement {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     notice.textContent = "Progress exported.";
-  } }, "Export progress");
+  };
 
   return h(
     "div",
-    { class: "narrow settings" },
-    h("nav", { class: "crumbs", "aria-label": "Breadcrumb" }, h("a", { href: "#/" }, "Units")),
+    { class: "settings" },
+    h("a", { class: "crumb", href: "#/" }, svg(icons.back), h("span", null, "Units")),
     h("h1", { tabindex: "-1" }, "Settings"),
-    h("div", { class: "field" }, h("h2", null, "Theme"), h("div", { class: "segmented", role: "group", "aria-label": "Theme" }, themeBtns)),
     h(
-      "div",
-      { class: "field" },
-      h("h2", null, "Code size"),
-      h("div", { class: "row-gap" }, h("button", { class: "btn", type: "button", "aria-label": "Smaller code", onclick: () => setSize(-1) }, "A−"), sizeOut, h("button", { class: "btn", type: "button", "aria-label": "Larger code", onclick: () => setSize(1) }, "A+")),
+      "section",
+      { class: "set-group", "aria-labelledby": "look-h" },
+      h("h2", { id: "look-h" }, "Look"),
+      h(
+        "div",
+        { class: "set-card" },
+        row("Theme", segmented("Theme", [["system", "System"], ["light", "Light"], ["dark", "Dark"]], s.theme, (v) => set({ theme: v }))),
+        row("Home background", segmented("Home background", [["on", "Gradient"], ["off", "Plain"]], s.homeGradient ? "on" : "off", (v) => set({ homeGradient: v === "on" }))),
+        row(
+          "Code size",
+          h("div", { class: "stepper" }, h("button", { class: "btn round", type: "button", "aria-label": "Smaller code", onclick: () => setSize(-1) }, "−"), sizeOut, h("button", { class: "btn round", type: "button", "aria-label": "Larger code", onclick: () => setSize(1) }, "+")),
+        ),
+      ),
     ),
     h(
-      "div",
-      { class: "field" },
-      h("h2", null, "Progress"),
-      h("p", null, "Saved in this browser only. Export it as a file to keep it across a browser reset or to move it to another device."),
-      h("div", { class: "row-gap" }, exportBtn, h("label", { class: "btn", for: "import-file" }, "Import progress"), file),
+      "section",
+      { class: "set-group", "aria-labelledby": "prog-h" },
+      h("h2", { id: "prog-h" }, "Progress"),
+      h(
+        "div",
+        { class: "set-card" },
+        row("Export", h("button", { class: "btn", type: "button", onclick: exportProgress }, "Download file"), "Saved in this browser only. A file survives a browser reset."),
+        row("Import", h("label", { class: "btn", for: "import-file" }, "Choose file", file), "Replaces the progress in this browser."),
+        row("Reset", h("button", { class: "btn danger", type: "button", onclick: async () => {
+          if (await confirmDialog("Reset all progress?", "Solved exercises, attempts, hints and your saved code are deleted. Export first if you want to keep them.", "Reset")) {
+            store.resetAll();
+            notice.textContent = "Progress reset.";
+          }
+        } }, "Reset progress")),
+      ),
       notice,
-      h("div", { class: "row-gap" }, h("button", { class: "btn danger", type: "button", onclick: async () => {
-        if (await confirmDialog("Reset all progress?", "Solved exercises, attempts, hints and your saved code are deleted. Export first if you want to keep them.", "Reset")) {
-          store.resetAll();
-          notice.textContent = "Progress reset.";
-        }
-      } }, "Reset progress")),
     ),
     h(
-      "div",
-      { class: "field" },
-      h("h2", null, "Keyboard"),
-      h("p", { class: "keys-list" }, h("kbd", null, "⌘/Ctrl + Enter"), " check, or go to the next exercise once solved"),
-      h("p", null, h("kbd", null, "⌘/Ctrl + Shift + Enter"), " run"),
-      h("p", null, h("kbd", null, "Esc"), " leave the editor (then Tab moves on)"),
-      h("p", null, h("kbd", null, "Alt + ←/→"), " previous or next exercise, outside the editor"),
+      "section",
+      { class: "set-group", "aria-labelledby": "keys-h" },
+      h("h2", { id: "keys-h" }, "Keyboard"),
+      h(
+        "dl",
+        { class: "set-card key-list wide" },
+        [
+          ["⌘↵", "Check, or next exercise once solved"],
+          ["⌘⇧↵", "Run"],
+          ["Esc", "Leave the editor"],
+          ["N P", "Next or previous exercise (outside the editor)"],
+          ["H", "Next hint"],
+          ["R", "Run"],
+          ["E", "Back to the editor"],
+        ].map(([k, w]) => h("div", { class: "key-row" }, h("dt", null, k.split(" ").map((x) => h("kbd", null, x))), h("dd", null, w))),
+      ),
     ),
   );
 }

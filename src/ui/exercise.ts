@@ -171,62 +171,68 @@ export function exercisePage(id: string, cleanups: (() => void)[]): HTMLElement 
       ? h(
           "div",
           { class: "stdin" },
-          h("label", { class: "label", for: "stdin" }, "Input for Run ", h("small", null, "one value per line; Check uses hidden inputs")),
+          h("label", { class: "label", for: "stdin" }, "Input"),
           (stdinBox = h("textarea", { id: "stdin", rows: "3", spellcheck: "false", autocapitalize: "off" }) as HTMLTextAreaElement),
         )
       : null;
   const setupNote = runPre
-    ? h("p", { class: "setup-note" }, "Run first sets ", h("code", null, runPre.trim().split("\n").join("; ")), runPost ? [" and afterwards runs ", h("code", null, runPost.trim())] : null, ", like the first example.")
+    ? h("p", { class: "setup-note" }, "Run first sets ", h("code", null, runPre.trim().split("\n").join("; ")), runPost ? [", then runs ", h("code", null, runPost.trim())] : null, ".")
     : null;
   if (stdinBox) stdinBox.value = (sample ?? "").replace(/\n$/, "");
 
   // ---------- hints + solution
   const help = h("div", { class: "help", "aria-label": "Hints and solution", role: "region" });
   const meta = h("div", { class: "ex-meta" });
+  let page: HTMLElement | undefined;
 
   function paintMeta() {
     const p = store.get(ex.id);
     meta.replaceChildren(h("span", null, KIND_LABEL[ex.kind]), difficulty(ex.difficulty));
     if (p.solved) meta.append(h("span", { class: "solved-badge" }, svg(icons.check), "Solved"));
+    page?.classList.toggle("is-solved", p.solved);
+  }
+
+  function openNextHint() {
+    const shown = Math.min(store.get(ex.id).hintsUsed, ex.hints.length);
+    if (shown >= ex.hints.length) return;
+    store.openHint(ex.id);
+    paintHelp();
+    const el = help.querySelectorAll<HTMLElement>(".hint")[shown];
+    el?.classList.add("is-new");
+    el?.setAttribute("tabindex", "-1");
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: "nearest" });
   }
 
   function paintHelp() {
     const p = store.get(ex.id);
     const shown = Math.min(p.hintsUsed, ex.hints.length);
-    const items: (HTMLElement | null)[] = ex.hints.slice(0, shown).map((text, i) =>
-      h("div", { class: "hint" }, h("span", { class: "label" }, `Hint ${i + 1} of ${ex.hints.length}`), h("div", { class: "prose", html: md(text) })),
+    const items: HTMLElement[] = ex.hints.slice(0, shown).map((text, i) =>
+      h("div", { class: "hint" }, h("span", { class: "hint-label" }, `Hint ${i + 1} of ${ex.hints.length}`), h("div", { class: "prose", html: md(text) })),
     );
     const row = h("div", { class: "help-row" });
     if (shown < ex.hints.length) {
-      row.append(
-        h("button", { class: "btn", type: "button", id: "hint", onclick: () => {
-          store.openHint(ex.id);
-          paintHelp();
-          (help.querySelectorAll(".hint")[shown] as HTMLElement | undefined)?.setAttribute("tabindex", "-1");
-          (help.querySelectorAll(".hint")[shown] as HTMLElement | undefined)?.focus();
-        } }, shown === 0 ? "Show a hint" : `Show hint ${shown + 1}`),
-      );
+      row.append(h("button", { class: "btn", type: "button", id: "hint", onclick: openNextHint }, shown === 0 ? "Show a hint" : `Show hint ${shown + 1}`, h("kbd", null, "H")));
     }
-    const unlocked = store.solutionUnlocked(ex);
-    if (p.solutionSeen) {
-      items.push(null);
-    } else if (unlocked) {
-      row.append(h("button", { class: "btn quiet", type: "button", id: "show-solution", onclick: () => reveal(false) }, "Show solution"));
-    } else {
-      const checks = Math.min(p.attempts, store.HINTS_AND_ATTEMPTS_FOR_SOLUTION);
-      row.append(
-        h("button", { class: "btn quiet", type: "button", id: "give-up", onclick: async () => {
-          if (await confirmDialog("Show the solution now?", "Seeing it before you've really tried takes away the practice. You can still solve the exercise afterwards.", "Show solution")) reveal(true);
-        } }, "Give up"),
-      );
-      items.push(h("p", { class: "lock-note" }, `The solution opens after ${store.HINTS_AND_ATTEMPTS_FOR_SOLUTION} checks and all hints: ${checks} of ${store.HINTS_AND_ATTEMPTS_FOR_SOLUTION} checks, ${shown} of ${ex.hints.length} hints.`));
+    if (!p.solutionSeen) {
+      if (store.solutionUnlocked(ex)) {
+        row.append(h("button", { class: "btn quiet", type: "button", id: "show-solution", onclick: () => reveal(false) }, "Show solution"));
+      } else {
+        row.append(
+          h("button", { class: "btn quiet", type: "button", id: "give-up", onclick: async () => {
+            if (await confirmDialog("Show the solution now?", "Seeing it before you've really tried takes away the practice. You can still solve the exercise afterwards.", "Show solution")) reveal(true);
+          } }, "Give up"),
+        );
+        const checks = Math.min(p.attempts, store.HINTS_AND_ATTEMPTS_FOR_SOLUTION);
+        items.push(h("p", { class: "lock-note" }, `Solution opens after ${store.HINTS_AND_ATTEMPTS_FOR_SOLUTION} checks and every hint: ${checks}/${store.HINTS_AND_ATTEMPTS_FOR_SOLUTION} checks, ${shown}/${ex.hints.length} hints.`));
+      }
     }
-    help.replaceChildren(...items.filter((x): x is HTMLElement => !!x), row);
+    help.replaceChildren(...items, row);
     if (p.solutionSeen) void paintSolution();
   }
 
   async function paintSolution() {
-    const box = h("div", { class: "solution", id: "solution" }, h("div", { class: "output-head" }, h("span", null, isPredict ? "Real output" : isQuiz ? "Answers" : "Reference solution")));
+    const box = h("div", { class: "solution", id: "solution" }, h("div", { class: "box-head" }, h("span", null, isPredict ? "Real output" : isQuiz ? "Answers" : "Reference solution")));
     help.append(box);
     if (isQuiz) {
       box.append(quizSolution(ex, await runner.quizAnswers(ex)));
@@ -250,25 +256,33 @@ export function exercisePage(id: string, cleanups: (() => void)[]): HTMLElement 
   paintHelp();
   paintButtons();
 
-  // ---------- page keys: Alt+←/→ outside the editor
+  // ---------- keys. In the editor: ⌘↵ check, ⌘⇧↵ run, Esc leaves. Outside: N/P/H/R/E.
   const onKey = (e: KeyboardEvent) => {
-    const inEditor = (e.target as HTMLElement).closest?.(".cm-editor, textarea, input");
-    if (e.altKey && !inEditor && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
-      const to = e.key === "ArrowRight" ? next : prev;
-      if (to) location.hash = `#/e/${to.id}`;
-    }
-    if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !inEditor) {
+    const target = e.target as HTMLElement;
+    const typing = target.closest?.(".cm-editor, textarea, input, select");
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      if (typing && target.closest(".cm-editor")) return; // the editor's own keymap handles it
       e.preventDefault();
       if (e.shiftKey) doRun();
       else doCheck();
+      return;
     }
+    if (typing || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
+    const key = e.key.toLowerCase();
+    if (key === "n" && next) location.hash = `#/e/${next.id}`;
+    else if (key === "p" && prev) location.hash = `#/e/${prev.id}`;
+    else if (key === "h") openNextHint();
+    else if (key === "r" && !noRun) doRun();
+    else if (key === "e") answer.focus();
+    else return;
+    e.preventDefault();
   };
   document.addEventListener("keydown", onKey);
   cleanups.push(() => document.removeEventListener("keydown", onKey));
 
   // ---------- shown code (predict-output)
   let shownBox: HTMLElement | null = null;
-  if (isPredict) {
+  if (isPredict || (isQuiz && ex.show)) {
     shownBox = h("div", { class: "shown" });
     const v = staticCode(ex.show ?? ex.solution, shownBox, ex.showLang === "text" ? "Pseudocode" : "Code to read", ex.showLang ?? "python");
     cleanups.push(() => v.destroy());
@@ -276,48 +290,71 @@ export function exercisePage(id: string, cleanups: (() => void)[]): HTMLElement 
 
   const navBtn = (to: Exercise | undefined, dir: "prev" | "next") =>
     to
-      ? h("a", { class: "icon-link", href: `#/e/${to.id}`, "aria-label": dir === "prev" ? `Previous: ${to.title}` : `Next: ${to.title}`, title: dir === "prev" ? "Previous (Alt+←)" : "Next (Alt+→)" }, svg(icons[dir]))
-      : h("span", { class: "icon-link", "aria-hidden": "true", style: "opacity:.3" }, svg(icons[dir]));
+      ? h("a", { class: "icon-btn", href: `#/e/${to.id}`, "aria-label": dir === "prev" ? `Previous: ${to.title}` : `Next: ${to.title}`, title: dir === "prev" ? "Previous (P)" : "Next (N)" }, svg(icons[dir]))
+      : h("span", { class: "icon-btn is-off", "aria-hidden": "true" }, svg(icons[dir]));
 
-  return h(
+  const keyRow = (keys: string, what: string) => h("div", { class: "key-row" }, h("dt", null, keys.split(" ").map((k) => h("kbd", null, k))), h("dd", null, what));
+  // one key cap per chord; a space separates alternatives
+  const empty = h(
     "div",
-    { class: "ex-page" },
+    { class: "results-empty" },
+    h("p", null, isQuiz ? "Answer every part, then check." : isPredict ? "Type the exact output, then check it." : "Write the program, then check it against the hidden tests."),
     h(
-      "div",
-      { class: "ex-top" },
-      h("nav", { class: "crumbs", "aria-label": "Breadcrumb" }, h("a", { href: `#/u/${unit.id}` }, svg(icons.back), `Unit ${unit.number}: ${unit.short}`)),
-      navBtn(prev, "prev"),
-      h("span", { class: "pos", "aria-label": `Exercise ${index + 1} of ${list.length}` }, `${index + 1} / ${list.length}`),
-      navBtn(next, "next"),
-    ),
-    h(
-      "section",
-      { class: "ex-prompt", "aria-labelledby": "ex-title" },
-      meta,
-      h("h1", { id: "ex-title", tabindex: "-1" }, ex.title),
-      h("div", { class: "prose", html: md(ex.prompt) }),
-      shownBox,
-    ),
-    h(
-      "section",
-      { class: "workbench", "aria-label": "Editor and results" },
-      isPredict ? h("span", { class: "label", id: "answer-label" }, "Your answer: the exact output") : null,
-      frame,
-      stdinField,
-      setupNote,
-      h(
-        "div",
-        { class: "actions" },
-        noRun ? null : runBtn,
-        checkBtn,
-        h("span", { class: "spacer" }),
-        resetBtn,
-      ),
-      h("p", { class: "keys" }, h("kbd", null, `${MOD}↵`), " check", noRun ? null : [" ", h("kbd", null, `${MOD}⇧↵`), " run"], isQuiz ? null : [" ", h("kbd", null, "Esc"), " leave editor"]),
-      live,
-      results,
-      output,
-      help,
+      "dl",
+      { class: "key-list", "aria-label": "Keyboard shortcuts" },
+      keyRow(`${MOD}↵`, "Check, or next exercise once solved"),
+      noRun ? null : keyRow(`${MOD}⇧↵`, "Run with the input below"),
+      isQuiz ? null : keyRow("Esc", "Leave the editor"),
+      keyRow("N P", "Next or previous exercise"),
+      keyRow("H", "Next hint"),
+      keyRow("E", isQuiz ? "Back to the answers" : "Back to the editor"),
     ),
   );
+  results.append(empty);
+  const clearEmpty = () => empty.remove();
+  runBtn.addEventListener("click", clearEmpty);
+  checkBtn.addEventListener("click", clearEmpty);
+  document.addEventListener("keydown", clearEmptyOnKey);
+  function clearEmptyOnKey(e: KeyboardEvent) {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") clearEmpty();
+    if (!(e.target as HTMLElement).closest?.(".cm-editor, textarea, input, select") && e.key.toLowerCase() === "r") clearEmpty();
+  }
+  cleanups.push(() => document.removeEventListener("keydown", clearEmptyOnKey));
+
+  page = h(
+    "div",
+    { class: `ex-page${isQuiz ? " is-quiz" : ""}${store.get(ex.id).solved ? " is-solved" : ""}` },
+    h(
+      "section",
+      { class: "pane task-pane", "aria-labelledby": "ex-title" },
+      h(
+        "div",
+        { class: "task-nav" },
+        h("a", { class: "crumb", href: `#/u/${unit.id}`, title: `Unit ${unit.number}: ${unit.title}` }, svg(icons.back), h("span", null, `Unit ${unit.number}`)),
+        h("div", { class: "pager" }, navBtn(prev, "prev"), h("span", { class: "pos", "aria-label": `Exercise ${index + 1} of ${list.length}` }, `${index + 1} of ${list.length}`), navBtn(next, "next")),
+      ),
+      meta,
+      h("h1", { id: "ex-title", tabindex: "-1" }, ex.title),
+      h("div", { class: "prose prompt", html: md(ex.prompt) }),
+      shownBox,
+      help,
+    ),
+    h(
+      "section",
+      { class: "pane editor-pane", "aria-label": isQuiz ? "Your answers" : "Editor" },
+      h(
+        "div",
+        { class: "toolbar" },
+        isPredict ? h("span", { class: "toolbar-title", id: "answer-label" }, "Your answer: the exact output") : isQuiz ? h("span", { class: "toolbar-title" }, "Your answers") : h("span", { class: "toolbar-title is-file" }, "main.py"),
+        h("span", { class: "spacer" }),
+        resetBtn,
+        noRun ? null : runBtn,
+        checkBtn,
+      ),
+      frame,
+      stdinField ? h("div", { class: "stdin-wrap" }, stdinField, setupNote) : null,
+    ),
+    h("section", { class: "pane results-pane", "aria-label": "Results" }, live, results, output),
+  );
+  return page;
 }

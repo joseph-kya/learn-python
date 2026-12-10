@@ -54,7 +54,7 @@ export function diffBoxes(expected: string, got: string): HTMLElement {
   if (g.length === 0) you.append(h("span", { class: "missing" }, "(no output)"));
   return h(
     "div",
-    { class: "io-pair two" },
+    { class: "io-pair" },
     h("div", { class: "io-box" }, h("span", { class: "label" }, "Expected output"), exp),
     h("div", { class: "io-box" }, h("span", { class: "label" }, "Your output"), you),
   );
@@ -109,14 +109,14 @@ export function renderCheck(res: CheckResult & { stopped?: boolean }, isPredict:
   );
   const ledger = h("ol", { class: "ledger", "aria-label": isQuiz ? "Results per part" : "Test results" });
   let firstFail = true;
-  for (const r of res.results) {
+  for (const [i, r] of res.results.entries()) {
     const icon = h("span", { class: r.ok ? "ok" : "bad" }, svg(r.ok ? icons.check : icons.cross), h("span", { class: "visually-hidden" }, r.ok ? "Passed: " : "Failed: "));
     if (r.ok) {
-      ledger.append(h("li", null, h("div", { class: "row" }, icon, h("span", { class: "msg" }, r.msg))));
+      ledger.append(h("li", { style: `--i: ${i}` }, h("div", { class: "row" }, icon, h("span", { class: "msg" }, r.msg))));
     } else {
       const d = h("details", { open: firstFail }, h("summary", null, icon, h("span", { class: "msg" }, r.msg), h("span", { class: "chev" }, svg(icons.chevron))), testBody(r));
       firstFail = false;
-      ledger.append(h("li", null, d));
+      ledger.append(h("li", { class: "is-bad", style: `--i: ${i}` }, d));
     }
   }
   return [verdict, ledger];
