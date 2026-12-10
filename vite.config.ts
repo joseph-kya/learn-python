@@ -1,9 +1,37 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { marked } from "marked";
 import { defineConfig, type Plugin } from "vite";
 import { parse } from "yaml";
 import { normalizeUnit } from "./src/content-schema.ts";
 import type { Exercise, Unit } from "./src/types.ts";
+
+marked.use({ gfm: true, breaks: false });
+const mdBlock = (s: string) => marked.parse(s, { async: false }) as string;
+const mdInline = (s: string) => marked.parseInline(s, { async: false }) as string;
+
+function prerenderMarkdown(unit: Unit): Unit {
+  return {
+    ...unit,
+    summary: mdBlock(unit.summary),
+    examples: unit.examples.map((ex) => (ex.note ? { ...ex, note: mdBlock(ex.note) } : ex)),
+    exercises: unit.exercises.map((e) => ({
+      ...e,
+      prompt: mdBlock(e.prompt),
+      hints: e.hints.map(mdBlock),
+      ...(e.explain ? { explain: mdBlock(e.explain) } : {}),
+      ...(e.parts
+        ? {
+            parts: e.parts.map((p) => {
+              if ("choice" in p) return { ...p, choice: mdInline(p.choice), options: p.options.map(mdInline) };
+              if ("blank" in p) return { ...p, blank: mdInline(p.blank) };
+              return p;
+            }),
+          }
+        : {}),
+    })),
+  };
+}
 
 const UNIT_ORDER = ["u1", "u2", "u3", "u4", "u5a", "u5b", "u5c", "u9"];
 const MANIFEST_ID = "virtual:unit-manifest";
@@ -47,7 +75,7 @@ function unitYaml(): Plugin {
     },
     transform(code, id) {
       if (!id.endsWith(".yaml")) return null;
-      const unit = normalizeUnit(parse(code), id.split("/").pop()!);
+      const unit = prerenderMarkdown(normalizeUnit(parse(code), id.split("/").pop()!));
       return { code: `export default ${JSON.stringify(unit)};`, map: null };
     },
   };

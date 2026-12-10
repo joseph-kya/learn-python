@@ -1,5 +1,4 @@
 // Exam-style question parts: select (one / all that apply), gaps (text or dropdown), console output.
-import { marked } from "marked";
 import { h } from "../dom.ts";
 import type { Exercise } from "../types.ts";
 
@@ -12,7 +11,7 @@ export interface AnswerInput {
 
 type Answers = Record<string, string | number[]>;
 
-const inline = (s: string) => marked.parseInline(s, { async: false }) as string;
+const inline = (s: string) => s;
 const letter = (i: number) => `(${String.fromCharCode(97 + i)})`;
 
 export function quizForm(ex: Exercise, saved: string, onChange: () => void): AnswerInput {
