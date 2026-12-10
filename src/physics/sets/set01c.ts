@@ -544,13 +544,13 @@ const balloonFig = (p: P) => {
   const body =
     arrow(30, 160, W - 6, 160, "fig-axis") +
     arrow(30, 170, 30, 8, "fig-axis") +
-    text(W - 8, 152, sym("x"), "end", "fig-label") +
-    text(38, 16, sym("y"), "start", "fig-label") +
+    text(W - 8, 152, "x (m)", "end", "fig-small") +
+    text(38, 16, "y (m)", "start", "fig-small") +
     path(d, "fig-curve") +
     dot(X(xB), Y((xB * xB) / p.k), 4) +
     text(X(xB) - 8, Y((xB * xB) / p.k) - 8, "B", "end", "fig-label") +
     text(X(xm * 0.62), Y((xm * 0.62) ** 2 / p.k) - 20, `y = x²/${f(p.k)}`, "end", "fig-label") +
-    text(34, 176, "A", "start", "fig-small");
+    text(34, 176, "A (0, 0)", "start", "fig-small");
   return svgFig(W, H + 4, body, `A balloon follows the path y = x squared over ${f(p.k)}`);
 };
 

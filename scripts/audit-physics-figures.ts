@@ -52,8 +52,40 @@ function checkGraph(id: string, svg: string, p: P) {
   }
 }
 
+function checkModels(id: string, models: string[], p: P) {
+  if (id !== "p01-t03" && id !== "p01-t04") return 0;
+  const [first, second] = models.join("").match(/<svg[\s\S]*?<\/svg>/g) ?? [];
+  const bike = id === "p01-t03";
+  const xMax = bike ? p.t2 * 1.05 : p.T * 1.06;
+  const end = bike ? p.t2 : p.T;
+  const g = 9.81;
+  const a = 2 * p.k;
+  const check = (svg: string, yMax: number, f: (t: number, piece: number) => number) => {
+    const pieces = [...svg.matchAll(/<path d="([^"]*)" class="fig-curve"/g)];
+    for (const [piece, match] of pieces.entries()) {
+      const samples = points(match[0]);
+      for (const [x, y] of samples) {
+        const t = (x - 46) * xMax / 260;
+        within((140 - y) * yMax / 122, f(t, piece), yMax * 0.003);
+      }
+      const expectedEnd = bike && piece === 0 ? p.t1 : end;
+      within((samples.at(-1)![0] - 46) * xMax / 260, expectedEnd, 0.015);
+    }
+  };
+  if (bike) {
+    check(first, p.v * 1.25, (t, piece) => piece === 0 ? a * t : p.v);
+    check(second, a * 1.5, (_t, piece) => piece === 0 ? a : 0);
+    within(p.v * (p.t2 - p.t1 / 2), p.s2, 0.00001);
+  } else {
+    check(first, g * end * 1.15, t => g * t);
+    check(second, 0.5 * g * end ** 2 * 1.15, t => 0.5 * g * t ** 2);
+  }
+  return 2;
+}
+
 const browser = await chromium.launch();
-const evidence: unknown[] = [];
+const evidence: { id: string; seed: number; count: number; clipped: string[] }[] = [];
+let modelsChecked = 0;
 try {
   const page = await browser.newPage({ viewport: { width: 360, height: 780 }, colorScheme: "light" });
   const css = ["src/style.css", "src/ui/physics.css"].map(file => readFileSync(file, "utf8")).join("\n");
@@ -63,9 +95,10 @@ try {
       const prompt = twin.figure?.(p) ?? "";
       if (prompt) checkGraph(twin.id, prompt, p);
       const models = twin.parts.flatMap(part => part.kind === "self" ? [part.reveal(p) ?? ""] : []);
+      modelsChecked += checkModels(twin.id, models, p);
       const plots = [prompt, ...models].flatMap(html => html.match(/<svg[\s\S]*?<\/svg>/g) ?? []);
       if (!plots.length) continue;
-      await page.setContent(`<style>${css}</style><main style="padding:16px">${plots.join("")}</main>`);
+      await page.setContent(`<style>${css}</style><div id="figures" style="padding:16px">${plots.join("")}</div>`);
       const clipped = await page.locator("svg.fig-svg").evaluateAll(figures => figures.flatMap(figure => {
         const { width, height } = (figure as SVGSVGElement).viewBox.baseVal;
         return [...figure.querySelectorAll("text, line, circle, path, rect, polygon")].flatMap(el => {
@@ -75,11 +108,12 @@ try {
         });
       }));
       evidence.push({ id: twin.id, seed, p, count: plots.length, clipped });
-      await page.locator("main").screenshot({ path: `${output}/${twin.id}-seed${seed}-360x780.png` });
+      await page.locator("#figures").screenshot({ path: `${output}/${twin.id}-seed${seed}-360x780.png` });
     }
   }
   writeFileSync(`${output}/measurements.json`, JSON.stringify(evidence, null, 2));
-  console.log(`Rendered ${evidence.length} figure-bearing twin/seed combinations. Checked 12 analytic plots.`);
+  assert.ok(evidence.every(figure => !figure.clipped.length), "SVG elements extend outside the viewBox; see measurements.json");
+  console.log(`Rendered ${evidence.length} figure-bearing twin/seed combinations. Checked ${12 + modelsChecked} analytic plots.`);
 } finally {
   await browser.close();
 }
