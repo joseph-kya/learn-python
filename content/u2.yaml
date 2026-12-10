@@ -1,0 +1,458 @@
+id: u2
+number: "2"
+title: A first contact with Python
+short: First contact
+vaultRef: 2 A First Contact with Python
+summary: |
+  A Python program is a text file of statements that run top to bottom. `print(…)` writes its arguments to the console, **separated by one space**, and ends the line. Two keyword arguments change that: `sep` (what goes between the arguments) and `end` (what comes after, `"\n"` by default).
+
+  `input()` reads one line typed by the user and **always returns a string**, even if the user types `3`. Convert it yourself: `float(input())`, `int(input())`. One `input()` call reads one line, so four values on four lines need four calls, in that order. A prompt like `input("Radius: ")` is printed first, and in CodeRunner that prompt becomes part of your output. The graded tasks expect **no prompt** unless their sample output shows one. The exercises here follow that rule.
+
+  Indentation is part of the syntax. The lines that belong to an `if` are indented (4 spaces); forgetting the indent after a `:` gives `IndentationError`, mixing tabs and spaces gives `TabError`. `#` starts a comment up to the end of the line. A statement can be split inside brackets, or with a `\` at the very end of the line. To swap two variables the classic way, save one value in a helper variable first, or the second assignment copies the already overwritten value.
+examples:
+  - title: print with sep and end
+    code: |
+      print("Rover", "is", "ready")
+      print("10", "45", "30", sep=":")
+      print("no newline", end=" | ")
+      print("same line")
+  - title: Reading input and converting it
+    stdin: |
+      2.5
+    code: |
+      inp = input()          # always a str
+      r = float(inp)         # now a number
+      a = 3.14159 * r * r
+      print("Area of a circle with radius", r, "=", a)
+    note: Change the input in your head to `3`. The output says `3.0`, because `r` is a float.
+  - title: Swap with a helper variable
+    code: |
+      a = 7
+      b = 3
+      if a > b:
+          h = a      # save a before it is overwritten
+          a = b
+          b = h
+      print(a, b)
+exercises:
+  - id: u2-ex01
+    kind: drill
+    difficulty: 1
+    title: Status lines
+    concepts: [print]
+    prompt: |
+      Write a program that prints these two lines, exactly:
+
+      ```
+      Rover online
+      Battery: 100%
+      ```
+    starter: |
+      # print two lines
+    tests:
+      - in: ""
+        out: |
+          Rover online
+          Battery: 100%
+        msg: Prints the two status lines
+    hints:
+      - One `print` call per line.
+      - "`print(\"Battery: 100%\")` prints the second line."
+    solution: |
+      print("Rover online")
+      print("Battery: 100%")
+  - id: u2-ex02
+    kind: drill
+    difficulty: 1
+    title: Several arguments
+    concepts: [print, variables]
+    prompt: |
+      The variables are already set. Print one line that reads `Mia starts in 2026 with 3 sensors`, using **one** `print` call with several arguments (no `+`).
+    starter: |
+      name = "Mia"
+      year = 2026
+      sensors = 3
+      # print the sentence
+    tests:
+      - in: ""
+        out: |
+          Mia starts in 2026 with 3 sensors
+        msg: Prints the sentence
+      - uses: [print]
+        forbid: [f-string]
+        msg: Uses print with several arguments
+    hints:
+      - "`print` puts one space between its arguments."
+      - "`print(name, \"starts in\", year, …)`"
+    solution: |
+      name = "Mia"
+      year = 2026
+      sensors = 3
+      print(name, "starts in", year, "with", sensors, "sensors")
+  - id: u2-ex03
+    kind: drill
+    difficulty: 1
+    title: A clock with sep
+    concepts: [print, sep]
+    prompt: |
+      Print the time as `10:45:30` using **one** `print` call with the three variables and the `sep` argument.
+    starter: |
+      hours = 10
+      minutes = 45
+      seconds = 30
+    tests:
+      - in: ""
+        out: |
+          10:45:30
+        msg: Prints 10:45:30
+    hints:
+      - "`sep` replaces the space between the arguments."
+      - "`print(hours, minutes, seconds, sep=\":\")`"
+    solution: |
+      hours = 10
+      minutes = 45
+      seconds = 30
+      print(hours, minutes, seconds, sep=":")
+  - id: u2-ex04
+    kind: drill
+    difficulty: 1
+    title: Greet the operator
+    concepts: [input, print]
+    prompt: |
+      Read a name (one line) and print a greeting. No prompt text in `input()`.
+
+      | Input | Output |
+      | --- | --- |
+      | `Mia` | `Hello, Mia!` |
+    starter: |
+      name = input()
+    tests:
+      - in: [Mia]
+        out: |
+          Hello, Mia!
+      - in: [Jonas]
+        out: |
+          Hello, Jonas!
+      - in: [R2]
+        out: |
+          Hello, R2!
+    hints:
+      - "With commas, `print` would add a space before the `!`. Join the strings with `+` instead."
+      - "`print(\"Hello, \" + name + \"!\")`"
+    solution: |
+      name = input()
+      print("Hello, " + name + "!")
+  - id: u2-ex05
+    kind: drill
+    difficulty: 2
+    title: Area of a panel
+    concepts: [input, float, print]
+    prompt: |
+      A solar panel is a rectangle. Read its width and then its height (one decimal number per line) and print the area as a float.
+
+      | Input | Output |
+      | --- | --- |
+      | `3`<br>`2.5` | `Area: 7.5` |
+      | `4`<br>`5` | `Area: 20.0` |
+    starter: |
+      width = input()
+    tests:
+      - in: [3, 2.5]
+        out: |
+          Area: 7.5
+      - in: [4, 5]
+        out: |
+          Area: 20.0
+        msg: "Whole numbers still give a float: 20.0"
+      - in: [0.5, 0.5]
+        out: |
+          Area: 0.25
+    hints:
+      - "`input()` returns a string. Convert with `float(…)` before multiplying."
+      - "Two inputs: `width = float(input())` and `height = float(input())`."
+    solution: |
+      width = float(input())
+      height = float(input())
+      print("Area:", width * height)
+  - id: u2-ex06
+    kind: drill
+    difficulty: 1
+    title: Swap with a helper
+    concepts: [swap, assignment]
+    prompt: |
+      Swap the values of `a` and `b` using a helper variable `h`. Don't write `a, b = b, a` (that comes in unit 3). After your code, `a` must be `3` and `b` must be `7`.
+    starter: |
+      a = 7
+      b = 3
+      # swap a and b using h
+    tests:
+      - expr: a
+        expect: "3"
+        msg: a is 3 afterwards
+      - expr: b
+        expect: "7"
+        msg: b is 7 afterwards
+      - forbid: [tuple-unpack]
+        msg: Swaps with a helper variable, not with a, b = b, a
+    hints:
+      - "Save `a` in `h` first, or its value is lost."
+      - "`h = a`, then `a = b`, then `b = h`."
+    solution: |
+      a = 7
+      b = 3
+      h = a
+      a = b
+      b = h
+  - id: u2-ex07
+    kind: drill
+    difficulty: 2
+    title: Make sure a ≤ b
+    concepts: [if, swap, input]
+    prompt: |
+      Read two whole numbers `a` and `b` (one per line). If `a` is greater than `b`, swap them. Then print both on one line.
+
+      | Input | Output |
+      | --- | --- |
+      | `7`<br>`3` | `3 7` |
+      | `2`<br>`9` | `2 9` |
+    starter: |
+      a = int(input())
+      b = int(input())
+    tests:
+      - in: [7, 3]
+        out: |
+          3 7
+      - in: [2, 9]
+        out: |
+          2 9
+      - in: [5, 5]
+        out: |
+          5 5
+        msg: Equal values stay as they are
+      - in: [-1, -8]
+        out: |
+          -8 -1
+    hints:
+      - "Only swap when `a > b`. The three swap lines are indented under the `if`."
+      - "`if a > b:` then `h = a`, `a = b`, `b = h`, then `print(a, b)` without indent."
+    solution: |
+      a = int(input())
+      b = int(input())
+      if a > b:
+          h = a
+          a = b
+          b = h
+      print(a, b)
+  - id: u2-ex08
+    kind: drill
+    difficulty: 2
+    title: Waypoints
+    concepts: [input, print, sep]
+    prompt: |
+      Read three waypoint names (one per line) and print the route in the order they were read, joined by ` -> `.
+
+      | Input | Output |
+      | --- | --- |
+      | `Dock`<br>`Lab`<br>`Gate` | `Dock -> Lab -> Gate` |
+    starter: ""
+    tests:
+      - in: [Dock, Lab, Gate]
+        out: |
+          Dock -> Lab -> Gate
+      - in: [A, B, C]
+        out: |
+          A -> B -> C
+      - in: [Hall 1, Hall 2, Exit]
+        out: |
+          Hall 1 -> Hall 2 -> Exit
+        msg: Names may contain spaces
+    hints:
+      - Read three times with `input()`.
+      - "`print(first, second, third, sep=\" -> \")`"
+    solution: |
+      first = input()
+      second = input()
+      third = input()
+      print(first, second, third, sep=" -> ")
+  - id: u2-ex09
+    kind: predict-output
+    difficulty: 1
+    title: sep and end
+    concepts: [print, sep, end]
+    prompt: |
+      What does this program print? Type the exact output.
+    starter: ""
+    tests: []
+    hints:
+      - "`sep=\"\"` puts nothing between the arguments."
+      - "`end=\" \"` replaces the line break with a space, so the next print continues on the same line."
+    solution: |
+      print("a", "b", sep="")
+      print("x", end=" ")
+      print("y")
+      print(1, 2, 3, sep=", ")
+  - id: u2-ex10
+    kind: predict-output
+    difficulty: 1
+    title: Swap trace
+    concepts: [swap, assignment]
+    prompt: |
+      What does this program print?
+    starter: ""
+    tests: []
+    hints:
+      - Follow each assignment with a small table of `a`, `b`, `h`.
+      - "`h` keeps the old value of `a`."
+    solution: |
+      a = 5
+      b = 8
+      h = a
+      a = b
+      b = h
+      print(a, b, h)
+  - id: u2-ex11
+    kind: predict-output
+    difficulty: 2
+    title: The prompt in the output
+    concepts: [input, float, codeRunner]
+    stdin: |
+      2.5
+    prompt: |
+      The program gets one input line, `2.5`. As in CodeRunner, the typed input itself does not appear in the output, but the prompt text of `input(…)` does, with no line break after it. What is the output?
+    starter: ""
+    tests: []
+    hints:
+      - 'The prompt `Radius: ` is printed first, and the cursor stays on that line.'
+      - "`2 * r` is a float: `5.0`."
+    solution: |
+      r = float(input("Radius: "))
+      print("Diameter:", 2 * r)
+  - id: u2-ex12
+    kind: fix-the-bug
+    difficulty: 1
+    title: The missing indent
+    concepts: [indentation, if]
+    prompt: |
+      The program should print `Too fast!` for a speed above 3 and `OK` otherwise. It does not even start. Fix it.
+
+      | Input | Output |
+      | --- | --- |
+      | `5` | `Too fast!` |
+      | `2` | `OK` |
+    starter: |
+      speed = int(input())
+      if speed > 3:
+      print("Too fast!")
+      else:
+          print("OK")
+    tests:
+      - in: [5]
+        out: |
+          Too fast!
+      - in: [2]
+        out: |
+          OK
+      - in: [3]
+        out: |
+          OK
+        msg: "3 is not above 3"
+    hints:
+      - Read the error message. Which line does it point to?
+      - The line after `if speed > 3:` must be indented by 4 spaces.
+    solution: |
+      speed = int(input())
+      if speed > 3:
+          print("Too fast!")
+      else:
+          print("OK")
+  - id: u2-ex13
+    kind: fix-the-bug
+    difficulty: 1
+    title: Double the price
+    concepts: [input, float, types]
+    prompt: |
+      Read a price and print it doubled. The program runs, but the output is wrong. Fix it.
+
+      | Input | Output |
+      | --- | --- |
+      | `2.5` | `Double: 5.0` |
+    starter: |
+      price = input()
+      print("Double:", price * 2)
+    tests:
+      - in: [2.5]
+        out: |
+          Double: 5.0
+      - in: [10]
+        out: |
+          Double: 20.0
+    hints:
+      - What type does `input()` return? What does `*` do with that type?
+      - "Convert first: `price = float(input())`."
+    solution: |
+      price = float(input())
+      print("Double:", price * 2)
+  - id: u2-ex14
+    kind: fix-the-bug
+    difficulty: 1
+    title: The lost value
+    concepts: [swap]
+    prompt: |
+      Read two numbers and print them in swapped order. Fix the swap.
+
+      | Input | Output |
+      | --- | --- |
+      | `4`<br>`9` | `9 4` |
+    starter: |
+      a = int(input())
+      b = int(input())
+      a = b
+      b = a
+      print(a, b)
+    tests:
+      - in: [4, 9]
+        out: |
+          9 4
+      - in: [1, 1]
+        out: |
+          1 1
+      - in: [-3, 0]
+        out: |
+          0 -3
+    hints:
+      - After `a = b`, the old value of `a` is gone.
+      - Save `a` in a helper variable before you overwrite it.
+    solution: |
+      a = int(input())
+      b = int(input())
+      h = a
+      a = b
+      b = h
+      print(a, b)
+  - id: u2-ex15
+    kind: fix-the-bug
+    difficulty: 2
+    title: CodeRunner says no
+    concepts: [input, codeRunner]
+    prompt: |
+      The program works when you try it by hand, but CodeRunner marks it wrong. The expected output is:
+
+      | Input | Output |
+      | --- | --- |
+      | `Mia` | `Welcome, Mia!` |
+    starter: |
+      name = input("Enter your name: ")
+      print("Welcome,", name + "!")
+    tests:
+      - in: [Mia]
+        out: |
+          Welcome, Mia!
+      - in: [Lea]
+        out: |
+          Welcome, Lea!
+    hints:
+      - Compare your output with the expected output character by character. What comes before `Welcome`?
+      - Remove the prompt text from `input()`.
+    solution: |
+      name = input()
+      print("Welcome,", name + "!")

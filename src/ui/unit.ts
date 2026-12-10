@@ -1,0 +1,100 @@
+import { GROUPS, ordered, unitById } from "../content.ts";
+import { h, svg } from "../dom.ts";
+import { createEditor } from "../editor.ts";
+import { icons } from "../icons.ts";
+import { md } from "../md.ts";
+import { runner } from "../py/runner.ts";
+import * as store from "../store.ts";
+import type { Example, Unit } from "../types.ts";
+import { difficulty, solvedCount, statusIcon } from "./common.ts";
+import { renderRun } from "./results.ts";
+
+function exampleBlock(ex: Example, i: number, cleanups: (() => void)[]): HTMLElement {
+  const out = h("div", { "aria-live": "polite" });
+  const frame = h("div", { class: "editor-frame" });
+  let busy = false;
+  const btn = h("button", { class: "btn quiet", type: "button" }, svg(icons.play), "Run") as HTMLButtonElement;
+  const run = async () => {
+    if (busy) {
+      runner.stop();
+      return;
+    }
+    busy = true;
+    btn.replaceChildren(svg(icons.stop), "Stop");
+    const res = await runner.run(view.state.doc.toString(), ex.stdin ?? "");
+    out.replaceChildren(renderRun(res));
+    busy = false;
+    btn.replaceChildren(svg(icons.play), "Run");
+  };
+  btn.addEventListener("click", run);
+  const view = createEditor({ doc: ex.code.replace(/\n$/, ""), parent: frame, label: `Example ${i + 1} code, editable`, onPrimary: run, onSecondary: run });
+  cleanups.push(() => view.destroy());
+  return h(
+    "article",
+    { class: "example" },
+    h("div", { class: "example-head" }, h("h3", null, ex.title), btn),
+    frame,
+    ex.stdin ? h("p", { class: "example-note" }, "Input fed to the program: ", h("code", null, ex.stdin.trim().split("\n").join(" ⏎ "))) : null,
+    ex.note ? h("div", { class: "example-note prose", html: md(ex.note) }) : null,
+    out,
+  );
+}
+
+export function unitPage(id: string, cleanups: (() => void)[]): HTMLElement {
+  const unit = unitById(id) as Unit | undefined;
+  if (!unit) return h("div", { class: "narrow" }, h("h1", { tabindex: "-1" }, "Unit not found"), h("p", null, h("a", { href: "#/" }, "All units")));
+  const list = ordered(unit);
+  const firstOpen = list.find((e) => !store.get(e.id).solved) ?? list[0];
+
+  return h(
+    "div",
+    { class: "narrow" },
+    h("nav", { class: "crumbs", "aria-label": "Breadcrumb" }, h("a", { href: "#/" }, svg(icons.back), "Units")),
+    h(
+      "header",
+      { class: "unit-head" },
+      h("div", { class: "num" }, `Unit ${unit.number}`),
+      h("h1", { tabindex: "-1" }, unit.title),
+      h("p", { class: "vault" }, `Follows the VO note “${unit.vaultRef}”.`),
+    ),
+    h("section", { class: "section prose", "aria-label": "Explanation", html: md(unit.summary) }),
+    h("section", { class: "section", "aria-labelledby": "ex-h" }, h("h2", { id: "ex-h" }, "Try it"), unit.examples.map((e, i) => exampleBlock(e, i, cleanups))),
+    h(
+      "section",
+      { class: "section", "aria-labelledby": "list-h" },
+      h(
+        "div",
+        { class: "row-gap", style: "justify-content: space-between" },
+        h("h2", { id: "list-h" }, `Exercises · ${solvedCount(unit)} of ${list.length} solved`),
+        h("a", { class: "btn primary", href: `#/e/${firstOpen.id}` }, solvedCount(unit) === 0 ? "Start" : "Next unsolved"),
+      ),
+      GROUPS.map((g) => {
+        const exs = list.filter(g.test);
+        if (!exs.length) return null;
+        return h(
+          "div",
+          { class: "group" },
+          h("h3", null, `${g.title} (${exs.length})`),
+          h(
+            "ol",
+            { class: "ex-list" },
+            exs.map((e) =>
+              h(
+                "li",
+                null,
+                h(
+                  "a",
+                  { class: "ex-row", href: `#/e/${e.id}` },
+                  statusIcon(e.id),
+                  h("span", { class: "ex-n", "aria-hidden": "true" }, list.indexOf(e) + 1),
+                  h("span", { class: "title" }, e.title),
+                  difficulty(e.difficulty),
+                ),
+              ),
+            ),
+          ),
+        );
+      }),
+    ),
+  );
+}

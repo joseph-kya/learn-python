@@ -1,0 +1,283 @@
+id: u1
+number: "1"
+title: Foundations of programming
+short: Foundations
+vaultRef: 1 Foundations of Programming
+summary: |
+  An **algorithm** is a precise, step-by-step description of how to solve a problem. To count as one it must fit in a finite text, every step must be executable, it needs only finite memory at any moment, and it must stop after finitely many steps. Same input → same result (*determinacy*) and exactly one next step at every point (*determinism*) are extra, practical demands: the Nim program flips a coin and is still an algorithm.
+
+  Every algorithm is built from a few kinds of statements: **assignment** (`x ← 10 * 6 + 7`: evaluate the right side with the *current* values, then overwrite `x`), **sequence** (one statement after the other), **branching** (two-way `condition?` yes/no, or multiway `value = ?`), **repetition** and **subroutine calls**. A **head-controlled** loop (`While …` above the body) checks first and may run zero times; a **foot-controlled** loop (body, then `While …`) always runs at least once.
+
+  The exercises here are traces: read the pseudocode the way the structograms in the VO write it, keep a small table with one column per variable, and predict what is printed. `Output a, b` prints the values on one line separated by one space, like Python's `print(a, b)`. Each `Output` starts a new line. The examples show the same ideas in Python, so you can run and change them.
+examples:
+  - title: Tracing assignments
+    code: |
+      a = 5
+      b = a * 2
+      a = a + b      # uses the values at this moment: 5 + 10
+      print(a, b)
+    note: The right side is evaluated first, with the old values. Changing `a` later does not change `b`.
+  - title: A head-controlled loop
+    code: |
+      x = 20
+      n = 0
+      while x > 1:     # checked before every pass
+          x = x / 2
+          n = n + 1
+      print(n, x)
+    note: Change `x = 20` to `x = 0.5` and run again. The loop body never runs.
+  - title: A subroutine
+    code: |
+      def factorial(n):
+          fac = 1
+          for i in range(2, n + 1):
+              fac = fac * i
+          return fac
+
+      print(factorial(4), factorial(0))
+    note: The same subroutine is called twice with different arguments. Functions get their own chapter later.
+exercises:
+  - id: u1-ex01
+    kind: predict-output
+    difficulty: 1
+    title: Three assignments
+    concepts: [assignment, trace]
+    prompt: |
+      Trace the pseudocode and type exactly what it outputs.
+    showLang: text
+    show: |
+      a ← 4
+      b ← a * 3
+      a ← a + b
+      b ← b - a
+      Output a, b
+    hints:
+      - Make a table with columns `a` and `b` and fill in one row per line.
+      - After line 3, `a` is 16 and `b` is still 12.
+    solution: |
+      a = 4
+      b = a * 3
+      a = a + b
+      b = b - a
+      print(a, b)
+    starter: ""
+    tests: []
+  - id: u1-ex02
+    kind: predict-output
+    difficulty: 1
+    title: The bigger value
+    concepts: [branching, two-way]
+    prompt: |
+      A two-way branch picks one of two statements. What is printed?
+    showLang: text
+    show: |
+      x ← 7
+      y ← 12
+      x ← x + 6
+      x > y ?
+        yes: big ← x
+        no:  big ← y
+      Output big, x - y
+    hints:
+      - Update `x` before you evaluate the condition.
+      - "`x` is 13 when the condition is tested, so the yes branch runs."
+    solution: |
+      x = 7
+      y = 12
+      x = x + 6
+      if x > y:
+          big = x
+      else:
+          big = y
+      print(big, x - y)
+    starter: ""
+    tests: []
+  - id: u1-ex03
+    kind: predict-output
+    difficulty: 1
+    title: A multiway branch
+    concepts: [branching, multiway]
+    prompt: |
+      A multiway branch compares one value with several cases and runs exactly one of them. The robot reads command code `c`. What is printed?
+    showLang: text
+    show: |
+      c ← 5
+      c ← c mod 4
+      c = ?
+        0: text ← "stop"
+        1: text ← "forward"
+        2: text ← "back"
+        otherwise: text ← "turn"
+      Output text
+    hints:
+      - "`mod` is the remainder of the division: 5 mod 4."
+      - 5 mod 4 is 1.
+    solution: |
+      c = 5
+      c = c % 4
+      match c:
+          case 0:
+              text = "stop"
+          case 1:
+              text = "forward"
+          case 2:
+              text = "back"
+          case _:
+              text = "turn"
+      print(text)
+    starter: ""
+    tests: []
+  - id: u1-ex04
+    kind: predict-output
+    difficulty: 2
+    title: Halving until one
+    concepts: [repetition, head-controlled, trace]
+    prompt: |
+      A head-controlled loop. How many times does the body run for `x = 40`? Type the output.
+    showLang: text
+    show: |
+      x ← 40
+      n ← 0
+      While x > 1
+          x ← x / 2
+          n ← n + 1
+      Output n
+    hints:
+      - Write the values of `x` after each pass: 20, 10, …
+      - Keep going until `x` is no longer greater than 1. 1.25 is still greater than 1.
+    solution: |
+      x = 40
+      n = 0
+      while x > 1:
+          x = x / 2
+          n = n + 1
+      print(n)
+    starter: ""
+    tests: []
+  - id: u1-ex05
+    kind: predict-output
+    difficulty: 2
+    title: A loop that never runs
+    concepts: [repetition, head-controlled]
+    prompt: |
+      Same loop, different start value. What is printed? (A number with a decimal point is printed with its decimal point.)
+    showLang: text
+    show: |
+      x ← 0.75
+      n ← 0
+      While x > 1
+          x ← x / 2
+          n ← n + 1
+      Output n, x
+    hints:
+      - A head-controlled loop checks the condition before the first pass.
+      - "0.75 > 1 is false, so the body runs zero times."
+    solution: |
+      x = 0.75
+      n = 0
+      while x > 1:
+          x = x / 2
+          n = n + 1
+      print(n, x)
+    starter: ""
+    tests: []
+  - id: u1-ex06
+    kind: predict-output
+    difficulty: 2
+    title: Checked at the foot
+    concepts: [repetition, foot-controlled]
+    prompt: |
+      Now the condition sits at the **foot** of the loop. What is printed?
+    showLang: text
+    show: |
+      x ← 0.75
+      n ← 0
+      Repeat
+          x ← x / 2
+          n ← n + 1
+      While x > 1
+      Output n, x
+    hints:
+      - A foot-controlled loop runs the body first and checks afterwards.
+      - After one pass `x` is 0.375. Is 0.375 > 1?
+    solution: |
+      x = 0.75
+      n = 0
+      while True:
+          x = x / 2
+          n = n + 1
+          if not x > 1:
+              break
+      print(n, x)
+    starter: ""
+    tests: []
+  - id: u1-ex07
+    kind: predict-output
+    difficulty: 2
+    title: Calling a subroutine twice
+    concepts: [subroutine, repetition, trace]
+    prompt: |
+      The subroutine `Factorial` is called twice with different arguments. What is printed?
+    showLang: text
+    show: |
+      Factorial (IN n)
+          fac ← 1
+          for i ← 2 to n
+              fac ← fac × i
+          Result ← fac
+
+      a ← Factorial(5)
+      b ← Factorial(3)
+      Output a - b, Factorial(1)
+    hints:
+      - "Factorial(5) = 1 · 2 · 3 · 4 · 5."
+      - "For n = 1 the loop from 2 to 1 does not run, so the result stays 1."
+    solution: |
+      def factorial(n):
+          fac = 1
+          for i in range(2, n + 1):
+              fac = fac * i
+          return fac
+
+      a = factorial(5)
+      b = factorial(3)
+      print(a - b, factorial(1))
+    starter: ""
+    tests: []
+  - id: u1-ex08
+    kind: predict-output
+    difficulty: 3
+    title: Two Nim moves
+    concepts: [nim, branching, mod, trace]
+    prompt: |
+      A simplified, deterministic version of the computer's move in Nim (take up to `max_take` matches; whoever takes the last match wins). The computer tries to leave a multiple of `max_take + 1`. What is printed?
+    showLang: text
+    show: |
+      matches ← 22
+      max_take ← 3
+      take ← matches mod (max_take + 1)
+      take = 0 ?
+        yes: take ← 1
+      matches ← matches – take
+      Output take, matches
+      take ← matches mod (max_take + 1)
+      take = 0 ?
+        yes: take ← 1
+      Output take
+    hints:
+      - 22 mod 4 is 2.
+      - After the first move 20 matches are left, and 20 mod 4 is 0, so the yes branch runs.
+    solution: |
+      matches = 22
+      max_take = 3
+      take = matches % (max_take + 1)
+      if take == 0:
+          take = 1
+      matches = matches - take
+      print(take, matches)
+      take = matches % (max_take + 1)
+      if take == 0:
+          take = 1
+      print(take)
+    starter: ""
+    tests: []

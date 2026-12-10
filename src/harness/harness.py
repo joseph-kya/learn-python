@@ -279,6 +279,8 @@ def _run_test(test, code):
             return res
         if _norm_end(stdout) == _norm_end(expected):
             res["ok"] = True
+        elif _norm_end(stdout) == "":
+            res["detail"] = f"Your program printed nothing. The first expected line is {_norm_end(expected).split(chr(10))[0]!r}."
         else:
             res["detail"] = _first_diff(_norm_end(expected), _norm_end(stdout))
         return res
