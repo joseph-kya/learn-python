@@ -99,6 +99,40 @@ async function typeCode(page: Page, code: string) {
   await page.keyboard.insertText(code);
 }
 
+/** Horizontal overflow on a phone: the page itself must not scroll sideways, and no element may stick out of
+ *  the viewport unless it sits inside a scroll box (code block, table, editor) that itself fits. The second
+ *  check matters because html/body use overflow-x: clip, which hides overflow from scrollWidth. */
+async function phoneOverflow(page: Page): Promise<{ scrollWidth: number; clientWidth: number; bad: string[] }> {
+  return page.evaluate(() => {
+    const vw = document.documentElement.clientWidth;
+    const bad: string[] = [];
+    const scrollBox = (el: Element) => ["auto", "scroll", "hidden", "clip"].includes(getComputedStyle(el).overflowX);
+    for (const el of document.querySelectorAll("body *")) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.right <= vw + 1) continue;
+      let p = el.parentElement;
+      let contained = false;
+      for (; p && p !== document.body; p = p.parentElement) {
+        if (scrollBox(p) && p.getBoundingClientRect().right <= vw + 1) {
+          contained = true;
+          break;
+        }
+      }
+      if (!contained) bad.push(`${el.tagName.toLowerCase()}${el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/).join(".") : ""} (right ${Math.round(r.right)})`);
+    }
+    return { scrollWidth: document.documentElement.scrollWidth, clientWidth: vw, bad: bad.slice(0, 6) };
+  });
+}
+
+async function expectNoOverflow(page: Page, where: string, note: (l: string) => void) {
+  const o = await phoneOverflow(page);
+  note(`${where}: scrollWidth ${o.scrollWidth} <= clientWidth ${o.clientWidth}${o.bad.length ? "; sticking out: " + o.bad.join(", ") : ""}`);
+  expect(o.scrollWidth <= o.clientWidth, `${where}: no horizontal page scroll (${o.scrollWidth} > ${o.clientWidth})`);
+  expect(o.bad.length === 0, `${where}: nothing clipped at the right edge (${o.bad.join(", ")})`);
+}
+
+const px = (page: Page, sel: string, prop: string) => page.locator(sel).first().evaluate((el, p) => parseFloat(getComputedStyle(el).getPropertyValue(p)), prop);
+
 const journeys: Journey[] = [
   {
     id: "open-unit",
@@ -385,6 +419,113 @@ const journeys: Journey[] = [
       await page.waitForSelector(".verdict.pass");
       note(`class mini-project pass: ${await page.textContent(".verdict")}`);
       await shot("class-mini-project-pass");
+    },
+  },
+  {
+    id: "phone",
+    title: "On a 390 px phone: no screen scrolls sideways, inputs are 16 px, Run/Check sit in a bottom bar, and an exercise is solved by tapping Check",
+    async run({ browser, dir, note }) {
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 3,
+        isMobile: true,
+        hasTouch: true,
+        userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      });
+      const page = await context.newPage();
+      const shot = (name: string) => page.screenshot({ path: join(dir, `phone--${name}.png`) });
+      try {
+        // home
+        await page.goto(BASE);
+        await ready(page);
+        await expectNoOverflow(page, "home", note);
+        expect((await page.locator(".unit-row .strip").count()) === 0, "no progress dashes under unit titles");
+        await shot("home");
+        // unit + the long unit 7 lesson that used to be clipped
+        await page.goto(BASE + "#/u/u2");
+        await page.waitForSelector(".unit-head h1");
+        await expectNoOverflow(page, "unit 2", note);
+        expect((await page.locator(".unit-head .crumb").boundingBox())!.height >= 44, "Units crumb is a 44 px target");
+        await page.goto(BASE + "#/u/u7");
+        await page.waitForSelector(".unit-head h1");
+        const readingW = await page.locator(".reading").evaluate((el) => el.getBoundingClientRect().width);
+        note(`unit 7 reading column: ${Math.round(readingW)} px wide`);
+        expect(readingW <= 390, "unit 7 reading column fits the phone");
+        await expectNoOverflow(page, "unit 7 lesson", note);
+        // the detector must catch the old bug: restore the old grid and expect clipping to be reported
+        await page.addStyleTag({ content: ".unit-grid{grid-template-columns:none!important}.reading{min-width:auto!important}" });
+        expect((await phoneOverflow(page)).bad.length > 0, "overflow check detects the old unit 7 clipping when the fix is undone");
+        await page.reload();
+        await page.waitForSelector(".unit-head h1");
+        await page.locator('.summary h2:has-text("Cheat-sheet")').scrollIntoViewIfNeeded();
+        await shot("unit7-cheat-sheet");
+        // exercise: bottom bar, 16 px editor and input, solve by tapping
+        await page.goto(BASE + "#/e/u2-ex04");
+        await page.waitForSelector(".editor-pane .cm-content");
+        await ready(page);
+        await expectNoOverflow(page, "exercise", note);
+        const bar = await page.locator(".toolbar").evaluate((el) => ({ pos: getComputedStyle(el).position, bottom: el.getBoundingClientRect().bottom }));
+        expect(bar.pos === "fixed" && Math.abs(bar.bottom - 844) <= 1, `Run/Check bar pinned to the bottom (${bar.pos}, bottom ${bar.bottom})`);
+        expect((await px(page, ".editor-pane .cm-editor", "font-size")) >= 16, "editor text is at least 16 px (no iOS zoom on focus)");
+        expect((await px(page, "#stdin", "font-size")) >= 16, "input box text is at least 16 px");
+        for (const sel of [".task-nav .crumb", ".pager .icon-btn", "#check", "#run"]) {
+          const b = (await page.locator(sel).first().boundingBox())!;
+          expect(b.height >= 44 && b.width >= 44, `${sel} is at least 44 x 44 (got ${Math.round(b.width)} x ${Math.round(b.height)})`);
+        }
+        expect(!(await page.locator(".results-empty .key-list").isVisible()), "no keyboard-shortcut card on a phone");
+        expect((await page.locator(".help-pane #hint").count()) === 1, "hints sit in their own card below the editor on a phone");
+        for (const [w, hgt] of [[360, 780], [430, 932], [390, 844]] as const) {
+          await page.setViewportSize({ width: w, height: hgt });
+          await page.evaluate(() => window.scrollTo(0, 0));
+          const gap = await page.evaluate(() => document.querySelector(".toolbar")!.getBoundingClientRect().top - document.querySelector("#stdin")!.getBoundingClientRect().bottom);
+          note(`${w}x${hgt}: Input box ends ${Math.round(gap)} px above the bottom bar on load`);
+          expect(gap >= 0, `${w}x${hgt}: the whole Input box is above the bottom bar on load`);
+        }
+        const pill = await page.locator(".py-status").evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color }));
+        expect(pill.bg !== "rgba(0, 0, 0, 0)" && pill.bg !== "transparent", `Python status is a visible pill on the plain bar (${pill.bg})`);
+        await page.tap(".editor-pane .cm-content");
+        await page.keyboard.press(`${MOD}+A`);
+        await page.keyboard.insertText('name = input()  # read the name from the console, then greet\nprint("Hello, " + name + "!")');
+        const wrapped = await page.locator(".editor-pane .cm-scroller").evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+        expect(wrapped, "long code lines wrap inside the editor instead of running off the right edge");
+        // leftmost x of each visual row of the wrapped first line: continuation rows start further right
+        const rowLefts = await page.locator(".editor-pane .cm-line").first().evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const rows = new Map<number, number>();
+          for (const r of range.getClientRects()) {
+            if (r.width === 0) continue;
+            const top = Math.round(r.top);
+            rows.set(top, Math.min(rows.get(top) ?? Infinity, Math.round(r.left)));
+          }
+          return [...rows.entries()].sort((x, y) => x[0] - y[0]).map(([, left]) => left);
+        });
+        note(`wrapped line 1: row starts at x = ${rowLefts.join(", ")}`);
+        expect(rowLefts.length >= 2 && rowLefts.slice(1).every((x) => x > rowLefts[0]), "wrapped continuation rows are indented (hanging indent)");
+        await page.tap("#check");
+        await page.waitForSelector(".verdict.pass");
+        await page.waitForTimeout(500);
+        note(`tapped Check: ${await page.textContent(".verdict")}`);
+        expect((await page.textContent("#check"))?.includes("Next exercise"), "Check turns into Next exercise");
+        await expectNoOverflow(page, "exercise after Check", note);
+        await shot("exercise-pass");
+        // quiz
+        await page.goto(BASE + "#/e/u3-ex25");
+        await page.waitForSelector(".quiz");
+        await expectNoOverflow(page, "quiz", note);
+        expect((await px(page, "#q0", "font-size")) >= 16, "quiz text field is at least 16 px");
+        expect((await px(page, "#q1", "font-size")) >= 16, "quiz select is at least 16 px");
+        // settings (and the account section when this build has sync)
+        await page.goto(BASE + "#/settings");
+        await page.waitForSelector(".settings h1");
+        await expectNoOverflow(page, "settings", note);
+        expect((await page.locator(".segmented button").first().boundingBox())!.height >= 44, "segmented buttons are 44 px tall");
+        expect(!(await page.locator(".keys-group").isVisible()), "Keyboard shortcut list hidden on a touch screen");
+        note((await page.locator("#acct-h").count()) ? "account section present and covered by the settings check" : "account section not in this build (no Firebase config); popover not reachable");
+        await shot("settings");
+      } finally {
+        await context.close();
+      }
     },
   },
 ];

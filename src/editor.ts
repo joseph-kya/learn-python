@@ -4,8 +4,8 @@ import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { python, pythonLanguage } from "@codemirror/lang-python";
 import { HighlightStyle, bracketMatching, indentOnInput, indentUnit, syntaxHighlighting } from "@codemirror/language";
-import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
-import { EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers, placeholder as ph } from "@codemirror/view";
+import { Compartment, EditorState, Prec, RangeSetBuilder, type Extension } from "@codemirror/state";
+import { Decoration, EditorView, ViewPlugin, drawSelection, highlightActiveLine, keymap, lineNumbers, placeholder as ph, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { highlightCode, tagHighlighter, tags as t } from "@lezer/highlight";
 
 const highlight = HighlightStyle.define([
@@ -27,10 +27,10 @@ const staticHighlighter = tagHighlighter([
 ]);
 
 const theme = EditorView.theme({
-  "&": { color: "var(--ink)", backgroundColor: "transparent", fontSize: "var(--code-size)" },
+  "&": { color: "var(--ink)", backgroundColor: "transparent", fontSize: "var(--input-code-size, var(--code-size))" },
   ".cm-content": { fontFamily: "var(--mono)", padding: "12px 0", caretColor: "var(--accent)" },
   ".cm-gutters": { backgroundColor: "transparent", color: "var(--faint)", border: "none", fontFamily: "var(--mono)" },
-  ".cm-lineNumbers .cm-gutterElement": { padding: "0 12px 0 20px", minWidth: "2.4em" },
+  ".cm-lineNumbers .cm-gutterElement": { padding: "0 var(--gutter-num-r, 12px) 0 var(--gutter-num-l, 20px)", minWidth: "2.4em" },
   ".cm-activeLine": { backgroundColor: "var(--line-active)" },
   ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--muted)" },
   "&.cm-focused": { outline: "none" },
@@ -40,6 +40,76 @@ const theme = EditorView.theme({
   ".cm-placeholder": { color: "var(--faint)" },
   ".cm-scroller": { lineHeight: "1.6", overflow: "auto" },
 });
+
+// Phones: wrap long lines instead of hiding them past the right edge, and keep the caret clear of
+// the bottom action bar (a fixed .toolbar) when CodeMirror scrolls it into view.
+const phone = typeof matchMedia === "function" ? matchMedia("(max-width: 699px)") : null;
+// Hanging indent for wrapped rows: a continuation row starts 2 columns deeper than its line's own
+// indentation. Python indents in steps of 4, so a continuation can never line up with a real block
+// level and never reads as a dedent. Done with padding-left + negative text-indent on the line.
+const HANG = 2;
+const hangCache = new Map<number, Decoration>();
+function hangDeco(cols: number): Decoration {
+  let d = hangCache.get(cols);
+  if (!d) {
+    d = Decoration.line({ attributes: { style: `padding-left: calc(6px + ${cols}ch); text-indent: -${cols}ch` } });
+    hangCache.set(cols, d);
+  }
+  return d;
+}
+function hangingIndent(view: EditorView): DecorationSet {
+  const b = new RangeSetBuilder<Decoration>();
+  const tab = view.state.tabSize;
+  for (const { from, to } of view.visibleRanges) {
+    for (let pos = from; pos <= to; ) {
+      const line = view.state.doc.lineAt(pos);
+      let cols = 0;
+      for (const ch of line.text) {
+        if (ch === " ") cols++;
+        else if (ch === "\t") cols += tab - (cols % tab);
+        else break;
+      }
+      b.add(line.from, line.from, hangDeco(cols + HANG));
+      pos = line.to + 1;
+    }
+  }
+  return b.finish();
+}
+const hangingIndentPlugin = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = hangingIndent(view);
+    }
+    update(u: ViewUpdate) {
+      if (u.docChanged || u.viewportChanged) this.decorations = hangingIndent(u.view);
+    }
+  },
+  { decorations: (v) => v.decorations },
+);
+
+const phoneExts: Extension = [
+  EditorView.lineWrapping,
+  hangingIndentPlugin,
+  EditorView.scrollMargins.of((view) => {
+    const bar = view.dom.closest(".editor-pane")?.querySelector<HTMLElement>(".toolbar");
+    return bar && getComputedStyle(bar).position === "fixed" ? { bottom: bar.offsetHeight + 8 } : null;
+  }),
+];
+const wrapComps = new Set<{ comp: Compartment; view: EditorView }>();
+phone?.addEventListener("change", () => {
+  for (const { comp, view } of wrapComps) view.dispatch({ effects: comp.reconfigure(phone.matches ? phoneExts : []) });
+});
+function phoneAware(view: EditorView, comp: Compartment): EditorView {
+  const entry = { comp, view };
+  wrapComps.add(entry);
+  const destroy = view.destroy.bind(view);
+  view.destroy = () => {
+    wrapComps.delete(entry);
+    destroy();
+  };
+  return view;
+}
 
 const pythonExts: Extension = [indentOnInput(), bracketMatching(), closeBrackets(), python(), syntaxHighlighting(highlight)];
 const pythonKeymapExts: Extension = keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]);
@@ -66,12 +136,14 @@ export function createEditor(o: EditorOptions): EditorView {
       { key: "Mod-Shift-Enter", run: () => (o.onSecondary?.(), true) },
     ]),
   );
+  const wrapComp = new Compartment();
   const view = new EditorView({
     parent: o.parent,
     state: EditorState.create({
       doc: o.doc,
       extensions: [
         keys,
+        wrapComp.of(phone?.matches ? phoneExts : []),
         o.plain ? [] : lineNumbers(),
         history(),
         drawSelection(),
@@ -95,7 +167,7 @@ export function createEditor(o: EditorOptions): EditorView {
       ],
     }),
   });
-  return view;
+  return phoneAware(view, wrapComp);
 }
 
 // ---------- Pooled EditorView for instant exercise-to-exercise navigation
@@ -140,6 +212,7 @@ function ensurePool(): PooledEditor {
   const histComp = new Compartment();
   const phComp = new Compartment();
   const attrComp = new Compartment();
+  const wrapComp = new Compartment();
   const callbacks: PooledEditor["callbacks"] = {};
   const entry: PooledEditor = {
     view: null as unknown as EditorView,
@@ -172,6 +245,7 @@ function ensurePool(): PooledEditor {
       doc: "",
       extensions: [
         keys,
+        wrapComp.of(phone?.matches ? phoneExts : []),
         modeComp.of(modeExt(false)),
         histComp.of(history()),
         drawSelection(),
@@ -187,6 +261,7 @@ function ensurePool(): PooledEditor {
       ],
     }),
   });
+  phoneAware(entry.view, wrapComp);
   pool = entry;
   return entry;
 }
