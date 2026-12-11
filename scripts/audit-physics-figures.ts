@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { paramsFor, SHEETS } from "../src/physics/sheets.ts";
+import { TRIPLES } from "../src/physics/sets/kit.ts";
 import type { P } from "../src/physics/types.ts";
 
 const output = "docs/audit-shots/figures";
@@ -16,6 +17,60 @@ function points(svg: string): number[][] {
 
 function within(got: number, expected: number, tolerance: number) {
   assert.ok(Math.abs(got - expected) <= tolerance, `${got} differs from ${expected}`);
+}
+
+// Recover dimensions from the actual SVG, including the endpoints of drawn arrows.
+function checkGeometry(id: string, svg: string, p: P) {
+  const lines = [...svg.matchAll(/<line x1="([^"]+)" y1="([^"]+)" x2="([^"]+)" y2="([^"]+)" class="fig-ink"/g)]
+    .map(match => match.slice(1).map(Number));
+  const angle = p.th * Math.PI / 180;
+  if (id === "p01-t19" || id === "p01-t17" || id === "p01-t18") {
+    const curve = svg.match(/<path d="M([^"]+Q[^"]+)" class="fig-curve"/);
+    assert.ok(curve);
+    const [x, y, cx, cy, endX, endY] = curve[1].split(/[ Q]+/).map(Number);
+    within(cx, (x + endX) / 2, 0.01);
+    if (id === "p01-t17") {
+      within((y - cy) / (cx - x), Math.tan(p.a * Math.PI / 180), 0.001);
+      within(endY, y, 0.01);
+    } else {
+      const [rise, run, length] = TRIPLES[p.tri];
+      if (id === "p01-t18") {
+        within((cy - y) / (cx - x), run / rise, 0.001);
+        within((endY - y) / (x - endX), rise / run, 0.001);
+      } else {
+        const scale = (endX - x) / (p.L * run / length);
+        within((y - cy) / (cx - x), Math.tan(angle), 0.001);
+        within((endY - y) / scale, p.h + p.L * rise / length, 0.01);
+      }
+    }
+  }
+  if (id === "p02-t10") {
+    const [, x, y, r] = svg.match(/<circle cx="([^"]+)" cy="([^"]+)" r="([^"]+)"/)!.map(Number);
+    assert.equal(lines.length, 2);
+    for (const [ax, ay, bx, by] of lines) {
+      within((ay - by) / (bx - ax), Math.tan(angle), 0.003);
+      within(Math.hypot(bx - x, by - y), r, 0.15);
+    }
+    within(Math.hypot(lines[0][2] - lines[1][2], lines[0][3] - lines[1][3]), 2 * r, 0.15);
+  }
+  if (id === "p02-t11") {
+    const [, x, y, endX, endY] = svg.match(/<line x1="([^"]+)" y1="([^"]+)" x2="([^"]+)" y2="([^"]+)" class="fig-ground"/)!.map(Number);
+    within((y - endY) / (endX - x), Math.tan(angle), 0.001);
+    assert.ok(svg.includes(`rotate(${-p.th} ${x} ${y})`));
+  }
+  if (id === "p02-t14") {
+    const [x, y, bx, by] = lines[0];
+    within(Math.atan2(x - bx, by - y), angle, 0.001);
+    const radius = Number(svg.match(/ a([\d.]+) 14/)![1]);
+    within(x - bx, radius, 0.1);
+  }
+  if (id === "p04-t04") {
+    const tops = [...svg.matchAll(/<rect [^>]*y="([\d.]+)" [^>]*height="([\d.]+)"/g)].map(m => Number(m[1]) + Number(m[2]));
+    const arrow = svg.match(/<g class="fig-axis"><line [^>]*y1="([\d.]+)"[^>]*\/><polygon points="[\d.]+,([\d.]+)/);
+    assert.ok(arrow);
+    within(Number(arrow[1]), tops[1], 0.1);
+    within(Number(arrow[2]), tops[0], 0.1);
+  }
 }
 
 function checkGraph(id: string, svg: string, p: P) {
@@ -94,17 +149,21 @@ try {
     for (const seed of seeds) {
       const p = paramsFor(twin, seed);
       const prompt = twin.figure?.(p) ?? "";
-      if (prompt) checkGraph(twin.id, prompt, p);
+      if (prompt) {
+        checkGraph(twin.id, prompt, p);
+        checkGeometry(twin.id, prompt, p);
+      }
       const models = twin.parts.flatMap(part => part.kind === "self" ? [part.reveal(p) ?? ""] : []);
       modelsChecked += checkModels(twin.id, models, p);
       const plots = [prompt, ...models].flatMap(html => html.match(/<svg[\s\S]*?<\/svg>/g) ?? []);
       if (!plots.length) continue;
-      await page.setContent(`<style>${css}</style><div id="figures" style="padding:16px">${plots.join("")}</div>`);
+      await page.setContent(`<style>${css}</style><div id="figures" style="padding:16px">${prompt}${models.join("")}</div>`);
       const clipped = await page.locator("svg.fig-svg").evaluateAll(figures => figures.flatMap(figure => {
-        const { width, height } = (figure as SVGSVGElement).viewBox.baseVal;
+        // Screen-space bounds include rotations and nested group transforms.
+        const frame = figure.getBoundingClientRect();
         return [...figure.querySelectorAll("text, line, circle, path, rect, polygon")].flatMap(el => {
-          const box = (el as SVGGraphicsElement).getBBox();
-          return box.x < -1 || box.y < -1 || box.x + box.width > width + 1 || box.y + box.height > height + 1
+          const box = el.getBoundingClientRect();
+          return box.left < frame.left - 1 || box.top < frame.top - 1 || box.right > frame.right + 1 || box.bottom > frame.bottom + 1
             ? [el.textContent || el.outerHTML] : [];
         });
       }));

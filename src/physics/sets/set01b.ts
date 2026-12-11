@@ -1,6 +1,6 @@
 // Set 01 (kinematics), twins of problems 10–17.
 import type { NumberField, P, Twin } from "../types.ts";
-import { arrow, path, svgFig, sym, text } from "../svg.ts";
+import { arrow, line, path, svgFig, sym, text } from "../svg.ts";
 import { ans, ansExpr, deg, distinct, f, g, hyp, n, rad, st, tx, u } from "./kit.ts";
 
 const L4 = "4 Kinematics – Position, Velocity and Acceleration";
@@ -296,11 +296,12 @@ const windFig = (p: P) => {
     arrow(ox, oy, ox + px * s, oy + wy * s, "fig-accent") +
     arrow(ox + px * s, oy + wy * s, ox + (px + wx) * s, oy, "fig-green") +
     arrow(ox, oy, ox + (px + wx) * s, oy, "fig-orange") +
-    text(ox + (px * s) / 2, oy + (wy * s) / 2 + 22, `${sym("v", "pw")} = ${f(p.vpw)} km/h`, "middle", "fig-label") +
+    text(ox + (px * s) / 2, oy + (wy * s) / 2 + 33, `${sym("v", "pw")} = ${f(p.vpw)} km/h`, "middle", "fig-label") +
     text(ox + (px + wx / 2) * s + 6, oy + (wy * s) / 2 + 6, sym("v", "w"), "start", "fig-label") +
     text(ox + ((px + wx) * s) / 2, oy - 10, `${sym("v", "pg")} (due east)`, "middle", "fig-label") +
     path(`M${ox + 27} ${oy} A27 27 0 0 1 ${ox + 27 * px / p.vpw} ${oy + 27 * wy / p.vpw}`, "fig-axis-line") +
-    text(ox + 35, oy + 12, "θ", "start", "fig-label") +
+    line(ox + 27, oy + 27 * wy / (2 * p.vpw), ox + 10, oy + 20, "fig-axis-line") +
+    text(ox + 7, oy + 32, "θ", "middle", "fig-label") +
     arrow(W - 30, 60, W - 30, 22, "fig-axis") +
     text(W - 30, 16, "N", "middle", "fig-small");
   return svgFig(W, H, body, "Tip to tail: the plane's air velocity points south of east, the wind adds north and east, the sum points due east.");
@@ -453,10 +454,10 @@ const projFig = (p: Record<string, number>) => {
     text(ox + 5, 14, "y (m)", "start", "fig-small") +
     text(ox - 6, oy + 15, "0", "end", "fig-small") +
     path(`M${ox} ${oy} Q${ox + span / 2} ${oy - span * Math.tan(angle) / 2} ${ox + span} ${oy}`, "fig-curve", true) +
-    arrow(ox, oy, ox + 58 * vx, oy - 58 * vy, "fig-accent") +
+    arrow(ox, oy, ox + 58 * vx, oy - 58 * vy, "fig-green") +
     text(ox + 58 * vx, oy - 58 * vy - 8, sym("v", "0"), "middle", "fig-label") +
     path(`M${ox + 28} ${oy} A28 28 0 0 0 ${ox + 28 * vx} ${oy - 28 * vy}`, "fig-axis-line") +
-    text(ox + 40, oy - 9, `α = ${f(p.a)}°`, "start", "fig-small");
+    text(ox + 32, oy + 17, `α = ${f(p.a)}°`, "start", "fig-small");
   return svgFig(320, 204, body, `A projectile launched at ${f(p.v0, 1)} m/s and ${f(p.a)}° from the origin`);
 };
 

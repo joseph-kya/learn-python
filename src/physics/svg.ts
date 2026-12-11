@@ -60,7 +60,7 @@ export interface PlotSpec {
   yTicks: number[];
   fmt: (x: number) => string;
   /** Pieces drawn as polylines (a jump in an a–t graph is two pieces). */
-  pieces: ((t: number) => number)[][] | { from: number; to: number; f: (t: number) => number }[];
+  pieces: { from: number; to: number; f: (t: number) => number }[];
   title?: string;
 }
 
@@ -90,7 +90,7 @@ export function plot(spec: PlotSpec): string {
     body += text(left - 6, Y(v) + 4, spec.fmt(v), "end", "fig-small");
     body += line(left, Y(v), W - right, Y(v), "fig-grid", true);
   }
-  for (const piece of spec.pieces as { from: number; to: number; f: (t: number) => number }[]) {
+  for (const piece of spec.pieces) {
     const pts: string[] = [];
     const n = 40;
     for (let i = 0; i <= n; i++) {
@@ -98,6 +98,18 @@ export function plot(spec: PlotSpec): string {
       pts.push(`${i === 0 ? "M" : "L"}${r1(X(t))} ${r1(Y(piece.f(t)))}`);
     }
     body += path(pts.join(" "), "fig-curve");
+  }
+  // At a jump the two one-sided limits are distinct. Neither is the derivative at the corner.
+  for (let i = 1; i < spec.pieces.length; i++) {
+    const prev = spec.pieces[i - 1];
+    const next = spec.pieces[i];
+    if (prev.to !== next.from) continue;
+    const t = next.from;
+    if (prev.f(t) === next.f(t)) body += dot(X(t), Y(next.f(t)), 3, "fig-fill fig-accent");
+    else {
+      body += circle(X(t), Y(prev.f(t)), 3.2, "fig-open");
+      body += circle(X(t), Y(next.f(t)), 3.2, "fig-open");
+    }
   }
   return svgFig(W, H, body, spec.title ?? `${spec.yLabel} against ${spec.xLabel}`);
 }
@@ -134,13 +146,13 @@ export function hatch(x1: number, y1: number, x2: number, y2: number, side = 1, 
   const L = Math.hypot(x2 - x1, y2 - y1);
   const ux = (x2 - x1) / L;
   const uy = (y2 - y1) / L;
-  let out = line(x1, y1, x2, y2, "fig-ground");
+  let ticks = "";
   for (let s = step / 2; s < L; s += step) {
     const x = x1 + ux * s;
     const y = y1 + uy * s;
     const nx = -uy * side;
     const ny = ux * side;
-    out += line(x, y, x - 5 * ux + 6 * nx, y - 5 * uy + 6 * ny, "fig-axis-line");
+    ticks += `M${r1(x)} ${r1(y)}L${r1(x - 5 * ux + 6 * nx)} ${r1(y - 5 * uy + 6 * ny)}`;
   }
-  return out;
+  return line(x1, y1, x2, y2, "fig-ground") + path(ticks, "fig-hatch");
 }

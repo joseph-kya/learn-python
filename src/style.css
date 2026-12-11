@@ -2103,3 +2103,29 @@ dialog[open] {
 body[data-course="physics"] .py-status {
   display: none;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-band-inner > :is(h1, .lede, .tally), .home-units {
+    animation: rise 280ms var(--ease-out) backwards;
+  }
+  .home-units {
+    animation-delay: 45ms;
+  }
+  .unit-row .chev {
+    transition: transform 260ms var(--spring);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .unit-row:hover .chev, .continue:hover .btn {
+      transform: translateX(3px);
+    }
+  }
+  .btn:active, .icon-btn:active, .unit-row:active, .continue:active {
+    transition-duration: 75ms;
+  }
+  dialog[open]::backdrop {
+    animation: dim-in 180ms ease-out;
+  }
+}
+@keyframes dim-in {
+  from { opacity: 0; }
+}

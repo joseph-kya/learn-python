@@ -130,7 +130,8 @@ const graphFig = (p: Record<string, number>) => {
     text(X(p.t2), Y(0) + 16, f(p.t2), "middle", "fig-small") +
     text(left - 6, Y(p.c) + 4, n(p.c, 3), "end", "fig-small") +
     text(left - 6, Y(p.s2) + 4, n(p.s2, 3), "end", "fig-small") +
-    text(X(p.t1) - 6, Y(p.c) - 10, `s = ${n(p.k, 2)}t²`, "end", "fig-label") +
+    dot(X(p.t1), Y(p.c), 3, "fig-fill fig-accent") +
+    text(Math.max(114, X(p.t1) - 6), Y(p.c) - 14, `s = ${n(p.k, 2)}t²`, "end", "fig-label") +
     text(X((p.t1 + p.t2) / 2) - 8, Y(p.v * ((p.t1 + p.t2) / 2) - p.c) - 10, `s = ${n(p.v, 3)}t − ${n(p.c, 3)}`, "end", "fig-label");
   return svgFig(W, H, body, "s–t graph: a parabola, then a straight line");
 };
@@ -233,10 +234,11 @@ const cliffFig = (p: Record<string, number>) => {
     arrow(edge - 60, top - 32, edge - 60, 14, "fig-axis") +
     text(edge - 68, 23, sym("y"), "end", "fig-label") +
     text(edge - 67, top - 29, "0", "end", "fig-small") +
-    // cliff height
-    arrow(edge + 18, top + 2, edge + 18, base - 2, "fig-axis") +
-    arrow(edge + 18, base - 2, edge + 18, top + 2, "fig-axis") +
-    text(edge + 26, (top + base) / 2 + 4, `${f(p.H)} m`, "start", "fig-label");
+    // The model neglects arm length, so H is the entire drop from release.
+    line(edge + 4, top - 32, edge + 24, top - 32, "fig-grid", true) +
+    arrow(edge + 18, top - 32, edge + 18, base, "fig-axis") +
+    arrow(edge + 18, base, edge + 18, top - 32, "fig-axis") +
+    text(edge + 26, (top - 32 + base) / 2 + 4, `${f(p.H)} m`, "start", "fig-label");
   return svgFig(W, H, body, `A person on a ${f(p.H)} m cliff throws a ball upward; y points up from the hand.`);
 };
 

@@ -64,9 +64,10 @@ const pulseGraph = (p: P) => {
   const fMax = Math.ceil((p.Fm + 30) / 50) * 50;
   const X = (t: number) => left + ((W - left - 12) * t) / tMax;
   const Y = (F: number) => top + ((H - top - 34) * (fMax - F)) / fMax;
-  let body = "";
-  for (let k = 0; k <= 12; k++) body += line(X(k / 100), Y(0), X(k / 100), Y(fMax), k ? "fig-grid" : "fig-axis-line");
-  for (let F = 0; F <= fMax; F += 50) body += line(X(0), Y(F), X(tMax), Y(F), F ? "fig-grid" : "fig-axis-line");
+  let grid = "";
+  for (let k = 1; k <= 12; k++) grid += `M${X(k / 100)} ${Y(0)}V${Y(fMax)}`;
+  for (let F = 50; F <= fMax; F += 50) grid += `M${left} ${Y(F)}H${X(tMax)}`;
+  let body = path(grid, "fig-grid") + path(`M${left} ${top}V${Y(0)}H${X(tMax)}`, "fig-axis-line");
   for (const t of [0, 0.05, 0.1]) body += text(X(t), Y(0) + 15, t ? t.toFixed(2) : "0", "middle", "fig-small");
   for (let F = 0; F <= fMax; F += 100) body += text(left - 6, Y(F) + 4, String(F), "end", "fig-small");
   body += text(X(tMax / 2), H - 2, "t (s)", "middle", "fig-small") + text(left - 30, 12, "F (N)", "start", "fig-small");
@@ -76,7 +77,7 @@ const pulseGraph = (p: P) => {
     pts.push(`${i ? "L" : "M"}${X(t).toFixed(1)} ${Y(pulse(p, t)).toFixed(1)}`);
   }
   body += path(pts.join(" "), "fig-curve");
-  return svgFig(W, H, body, "Force against time on a grid of 0.01 s by 50 N squares: a single smooth pulse.");
+  return svgFig(W, H, `<g class="fig-pulse">${body}</g>`, "Force against time on a grid of 0.01 s by 50 N squares: a single smooth pulse.");
 };
 
 export const t13: Twin = {
@@ -390,7 +391,7 @@ const slideFig = (p: P) => {
     arrow(x0 - 10, base, x0 - 10, base - H + 1, "fig-axis") +
     text(x0 - 14, base - H / 2, `${f(p.h, 1)} m`, "end", "fig-small") +
     text(x1 - 34, base - 6, `${f(p.phi)}°`, "end", "fig-small") +
-    rect(x0 - 4, base - H - 12, 14, 12, "fig-box", { deg: p.phi, cx: x0 - 4, cy: base - H }) +
+    rect(x0, base - H - 12, 14, 12, "fig-box", { deg: p.phi, cx: x0, cy: base - H }) +
     text(x0 + 30, base - H - 8, sym("m"), "start", "fig-label") +
     rect(220, base - 34, 40, 34) +
     text(240, base - 13, sym("M"), "middle", "fig-label");

@@ -1,6 +1,8 @@
 // The physics course: home (sheet list), a sheet's twins, and the twin page (prompt, parts with live preview,
 // Check, hints, gated worked solution, New numbers). Loaded on demand, so the Python pages don't carry it.
 import "./physics.css";
+import { figure } from "./figure.ts";
+import { mathPad } from "./mathPad.ts";
 import { append, h, svg } from "../dom.ts";
 import { icons } from "../icons.ts";
 import { checkPart, forceInput, forceOptions, previewPart, type PartResult } from "../physics/check.ts";
@@ -188,6 +190,8 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
   const prev = sheet.twins[index - 1];
   const next = sheet.twins[index + 1];
   const page = h("div", { class: "ex-page tw-page" });
+  const pad = mathPad(page);
+  cleanups.push(pad.destroy);
   let p: P = paramsFor(twin, ps.round(id).seed);
   let views: PartView[] = [];
   const live = h("div", { class: "visually-hidden", "aria-live": "polite", role: "status" });
@@ -240,6 +244,7 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
       inp.value = r.inputs[key] ?? "";
       const pv = h("p", { class: "tw-preview", id: `pv-${key.replace(".", "-")}` });
       inp.setAttribute("aria-describedby", pv.id);
+      pad.register(inp, part);
       inputs.push(inp);
       previews.push(pv);
       return { inp, pv };
@@ -335,7 +340,7 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
         h("button", { type: "button", "data-v": "no", "aria-pressed": String(r.inputs[partKey(i)] === "no"), onclick: () => mark("no") }, "Not yet"),
       );
       const reveal = () => {
-        box.replaceChildren(h("div", { class: "fig tw-model", html: part.reveal(p) }), markRow);
+        box.replaceChildren(figure(part.reveal(p), true), markRow);
       };
       showBtn.addEventListener("click", () => {
         ps.revealSelf(id, i);
@@ -389,6 +394,7 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
   }
 
   function doCheck() {
+    pad.close();
     if (ps.round(id).solved && next) {
       location.hash = twinHref(next);
       return;
@@ -509,6 +515,7 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
   const taskPane = h("section", { class: "pane task-pane", "aria-labelledby": "ex-title" });
 
   function build() {
+    pad.reset();
     p = paramsFor(twin, ps.round(id).seed);
     views = twin.parts.map(partView);
     const r = ps.round(id);
@@ -533,11 +540,11 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
       h("div", { class: "ex-meta" }, h("span", null, `Twin of Set ${String(sheet.n).padStart(2, "0")} / ${twin.num}`), r.solved ? h("span", { class: "solved-badge" }, svg(icons.check), "Solved") : null),
       h("h1", { id: "ex-title", tabindex: "-1" }, twin.title),
       h("div", { class: "prose prompt tw-prompt", html: block(twin.prompt(p)) }),
-      twin.figure ? h("div", { class: "fig", html: twin.figure(p) }) : null,
+      twin.figure ? figure(twin.figure(p)) : null,
       twin.usesG ? h("p", { class: "tw-note" }, "Use g = 9.81 m/s².") : null,
     ]);
     answersPane.replaceChildren(
-      h("div", { class: "toolbar" }, h("span", { class: "toolbar-title" }, "Your answers"), h("span", { class: "spacer" }), newBtn, checkBtn),
+      h("div", { class: "toolbar" }, h("span", { class: "toolbar-title" }, "Your answers"), h("span", { class: "spacer" }), views.some(v => v.inputs.length) ? pad.toggle : null, newBtn, checkBtn),
       h("div", { class: "tw-parts" }, summary, views.map((v) => v.el)),
     );
     paintCheck();
@@ -557,7 +564,7 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
     newBtn.focus();
   });
 
-  page.append(taskPane, answersPane, helpPane, live);
+  page.prepend(taskPane, answersPane, helpPane, live);
   build();
 
   // phones: hints and the solution go below the answers
@@ -572,12 +579,13 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
 
   const onKey = (e: KeyboardEvent) => {
     const target = e.target as HTMLElement;
+    if (document.querySelector("dialog[open]")) return;
     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
       e.preventDefault();
       doCheck();
       return;
     }
-    if (target.closest?.("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
+    if (target.closest?.("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey) return;
     const key = e.key.toLowerCase();
     if (key === "n" && next) location.hash = twinHref(next);
     else if (key === "p" && prev) location.hash = twinHref(prev);

@@ -303,16 +303,14 @@
 .fig-svg {
   display: block;
   width: 100%;
-  max-width: 360px;
+  max-width: 410px;
   height: auto;
   overflow: visible;
   margin-inline: auto;
 }
-.tw-model .fig-svg + .fig-svg {
-  margin-top: var(--s3);
-}
 .fig-svg text {
-  font: 500 13px var(--sans);
+  font: 550 13px var(--sans);
+  font-variant-numeric: tabular-nums;
   fill: currentColor;
 }
 .fig-svg .fig-small {
@@ -327,7 +325,7 @@
   stroke: currentColor;
   stroke-width: 1.5;
 }
-.fig-stroke {
+.fig-svg .fig-stroke {
   stroke: currentColor;
   stroke-width: 2;
 }
@@ -346,7 +344,7 @@
 .fig-axis {
   color: var(--muted);
 }
-.fig-axis .fig-stroke {
+.fig-svg .fig-axis .fig-stroke {
   stroke-width: 1.25;
 }
 .fig-svg .fig-axis-line {
@@ -354,7 +352,7 @@
   stroke-width: 1.25;
 }
 .fig-svg .fig-grid {
-  stroke: var(--hairline-strong);
+  stroke: color-mix(in srgb, var(--ink) 23%, transparent);
   stroke-width: 1;
 }
 .fig-svg .fig-curve {
@@ -516,11 +514,249 @@
 
 /* blocks, balls and springs in Set 02 / Set 04 figures */
 .fig-svg .fig-box {
-  fill: var(--raised);
-  stroke: var(--ink);
+  fill: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  stroke: color-mix(in srgb, var(--accent) 42%, var(--ink));
   stroke-width: 1.5;
 }
 .fig-svg .fig-spring {
   stroke-width: 1.5;
   stroke-linejoin: round;
+}
+
+/* Optional answer keyboard. Keep the active field and its preview above the keys. */
+.tw-page:has(#math-pad:not([hidden])) {
+  padding-bottom: calc(var(--pad-height, 320px) + var(--s8));
+}
+.tw-page:has(#math-pad:not([hidden])) .tw-input:focus {
+  outline: 2px solid var(--accent);
+}
+.tw-answers .pad-toggle {
+  background: var(--accent-tint);
+  color: var(--accent);
+  box-shadow: none;
+  padding-inline: var(--s4);
+}
+#math-pad {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 35;
+  margin-inline: auto;
+  max-width: 520px;
+  max-height: 62dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 10px calc(10px + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  background: var(--canvas);
+  box-shadow: 0 0 0 1px var(--hairline), 0 -8px 32px rgb(0 0 0 / 10%);
+}
+.pad-grid, .pad-symbols, .pad-header, .pad-tabs {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.pad-header {
+  grid-template-columns: 1fr repeat(2, 44px) auto auto;
+  gap: 2px;
+  margin-bottom: 5px;
+}
+.pad-tabs, .pad-symbols {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.pad-tabs {
+  gap: 2px;
+}
+.pad-symbols:not(:empty) {
+  margin-bottom: 6px;
+}
+#math-pad button {
+  appearance: none;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ink);
+  height: 44px;
+  padding: 0 4px;
+  font: 550 15px var(--sans);
+  touch-action: manipulation;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#math-pad .pad-grid button, #math-pad [aria-pressed="true"] {
+  background: var(--surface);
+  box-shadow: 0 1px 2px var(--hairline-strong);
+}
+#math-pad .pad-symbols button {
+  color: var(--accent);
+  background: var(--accent-tint);
+  font-size: 18px;
+}
+#math-pad .pad-header button {
+  color: var(--accent);
+  font-size: 14px;
+}
+#math-pad .pad-tabs button:not([aria-pressed="true"]) {
+  color: var(--muted);
+}
+#math-pad .pad-grid button:active, #math-pad .pad-symbols button:active, #math-pad button:active {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+@media (max-height: 480px) {
+  #math-pad {
+    padding-top: 2px;
+  }
+  .pad-header {
+    position: sticky;
+    top: -2px;
+    z-index: 1;
+    background: var(--canvas);
+  }
+  #math-pad button {
+    height: 36px;
+  }
+}
+@media (min-width: 900px) {
+  #math-pad {
+    left: 47%;
+    right: var(--s4);
+    max-width: min(520px, 50vw);
+  }
+}
+@media (max-width: 420px), (min-width: 900px) and (max-width: 1060px) {
+  .tw-answers .toolbar .btn {
+    padding-inline: 9px;
+    font-size: 14px;
+  }
+  .tw-answers .toolbar .pad-toggle {
+    flex: none;
+  }
+}
+@media (max-width: 359px) {
+  .pad-header {
+    grid-template-columns: 1fr 36px 36px auto auto;
+  }
+  #math-pad .pad-header button {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #math-pad {
+    animation: pad-in 240ms var(--ease-out);
+  }
+  #math-pad button {
+    transition: transform 110ms var(--ease-out), background-color 120ms ease-out;
+  }
+  #math-pad button:active {
+    transform: scale(0.94);
+    transition-duration: 55ms;
+  }
+  .tw-model, .tw-result:not(:empty), .tw-summary:not(:empty), .tw-prompt, .tw-prompt + .fig {
+    animation: rise 220ms var(--ease-out);
+  }
+}
+@keyframes pad-in {
+  from { opacity: 0; transform: translateY(18px); }
+}
+
+/* The whole drawing is a touch target, with a separate accessible zoom control. */
+.fig-frame {
+  position: relative;
+  padding: 12px 6px 0;
+  background: var(--raised);
+  border-radius: var(--r-inner);
+}
+.fig-frame + .fig-frame {
+  margin-top: var(--s3);
+}
+.fig-expand {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 0 10px;
+  min-height: 36px;
+  gap: 5px;
+  font: 600 13px var(--sans);
+  color: var(--accent);
+  border: none;
+  background: transparent;
+  cursor: zoom-in;
+}
+.fig-expand::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-inner);
+}
+.fig-expand:focus-visible::after {
+  outline: 2px solid var(--accent);
+}
+html:has(.fig-viewer[open]) {
+  overflow: hidden;
+}
+.fig-viewer {
+  width: min(840px, calc(100vw - 16px));
+  max-width: none;
+  max-height: calc(100dvh - 16px);
+  border-radius: var(--r-card);
+  padding: var(--s3);
+  background: var(--raised);
+}
+.fig-controls {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  padding: 0 0 var(--s2) var(--s2);
+  font-weight: 600;
+}
+.fig-controls span {
+  margin-right: auto;
+}
+.fig-controls .btn {
+  height: 44px;
+  min-width: 44px;
+  padding: 0 var(--s3);
+}
+.fig-controls [aria-pressed="true"] {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.fig-viewport {
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: calc(100dvh - 104px);
+}
+.fig-viewport .fig-svg {
+  max-width: none;
+}
+.fig-viewport.is-zoomed .fig-svg {
+  width: 200%;
+}
+.fig-viewer .tw-note {
+  padding: 0 var(--s2) var(--s2);
+}
+
+.fig-svg .fig-hatch {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+.fig-support {
+  fill: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.fig-area, .fig-pulse .fig-curve {
+  fill: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.fig-area.fig-negative {
+  fill: light-dark(#c85d1926, #ffa55636);
+}
+.fig-coords span {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.fig-open {
+  fill: var(--raised);
+  stroke: var(--accent);
+  stroke-width: 1.8;
 }

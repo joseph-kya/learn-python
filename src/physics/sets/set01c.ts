@@ -31,7 +31,7 @@ const sprayFig = (p: P) => {
   const body =
     line(lx - 26 * Math.cos(th), ly + 26 * Math.sin(th), nx + 20 * Math.cos(th), ny - 20 * Math.sin(th), "fig-ground") +
     path(`M${nx} ${ny} Q ${cx} ${cy} ${lx} ${ly}`, "fig-curve", true) +
-    arrow(nx, ny, nx + vdx * 40, ny + vdy * 40, "fig-accent") +
+    arrow(nx, ny, nx + vdx * 40, ny + vdy * 40, "fig-green") +
     text(nx + vdx * 40 - 4, ny + vdy * 40 - 6, `${sym("v", "B")} = ${f(p.v)} m/s`, "end", "fig-label") +
     dot(nx, ny, 3.5) +
     dot(lx, ly, 3) +
@@ -121,26 +121,31 @@ const skiVA = (p: P) => {
 const skiFig = (p: P) => {
   const [a, b] = tri(p);
   const W = 320;
-  const H = 210;
-  const ax = 40;
-  const ay = 40;
-  const s = 220 / ((p.L * b) / hyp(a, b));
-  const topY = ay + p.h * s * 0.9 + 14;
-  const bx = ax + ((p.L * b) / hyp(a, b)) * s;
-  const by = topY + ((p.L * a) / hyp(a, b)) * s;
+  const ax = 58;
+  const ay = 66;
+  const [dx, dy] = skiB(p);
+  const s = 200 / dx;
+  const topY = ay + p.h * s;
+  const bx = ax + dx * s;
+  const by = ay - dy * s;
+  // Uniform horizontal speed puts the quadratic control point at half range.
+  const cy = ay - dx * s * Math.tan(rad(p.th)) / 2;
+  const H = Math.ceil(by + 28);
   const body =
-    path(`M6 ${ay + 4} L${ax} ${ay} L${ax} ${topY}`, "fig-ground") +
+    path(`M12 ${ay + 46 * Math.tan(rad(p.th))} L${ax} ${ay} L${ax} ${topY}`, "fig-ground") +
     line(ax, topY, Math.min(W - 4, bx + 20), by + (20 * a) / b, "fig-ground") +
-    path(`M${ax} ${ay} Q ${ax + (bx - ax) * 0.45} ${ay - 60} ${bx} ${by}`, "fig-curve", true) +
-    arrow(ax, ay, ax + 46 * Math.cos(rad(p.th)), ay - 46 * Math.sin(rad(p.th)), "fig-accent") +
-    text(ax + 50 * Math.cos(rad(p.th)) + 2, ay - 48 * Math.sin(rad(p.th)), sym("v", "A"), "start", "fig-label") +
-    text(ax + 26, ay - 3, `${sym("θ", "A")}`, "start", "fig-label") +
-    line(ax, ay, ax + 40, ay, "fig-grid", true) +
+    path(`M${ax} ${ay} Q ${(ax + bx) / 2} ${cy} ${bx} ${by}`, "fig-curve", true) +
+    arrow(ax, ay, ax + 46 * Math.cos(rad(p.th)), ay - 46 * Math.sin(rad(p.th)), "fig-green") +
+    text(ax + 50 * Math.cos(rad(p.th)) + 2, ay - 48 * Math.sin(rad(p.th)) - 12, sym("v", "A"), "start", "fig-label") +
+    text(ax + 110, 21, `${sym("θ", "A")} = ${f(p.th)}°`, "middle", "fig-label") +
+    line(ax, ay, ax + 55, ay, "fig-axis-line", true) +
+    path(`M${ax + 35} ${ay} A35 35 0 0 0 ${ax + 35 * Math.cos(rad(p.th))} ${ay - 35 * Math.sin(rad(p.th))}`, "fig-axis-line") +
     text(ax - 8, ay - 6, "A", "end", "fig-label") +
-    text(ax - 6, (ay + topY) / 2 + 4, `${f(p.h, 1)} m`, "end", "fig-small") +
-    text((ax + bx) / 2 + 8, (topY + by) / 2 - 8, `${f(p.L)} m`, "start", "fig-small") +
+    line(ax - 10, topY, ax, topY, "fig-axis-line", true) +
+    text(ax - 10, topY + 16, `${f(p.h, 1)} m`, "end", "fig-small") +
+    text((ax + bx) / 2, (topY + by) / 2 + 23, `${f(p.L)} m`, "middle", "fig-small") +
     dot(bx, by, 3.5) +
-    text(bx + 8, by + 4, "B", "start", "fig-label") +
+    text(bx + 10, by - 4, "B", "start", "fig-label") +
     poly(
       [
         [W - 96, 40],

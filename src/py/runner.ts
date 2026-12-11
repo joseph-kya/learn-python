@@ -13,7 +13,7 @@ interface Pending {
 }
 
 class Runner {
-  private worker!: Worker;
+  private worker?: Worker;
   private ready!: Promise<void>;
   private pending: Pending | undefined;
   private nextId = 1;
@@ -21,8 +21,9 @@ class Runner {
   state: RunnerState = "loading";
   private listeners = new Set<(s: RunnerState) => void>();
 
-  constructor() {
-    this.boot();
+  /** Physics-only sessions never need the interpreter or its runtime downloads. */
+  start() {
+    if (!this.worker) this.boot();
   }
 
   onState(fn: (s: RunnerState) => void) {
@@ -38,9 +39,10 @@ class Runner {
 
   private boot() {
     this.set("loading");
-    this.worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+    const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+    this.worker = worker;
     this.ready = new Promise((resolve, reject) => {
-      this.worker.onmessage = (e) => {
+      worker.onmessage = (e) => {
         const m = e.data;
         if (m.type === "ready") {
           this.set("ready");
@@ -59,7 +61,7 @@ class Runner {
     });
     this.ready.catch(() => {});
     const indexURL = new URL("pyodide/", new URL(import.meta.env.BASE_URL, document.baseURI)).href;
-    this.worker.postMessage({ type: "boot", indexURL });
+    worker.postMessage({ type: "boot", indexURL });
   }
 
   /** Kill the running program (endless loop) and start a fresh interpreter. */
@@ -68,7 +70,7 @@ class Runner {
   }
 
   private restart(timedOut: boolean) {
-    this.worker.terminate();
+    this.worker?.terminate();
     const p = this.pending;
     this.pending = undefined;
     if (p) {
@@ -79,6 +81,7 @@ class Runner {
   }
 
   private send(job: Record<string, unknown>) {
+    this.start();
     const run = async () => {
       await this.ready;
       return new Promise<{ result?: unknown; ms: number; timedOut?: boolean; stopped?: boolean }>((resolve) => {
@@ -86,7 +89,7 @@ class Runner {
         const timer = window.setTimeout(() => this.restart(true), TIME_LIMIT_MS);
         this.pending = { id, resolve, timer };
         this.set("busy");
-        this.worker.postMessage({ ...job, id });
+        this.worker!.postMessage({ ...job, id });
       });
     };
     const next = this.chain.then(run, run);

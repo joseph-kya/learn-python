@@ -1,6 +1,6 @@
 // Set 04 (work, energy and momentum), twins of problems 1–11. Wording and notation follow the sheet; only the numbers change.
 import type { P, Twin } from "../types.ts";
-import { arrow, circle, hatch, line, path, rect, spring, svgFig, sym, text } from "../svg.ts";
+import { arrow, dot, circle, hatch, line, path, poly, rect, spring, svgFig, sym, text } from "../svg.ts";
 import { ans, ansExpr, choice, deg, distinct, f, g, n, rad, st, tx, u } from "./kit.ts";
 
 const L10 = "10 Torque, Gravitation, Work and Energy";
@@ -80,20 +80,30 @@ const forceGraph = (p: P) => {
   const yBot = -Math.ceil((p.F2 + 50) / 100) * 100;
   const X = (x: number) => left + ((W - left - right) * x) / xMax;
   const Y = (y: number) => 14 + ((H - 28) * (yTop - y)) / (yTop - yBot);
-  let body = "";
+  // Split precisely at the zero crossing so each signed area has its own tint.
+  let body = poly([[left, Y(0)], [X(p.x1), Y(p.F1)], [X(v.x2), Y(p.F1)], [X(v.x3), Y(0)]], "fig-area") +
+    poly([[X(v.x3), Y(0)], [X(v.x4), Y(-p.F2)], [X(v.x5), Y(-p.F2)], [X(v.X), Y(0)]], "fig-area fig-negative");
+  let grid = "";
+  let ticks = "";
   for (let y = yBot; y <= yTop; y += 100) {
-    body += line(left - 3, Y(y), left + 3, Y(y), "fig-axis-line");
+    if (y) grid += `M${left} ${Y(y)}H${X(xMax)}`;
+    ticks += `M${left - 3} ${Y(y)}h6`;
     body += text(left - 6, Y(y) + 4, y === 0 ? "0" : n(y, 3), "end", "fig-small");
   }
   for (let x = 1; x <= xMax; x++) {
-    body += line(X(x), Y(0) - 3, X(x), Y(0) + 3, "fig-axis-line");
-    if (x % 5 === 0) body += text(X(x), Y(0) + 15, String(x), "middle", "fig-small");
+    grid += `M${X(x)} ${Y(yBot)}V${Y(yTop)}`;
+    ticks += `M${X(x)} ${Y(0) - 3}v6`;
+    if (x % 5 === 0) body += text(X(x), H + 1, String(x), "middle", "fig-small");
   }
+  body += path(grid, "fig-grid", true) + path(ticks, "fig-axis-line");
   body += arrow(left, Y(0), W - 6, Y(0), "fig-axis") + arrow(left, H - 4, left, 4, "fig-axis");
   body += text(W - 6, Y(0) - 7, "x (m)", "end", "fig-small") + text(left + 6, 12, "Fₓ (N)", "start", "fig-small");
   const pts: [number, number][] = [[0, 0], [p.x1, p.F1], [v.x2, p.F1], [v.x4, -p.F2], [v.x5, -p.F2], [v.X, 0]];
   body += path(pts.map(([x, y], i) => `${i ? "L" : "M"}${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join(" "), "fig-curve");
-  return svgFig(W, H, body, "Force against position: a ramp up, a plateau, a straight drop through zero to a negative plateau, then back up to zero.");
+  for (const [x, y] of pts) body += dot(X(x), Y(y), 2.8, "fig-fill fig-accent");
+  const vertices = pts.map(([x, y]) => `<span>(${n(x, 3)}, ${y})</span>`).join(", ");
+  return svgFig(W, H + 8, body, "Force against position, with straight lines between the marked points.") +
+    `<p class="tw-note fig-coords"><strong>Points (m, N)</strong> ${vertices}</p>`;
 };
 
 export const t02: Twin = {
@@ -154,7 +164,7 @@ const coasterFig = (p: P) => {
   const base = 175;
   const k = 120 / p.h1;
   const Y = (h: number) => base - h * k;
-  const d = `M20 ${base} C 40 ${base} 50 ${Y(p.h1)} 80 ${Y(p.h1)} C 110 ${Y(p.h1)} 115 ${base} 135 ${base} C 155 ${base} 160 ${Y(p.h3)} 185 ${Y(p.h3)} C 210 ${Y(p.h3)} 215 ${Y(p.h4)} 245 ${Y(p.h4)} L ${W - 20} ${Y(p.h4)}`;
+  const d = `M35 ${base} C 55 ${base} 55 ${Y(p.h1)} 80 ${Y(p.h1)} C 110 ${Y(p.h1)} 115 ${base} 135 ${base} C 155 ${base} 160 ${Y(p.h3)} 185 ${Y(p.h3)} C 210 ${Y(p.h3)} 215 ${Y(p.h4)} 245 ${Y(p.h4)} L ${W - 20} ${Y(p.h4)}`;
   const body =
     line(10, base, W - 10, base, "fig-ground") +
     path(d, "fig-curve") +
@@ -162,12 +172,12 @@ const coasterFig = (p: P) => {
     text(135, base - 6, "2", "middle", "fig-label") +
     text(185, Y(p.h3) - 8, "3", "middle", "fig-label") +
     text(255, Y(p.h4) - 8, "4", "middle", "fig-label") +
-    line(30, Y(p.h1), 70, Y(p.h1), "fig-grid", true) +
-    arrow(30, base, 30, Y(p.h1) + 1, "fig-axis") +
-    text(36, (base + Y(p.h1)) / 2, `${f(p.h1)} m`, "start", "fig-small") +
+    line(39, Y(p.h1), 70, Y(p.h1), "fig-grid", true) +
+    arrow(39, base, 39, Y(p.h1) + 1, "fig-axis") +
+    text(34, (base + Y(p.h1)) / 2, `${f(p.h1)} m`, "end", "fig-small") +
     line(195, Y(p.h3), W - 40, Y(p.h3), "fig-grid", true) +
     arrow(W - 40, base, W - 40, Y(p.h3) + 1, "fig-axis") +
-    text(W - 36, (base + Y(p.h3)) / 2 - 10, `${f(p.h3)} m`, "start", "fig-small") +
+    text(W - 36, Y(p.h3) + 1, `${f(p.h3)} m`, "start", "fig-small") +
     arrow(W - 60, base, W - 60, Y(p.h4) + 1, "fig-axis") +
     text(W - 64, (base + Y(p.h4)) / 2 + 4, `${f(p.h4)} m`, "end", "fig-small");
   return svgFig(W, H, body, `Roller-coaster track: point 1 at ${f(p.h1)} m, point 2 at the bottom, point 3 at ${f(p.h3)} m, point 4 at ${f(p.h4)} m.`);
@@ -219,8 +229,9 @@ const springPairFig = () => {
     rect(80, 96, 30, 24) +
     text(115, 112, "at rest", "start", "fig-small") +
     line(60, 80, 210, 80, "fig-grid", true) +
-    arrow(70, 80, 70, 96, "fig-axis") +
-    text(64, 92, sym("d"), "end", "fig-label") +
+    line(60, 120, 80, 120, "fig-axis-line", true) +
+    arrow(70, 80, 70, 120, "fig-axis") +
+    text(64, 104, sym("d"), "end", "fig-label") +
     text(95, 206, "(a)", "middle", "fig-small") +
     hatch(150, 190, 220, 190) +
     spring(185, 190, 185, 80, 7, 7) +
@@ -279,8 +290,8 @@ const trackFig = (p: P) => {
     path(`M40 40 A 90 90 0 0 0 130 130 L 270 130`, "fig-curve") +
     rect(30, 26, 16, 14) +
     text(26, 36, "A", "end", "fig-label") +
-    line(130, 40, 70, 75, "fig-grid", true) +
-    text(104, 56, `r = ${f(p.r, 1)} m`, "start", "fig-small") +
+    line(130, 40, 130 - 90 * Math.cos(Math.PI / 6), 85, "fig-grid", true) +
+    text(108, 66, `r = ${f(p.r, 1)} m`, "start", "fig-small") +
     text(130, 148, "B", "middle", "fig-label") +
     text(210, 148, "C", "middle", "fig-label") +
     spring(210, 122, 268, 122, 6, 5) +
@@ -337,13 +348,13 @@ export const t05: Twin = {
 const loopFig = () => {
   const body =
     path("M30 30 L 150 150 L 280 150", "fig-curve") +
-    path("M200 150 A 35 35 0 1 1 201 150", "fig-curve") +
+    path("M200 150 A35 35 0 0 1 200 80 A35 35 0 0 1 200 150", "fig-curve") +
     line(20, 150, 290, 150, "fig-grid", true) +
     arrow(20, 150, 20, 31, "fig-axis") +
     arrow(20, 31, 20, 150, "fig-axis") +
     text(14, 95, sym("h"), "end", "fig-label") +
-    rect(52, 44, 14, 12, "fig-box", { deg: 45, cx: 59, cy: 50 }) +
-    line(200, 115, 225, 101, "fig-grid", true) +
+    rect(30, 18, 14, 12, "fig-box", { deg: 45, cx: 30, cy: 30 }) +
+    line(200, 115, 228, 94, "fig-grid", true) +
     text(218, 120, sym("r"), "middle", "fig-label");
   return svgFig(300, 165, body, "A ramp of height h leads into a vertical loop of radius r, then onto a flat section.");
 };
@@ -559,22 +570,29 @@ export const t10: Twin = {
 const springsFig = () => {
   const body =
     hatch(40, 190, 280, 190) +
-    line(50, 70, 270, 70, "fig-grid", true) +
+    line(50, 90, 270, 90, "fig-grid", true) +
     line(50, 120, 270, 120, "fig-grid", true) +
-    spring(90, 190, 90, 124, 6, 7) +
+    spring(90, 190, 90, 120, 8, 7) +
     line(78, 120, 102, 120, "fig-ink") +
     circle(90, 110, 9) +
-    spring(160, 190, 160, 74, 8, 7) +
-    line(148, 70, 172, 70, "fig-ink") +
-    circle(160, 60, 9) +
-    spring(230, 190, 230, 74, 8, 7) +
-    line(218, 70, 242, 70, "fig-ink") +
+    spring(160, 190, 160, 90, 8, 7) +
+    line(148, 90, 172, 90, "fig-ink") +
+    circle(160, 80, 9) +
+    arrow(160, 67, 160, 36, "fig-green") +
+    text(169, 54, sym("v", "2"), "start", "fig-label") +
+    arrow(56, 90, 56, 120, "fig-axis") +
+    arrow(56, 120, 56, 90, "fig-axis") +
+    text(48, 109, sym("x"), "end", "fig-label") +
+    spring(230, 190, 230, 90, 8, 7) +
+    line(218, 90, 242, 90, "fig-ink") +
     circle(230, 22, 9) +
-    text(246, 74, "x = 0, y = 0", "start", "fig-small") +
+    text(246, 26, "v = 0", "start", "fig-small") +
+    text(246, 94, "x = 0, y = 0", "start", "fig-small") +
     text(90, 206, "1", "middle", "fig-label") +
     text(160, 206, "2", "middle", "fig-label") +
     text(230, 206, "3", "middle", "fig-label");
-  return svgFig(320, 215, body, "1: ball on the compressed spring; 2: the ball leaves the spring at its natural length (x = 0, y = 0); 3: the ball at its highest point.");
+  return svgFig(320, 215, body, "1: ball on the compressed spring; 2: the ball leaves the spring at its natural length (x = 0, y = 0); 3: the ball at its highest point.") +
+    '<p class="tw-note">1. Compressed &nbsp;·&nbsp; 2. Lift-off &nbsp;·&nbsp; 3. Highest point<br>Heights are schematic. The spring has its natural length at lift-off.</p>';
 };
 
 export const t11: Twin = {

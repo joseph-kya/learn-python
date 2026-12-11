@@ -1,6 +1,6 @@
 // Set 02 (linear dynamics), twins of problems 9–15. Wording and notation follow the sheet; only the numbers change.
 import type { P, Twin } from "../types.ts";
-import { circle, dot, hatch, line, path, svgFig, sym, text } from "../svg.ts";
+import { arrow, circle, dot, hatch, line, path, poly, rect, svgFig, sym, text } from "../svg.ts";
 import { NO_CENTRIFUGAL, NO_CENTRIPETAL, NO_MOTION_FORCE, ans, ansExpr, choice, distinct, f, force, forces, g, n, rad, st, tx, u } from "./kit.ts";
 
 const L7 = "7 Rotational Kinematics and Circular Motion";
@@ -114,8 +114,8 @@ const plateFig = (p: P) => {
   const L = 250;
   const ux = Math.cos(th);
   const uy = -Math.sin(th);
-  const pt = (s: number, h: number): [number, number] => [x0 + ux * s - uy * -h * 1 + 0, y0 + uy * s - ux * h];
-  const [px, py] = pt(L - 6, 40);
+  const pt = (s: number, h: number): [number, number] => [x0 + ux * s + uy * h, y0 + uy * s - ux * h];
+  const [px, py] = pt(L - 6, 15);
   const corners = (s: number, h0: number, len: number, hh: number) => {
     const a = pt(s, h0);
     const b = pt(s + len, h0);
@@ -123,21 +123,24 @@ const plateFig = (p: P) => {
     const d = pt(s, h0 + hh);
     return path(`M${a[0].toFixed(1)} ${a[1].toFixed(1)} L${b[0].toFixed(1)} ${b[1].toFixed(1)} L${c2[0].toFixed(1)} ${c2[1].toFixed(1)} L${d[0].toFixed(1)} ${d[1].toFixed(1)} Z`, "fig-box");
   };
-  const ropeA1 = pt(105, 26);
-  const ropeB1 = pt(150, 14);
+  const ropeA1 = pt(105, 24);
+  const ropeB1 = pt(150, 6);
   const body =
+    poly([[x0, y0], pt(L, 0), [x0 + L * ux, y0]], "fig-support") +
+    path(`M${x0 + 24} ${y0} A24 24 0 0 0 ${pt(24, 0).join(" ")}`, "fig-axis-line") +
     hatch(x0 - 10, y0, x0 + L * ux + 10, y0) +
     line(x0, y0, x0 + L * ux, y0 + L * uy, "fig-ground") +
     corners(50, 0, 100, 12) +
     corners(70, 12, 35, 22) +
     text(...pt(87, 38), "A", "middle", "fig-label") +
-    text(...pt(100, -10), "B", "middle", "fig-label") +
+    text(...pt(100, -17), "B", "middle", "fig-label") +
     text(...pt(200, -14), "C", "middle", "fig-label") +
-    circle(px, py, 8) +
+    line(...pt(L - 6, 0), px, py, "fig-ground") +
+    circle(px, py, 9) +
     dot(px, py, 2) +
-    line(ropeA1[0], ropeA1[1], ...pt(L - 6, 48), "fig-ink") +
-    line(ropeB1[0], ropeB1[1], ...pt(L - 6, 32), "fig-ink") +
-    text(x0 + 46, y0 - 6, `${f(p.th)}°`, "start", "fig-small");
+    line(ropeA1[0], ropeA1[1], ...pt(L - 6, 24), "fig-ink") +
+    line(ropeB1[0], ropeB1[1], ...pt(L - 6, 6), "fig-ink") +
+    text(x0 + 30, y0 - 5, `${f(p.th)}°`, "start", "fig-small");
   return svgFig(300, 210, body, `Block A on plate B on a fixed incline C at ${f(p.th)}°, joined by a rope over a pulley at the top.`);
 };
 
@@ -211,6 +214,36 @@ export const t10: Twin = {
 
 // ---------------------------------------------------------------- 11 Inclined Terrain
 
+const terrainFig = (p: P) => {
+  const angle = rad(p.th);
+  const x = 20;
+  const y = 144;
+  const run = 276;
+  const top = y - run * Math.tan(angle);
+  // Draw in slope coordinates. The wheel centres sit one radius above the road.
+  const wheels = [110, 142, 174].map(cx =>
+    circle(cx, y - 10, 10, "fig-fill-ink") + circle(cx, y - 10, 5) + dot(cx, y - 10, 2),
+  ).join("");
+  const body =
+    poly([[x, y], [x + run, y], [x + run, top]], "fig-support") +
+    line(x, y, x + run, y, "fig-axis-line") +
+    line(x, y, x + run, top, "fig-ground") +
+    path(`M${x + 48} ${y} A48 48 0 0 0 ${x + 48 * Math.cos(angle)} ${y - 48 * Math.sin(angle)}`, "fig-axis-line") +
+    text(x + 76, y - 4, `${f(p.th)}°`, "middle", "fig-label") +
+    `<g transform="rotate(${-p.th} ${x} ${y})">` +
+    path("M99 130 L94 115 L107 106 H162 L184 119 V130 Z", "fig-box") +
+    rect(120, 97, 30, 9) +
+    line(135, 97, 135, 85, "fig-ink") +
+    rect(126, 77, 21, 10) +
+    dot(142, 82, 2.5, "fig-accent fig-fill") +
+    path("M107 115h17 M107 120h17 M107 125h17", "fig-axis-line") +
+    wheels +
+    arrow(198, 118, 258, 118, "fig-green") +
+    text(228, 109, sym("v"), "middle", "fig-label") +
+    "</g>";
+  return svgFig(320, 162, body, `A wheeled robot travels uphill, parallel to a slope inclined at ${p.th}° to the horizontal.`);
+};
+
 export const t11: Twin = {
   id: "p02-t11",
   sheet: 2,
@@ -221,7 +254,8 @@ export const t11: Twin = {
   usesG: true,
   params: { th: { min: 12, max: 25, step: 1 }, P: { min: 30, max: 80, step: 5 }, m: { min: 1000, max: 2500, step: 100 } },
   sheetValues: { th: 18, P: 50, m: 1500 },
-  prompt: (p) => tx`Consider the robot in Fig. 4, which is driving uphill on a difficult inclined terrain, with an inclination of ${f(p.th)}°. The engine can provide ${f(p.P)} kW of power and the robot weights ${f(p.m)} kg.`,
+  prompt: (p) => tx`A robot of mass ${f(p.m)} kg drives up a slope inclined at ${f(p.th)}° to the horizontal. Its engine can deliver ${f(p.P)} kW of power.`,
+  figure: terrainFig,
   parts: [
     { kind: "number", label: "a) Compute the weight force on the robot.", unit: "N", answer: (p) => p.m * g, slips: (p) => [[p.m, "Weight is a force: multiply the mass by g."]] },
     {
@@ -233,7 +267,7 @@ export const t11: Twin = {
     },
     {
       kind: "number",
-      label: "b) The terrain is made of moving stones, which decreases the friction. How much does the coefficient of static friction need to be so that, if we stop the robot, it does not start sliding back while the break is still active?",
+      label: "b) The terrain is made of moving stones, which decreases the friction. How much does the coefficient of static friction need to be so that, if we stop the robot, it does not start sliding back while the brake is engaged?",
       unit: "",
       answer: (p) => Math.tan(rad(p.th)),
       slips: (p) => distinct(Math.tan(rad(p.th)), [
@@ -415,12 +449,15 @@ const conicFig = (p: P) => {
     line(x, y, x, level, "fig-grid", true) +
     path(`M${bob} ${level} a${radius} 14 0 1 0 ${2 * radius} 0 a${radius} 14 0 1 0 ${-2 * radius} 0`, "fig-grid", true) +
     line(bob, level, x, level, "fig-axis-line", true) +
-    circle(bob, level, 8, "fig-fill-ink") +
+    path(`M${x - 7} ${level}v-7h7`, "fig-axis-line") +
+    dot(x, y, 3) +
+    dot(x, level, 2) +
+    circle(bob, level, 8, "fig-fill fig-accent") +
     text((x + bob) / 2 - 7, (y + level) / 2, sym("l"), "end", "fig-label") +
     path(`M${x} ${y + 27} A27 27 0 0 1 ${x - 27 * Math.sin(angle)} ${y + 27 * Math.cos(angle)}`, "fig-axis-line") +
     text(x + 7, y + 31, `θ = ${f(p.th)}°`, "start", "fig-small") +
-    text((x + bob) / 2, level - 5, sym("r"), "middle", "fig-label");
-  return svgFig(300, 170, body, "Conic pendulum: a ball on a rope of length l moves on a horizontal circle of radius r; the rope makes the angle θ with the vertical.");
+    text((x + bob) / 2, level + 30, sym("r"), "middle", "fig-label");
+  return svgFig(300, 185, body, "Conic pendulum: a ball on a rope of length l moves on a horizontal circle of radius r; the rope makes the angle θ with the vertical.");
 };
 
 const cone = (p: P) => {
@@ -438,10 +475,10 @@ export const t14: Twin = {
   lecture: L7,
   usesG: true,
   params: { m: { min: 0.2, max: 2, step: 0.1 }, l: { min: 0.5, max: 2.5, step: 0.1 }, th: { min: 15, max: 60, step: 5 } },
-  prompt: () => tx`A sphere with mass $m$ is hanging from the ceiling by a rope with length $l$. The ball rotates around a circle with radius $r$ with constant velocity $v$. The velocity forms an angle $\theta$ with the vertical line, as shown in Fig. 5. Given the sphere’s mass, the rope’s length and the angle $\theta$, compute the velocity $v$, the angular velocity $\omega$ and the force on the rope $F$.`,
+  prompt: () => tx`A sphere with mass $m$ is hanging from the ceiling by a rope with length $l$. The ball moves in a horizontal circle of radius $r$ at constant speed $v$. The rope forms an angle $\theta$ with the vertical line, as shown in Fig. 5. Given the sphere’s mass, the rope’s length and the angle $\theta$, compute the speed $v$, the angular speed $\omega$ and the force on the rope $F$.`,
   figure: conicFig,
   parts: [
-    { kind: "expr", label: "a) The velocity v.", lhs: "v =", unit: "m/s", symbols: coneSyms, answer: () => "sqrt(g*l*sin(theta)*tan(theta))", slips: () => [["sqrt(g*l*tan(theta))", "The radius is r = l sin θ, not l: v² = g r tan θ."]] },
+    { kind: "expr", label: "a) The speed v.", lhs: "v =", unit: "m/s", symbols: coneSyms, answer: () => "sqrt(g*l*sin(theta)*tan(theta))", slips: () => [["sqrt(g*l*tan(theta))", "The radius is r = l sin θ, not l: v² = g r tan θ."]] },
     { kind: "expr", label: "b) The angular velocity ω.", lhs: "ω =", unit: "rad/s", symbols: coneSyms, answer: () => "sqrt(g/(l*cos(theta)))", slips: () => [["sqrt(g/l)", "That’s the small-swing pendulum; here ω² = g/(l cos θ)."]] },
     { kind: "expr", label: "c) The force on the rope F.", lhs: "F =", unit: "N", symbols: coneSyms, answer: () => "m*g/cos(theta)", slips: () => [["m*g*cos(theta)", "Vertical balance is F cos θ = m g, so F = m g / cos θ."], ["m*g", "The rope also supplies the inward force: F cos θ = m g gives F > m g."]] },
     {

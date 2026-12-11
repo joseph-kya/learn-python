@@ -170,7 +170,7 @@ let routeSeq = 0;
 
 function mountPage(path: string, page: HTMLElement, silent = false, physicsPage?: "p-home" | "p-sheet" | "p-twin") {
   document.body.dataset.page = physicsPage === "p-home" ? "home" : physicsPage ?? (path === "/" || !/^\/(u|e|settings)/.test(path) ? "home" : path.split("/")[1]);
-  const physics = physicsPage !== undefined;
+  const physics = physicsPage !== undefined || (path === "/settings" && getCourse() === "physics");
   document.body.dataset.course = physics ? "physics" : "python";
   wordmarkText.data = physics ? "Physics reps" : "Python reps";
   const brand = physics ? "Physics reps" : "Python reps";
@@ -178,6 +178,10 @@ function mountPage(path: string, page: HTMLElement, silent = false, physicsPage?
   else delete document.body.dataset.mesh;
   main.replaceChildren(page);
   if (!silent) {
+    if (routed && document.body.dataset.page !== "home" && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // Opacity keeps fixed mobile toolbars anchored to the viewport.
+      page.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
+    }
     window.scrollTo(0, 0);
     const title = page.querySelector("h1")?.textContent;
     document.title = title && path !== "/" && physicsPage !== "p-home" ? `${title} – ${brand}` : brand;
@@ -202,6 +206,9 @@ function route(silent = false) {
   for (const fn of cleanups) fn();
   cleanups = [];
   const path = location.hash.replace(/^#/, "") || "/";
+  const physicsHome = path === "/p" || (path === "/" && getCourse() === "physics");
+  const physicsRoute = physicsHome || path.startsWith("/p/");
+  if (!physicsRoute && !(path === "/settings" && getCourse() === "physics")) runner.start();
   let m: RegExpMatchArray | null;
 
   if ((m = path.match(/^\/u\/([\w-]+)$/))) {
@@ -233,8 +240,7 @@ function route(silent = false) {
   }
 
   // physics: #/p (home), #/p/sheet1, #/p/sheet1/t05; "#/" shows the physics home when Physics is the chosen course
-  const physicsHome = path === "/p" || (path === "/" && getCourse() === "physics");
-  if (physicsHome || /^\/p\//.test(path)) {
+  if (physicsRoute) {
     if (path === "/p") setCourse("physics");
     const sheetM = path.match(/^\/p\/(sheet\d+)$/);
     const twinM = path.match(/^\/p\/sheet(\d+)\/(t[\w]+)$/);
