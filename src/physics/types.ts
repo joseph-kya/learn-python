@@ -76,29 +76,15 @@ export interface ChoicePart extends PartBase {
 
 export interface SelfPart extends PartBase {
   kind: "self";
+  /** A written response is compared with this model, never graded by string matching. */
+  explanation?: (p: P) => string;
+  /** IDs of the forces drawn in the model, for the independent verifier. */
+  forceIds?: string[];
   /** The model answer revealed after the learner has done it on paper (HTML: SVG figure and/or text). */
   reveal: (p: P) => string;
 }
 
-/** One force a learner can tick in a force checklist ("draw a free-body diagram" parts). */
-export interface ForceOption {
-  id: string; // stable short id, e.g. "W", "N", "fk-up"
-  label: string; // "Weight mg, down" (plain text, also used in messages)
-  /** Shown when this force acts but was not ticked (should hint, not give it away). */
-  missing?: string;
-  /** Shown when this force was ticked but does not act on the body. */
-  extra?: string;
-}
-
-/** A force checklist: tick every force that acts on the named body; checked as a set. */
-export interface ForcesPart extends PartBase {
-  kind: "forces";
-  body: string; // "the disc", "block 1"
-  options: ForceOption[] | ((p: P) => ForceOption[]);
-  answer: string[] | ((p: P) => string[]);
-}
-
-export type Part = NumberPart | VectorPart | ExprPart | UnitPart | ChoicePart | SelfPart | ForcesPart;
+export type Part = NumberPart | VectorPart | ExprPart | UnitPart | ChoicePart | SelfPart;
 
 export interface Step {
   text: string; // math-lite markup with the computed values in it

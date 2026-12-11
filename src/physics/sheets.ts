@@ -1,5 +1,5 @@
 // The physics course: sheets and their twins, plus turning a twin + seed into concrete numbers.
-import { forceAnswer, forceInput, unitAnswer } from "./check.ts";
+import { unitAnswer } from "./check.ts";
 import { fmtPlain } from "./format.ts";
 import { sampleParams } from "./rng.ts";
 import { set00 } from "./sets/set00.ts";
@@ -60,8 +60,6 @@ export function referenceInputs(part: Part, p: P): string[] {
       return [unitAnswer(part, p)];
     case "choice":
       return [String(part.answer(p))];
-    case "forces":
-      return [forceInput(forceAnswer(part, p))];
     case "self":
       return ["yes"];
   }

@@ -48,7 +48,7 @@ export function parsePhysics(data: unknown): PhysicsProgress {
     if (!isObj(raw) || !isObj(raw.round)) continue;
     const r = raw.round;
     const inputs: Record<string, string> = {};
-    if (isObj(r.inputs)) for (const [k, v] of Object.entries(r.inputs)) if (typeof v === "string") inputs[k] = v.slice(0, 500);
+    if (isObj(r.inputs)) for (const [k, v] of Object.entries(r.inputs)) if (typeof v === "string") inputs[k] = v.slice(0, k.endsWith(".draft") ? 2000 : 500);
     const ok: Record<string, boolean> = {};
     if (isObj(r.ok)) for (const [k, v] of Object.entries(r.ok)) ok[k] = v === true;
     out.twins[id] = {

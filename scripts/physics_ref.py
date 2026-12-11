@@ -130,7 +130,7 @@ def d06():
 
 def t06(p):
     acc = d06()(p["h"], p["d"])
-    return [[abs(acc)], [0 if acc < 0 else 1]]
+    return [[abs(acc)], has("upwards" if acc < 0 else "downwards")]
 
 
 @functools.cache
@@ -154,7 +154,7 @@ def d08():
 def t08(p):
     land, fy, fv = d08()
     tf = first_positive(land, p["H"])
-    return [[tf], [fy(s) for s in (1, 2, 3)], [abs(fv(tf))], [abs(fv(s)) for s in (1, 2, 3)], [1]]
+    return [[tf], [fy(s) for s in (1, 2, 3)], [abs(fv(tf))], [abs(fv(s)) for s in (1, 2, 3)], has("weightless")]
 
 
 @functools.cache
@@ -178,7 +178,7 @@ def d10():
 
 
 def t10(p):
-    return [[d10()(p["A"], p["B"], p["C"], p["T"])], [1]]
+    return [[d10()(p["A"], p["B"], p["C"], p["T"])], has("changes continuously")]
 
 
 @functools.cache
@@ -227,7 +227,7 @@ def t13(p):
     x21 = sp.expand((C + D * t**2) - (A + B * t))
     v21 = sp.diff(x21, t)
     over = min(float(r) for r in sp.solve(x21, t) if r.is_real and r > 0)
-    return [str(x21), str(v21), [float(sp.diff(v21, t))], [over], [0]]
+    return [str(x21), str(v21), [float(sp.diff(v21, t))], [over], has("overtakes")]
 
 
 @functools.cache
@@ -255,7 +255,7 @@ def t15(p):
     for fx, fy in d15():
         px, py = fx(p["vpw"], wy), fy(p["vpw"], wy)
         if px > 0:
-            return [None, [px + wx], [math.degrees(math.atan2(-py, px))], [0]]
+            return [None, [px + wx], [math.degrees(math.atan2(-py, px))], has("magnitude of velocity")]
     raise ValueError("no eastward solution")
 
 
@@ -649,7 +649,7 @@ def p00_t12(p):
 
 # ---------------------------------------------------------------- Set 02 (linear dynamics)
 # Each twin: Newton's second law written per body as sympy equations and solved; kinematics by the time-free law.
-# Force checklists are the free-body model of each body ({"forces": [...]}); choices are checked by the meaning of
+# Force IDs describe the free-body model of each body ({"forces": [...]}); models and choices are checked by the meaning of
 # the chosen option's text ({"text_has": ...}), decided here from the physics.
 
 
@@ -1203,7 +1203,7 @@ def main():
                 checked += 1
                 text = re.sub(r"\s+", "", (rec.get("choiceTexts") or [None] * len(ref))[i] or "")
                 if re.sub(r"\s+", "", py["text_has"]) not in text:
-                    mismatches.append(f"{tid} seed {rec['seed']} part {i}: chosen option {text!r} does not say {py['text_has']!r}")
+                    mismatches.append(f"{tid} seed {rec['seed']} part {i}: model answer {text!r} does not say {py['text_has']!r}")
                 continue
             if isinstance(py, dict) and "unit_choice" in py:
                 checked += 1

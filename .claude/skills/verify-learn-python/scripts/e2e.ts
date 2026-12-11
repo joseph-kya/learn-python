@@ -530,7 +530,7 @@ const journeys: Journey[] = [
   },
   {
     id: "physics",
-    title: "Physics at 390 px: course switch → Sheets 0, 1, 2, 4 → unit-answer twins pass & New numbers resets; force checklist; all 76 twins fit at 360 and 430 px",
+    title: "Physics at 390 px: course switch → Sheets 0, 1, 2, 4 → unit-answer twins pass & New numbers resets; paper diagrams and written explanations; all 76 twins fit at 360 and 430 px",
     async run({ browser, dir, note }) {
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
@@ -663,41 +663,62 @@ const journeys: Journey[] = [
         expect(JSON.stringify((await hook()).p) !== JSON.stringify(s4.p), "Set 04 New numbers changed parameters");
         expect((await page.inputValue("#in-0-0")) === "", "Set 04 answer box was cleared");
 
-        // Sheet 2 force checklist: Set 02 / 3, block 1 — a missing force, an extra force, then the right set
+        // Paper first. No answer choices or force names before revealing a model.
         await page.goto(BASE + "#/p/sheet2");
         await page.waitForSelector(".tw-row");
         expect((await page.locator(".tw-row").count()) === 15, "15 twins on sheet 2");
         await expectNoOverflow(page, "sheet 2", note);
         await shot("sheet2");
         await page.tap('.tw-row:has-text("2D Blocks")');
-        await page.waitForSelector('.tw-part.kind-forces');
         const fbd = page.locator('[data-part="0"]');
-        const tick = async (id: string) => fbd.locator(`[data-force="${id}"]`).tap();
-        const boxH = await fbd.locator(".option").first().evaluate((el) => el.getBoundingClientRect().height);
-        expect(boxH >= 44, `force options are at least 44 px tall (${boxH})`);
-        await tick("W1");
-        await tick("T");
-        await page.tap("#check");
-        await page.waitForSelector('[data-part="0"][data-state="fail"]');
-        const miss = (await fbd.locator(".tw-result").textContent()) ?? "";
-        expect(!miss.includes("Normal force"), `a missing force is hinted, not named (${miss})`);
-        note(`force checklist, missing normal force: ${miss}`);
-        await tick("fr");
-        await tick("N1");
-        await page.tap("#check");
-        await page.waitForSelector('[data-part="0"][data-state="fail"]');
-        const extra = (await fbd.locator(".tw-result").textContent()) ?? "";
-        expect(extra.includes("smooth"), `an extra force gets its named message (${extra})`);
-        note(`force checklist, extra friction: ${extra}`);
-        await tick("fr");
+        await fbd.locator(".tw-self").waitFor();
+        expect(await page.locator('.tw-part input[type="checkbox"], .tw-model').count() === 0, "no force suggestions before drawing");
+        await fbd.getByText("Show the model").tap();
+        expect(await fbd.locator(".tw-force-key li").count() === 3, "block 1 has three labelled arrows");
+        expect(await page.locator('[data-part="1"] .tw-model').count() === 0, "block 2 stays hidden");
+        await fbd.getByText("Mine matches").tap();
         await page.tap("#check");
         await page.waitForSelector('[data-part="0"][data-state="pass"]');
-        note(`force checklist, right set: ${await fbd.locator(".tw-result").textContent()}`);
-        await expectNoOverflow(page, "set02 force checklist", note);
+        await expectNoOverflow(page, "free-body model", note);
         await shot("set02-forces");
         await page.reload();
         await page.waitForSelector('[data-part="0"][data-state="pass"]');
-        expect((await fbd.locator('input:checked').count()) === 3, "ticked forces and the verdict survive a reload");
+        expect(await fbd.locator(".tw-model svg.fig-svg").count() === 1, "model and self-check survive reload");
+
+        await page.goto(BASE + "#/p/sheet1/t10");
+        const draft = page.locator(".tw-draft");
+        await draft.waitFor();
+        await page.evaluate(() => {
+          const key = "learn-python:physics:v1";
+          const progress = JSON.parse(localStorage.getItem(key)!);
+          const round = progress.twins["p01-t10"].round;
+          round.inputs["1.0"] = "2";
+          round.ok[1] = true;
+          localStorage.setItem(key, JSON.stringify(progress));
+          window.dispatchEvent(new Event("learn-python:physics-replaced"));
+        });
+        await page.reload();
+        await page.getByText("Completed in the previous format.").waitFor();
+        expect(await draft.inputValue() === "", "old choice earns credit without becoming a draft");
+        const show = page.getByText("Show the model");
+        await draft.fill("   ");
+        expect(await show.isDisabled(), "cannot reveal with whitespace");
+        const answer = "Velocity changes because the derivative contains a quadratic term.";
+        await draft.fill(answer);
+        await show.tap();
+        await page.getByText("Mine matches").tap();
+        await page.fill("#in-0-0", (await hook()).answers[0][0]);
+        await page.tap("#check");
+        await page.waitForSelector(".tw-page.is-solved");
+        await page.reload();
+        await draft.waitFor();
+        expect(await draft.inputValue() === answer, "written answer persisted");
+        expect(await page.locator(".tw-explanation").count() === 1, "model is still visible alongside the answer");
+        await draft.fill("My revision");
+        expect(await page.locator('.tw-mark [aria-pressed=true]').count() === 0, "an edit clears the self-check");
+        expect(await page.locator(".tw-page.is-solved").count() === 0, "recheck after an edit");
+        await page.tap("#new-numbers");
+        expect(await draft.inputValue() === "" && await show.isDisabled(), "new round clears draft and hides model");
 
         // every sheet list & twin (Set 00, 01, 02, 04) fits at the narrowest and widest phone
         const slugs0 = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"];

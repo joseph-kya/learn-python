@@ -1,5 +1,5 @@
 // Shared helpers for writing twins.
-import { fixed, fmt, q } from "../format.ts";
+import { block, fixed, fmt, q } from "../format.ts";
 import type { Step } from "../types.ts";
 
 export const g = 9.81;
@@ -34,7 +34,7 @@ export const TRIPLES: [number, number, number][] = [
 export const distinct = (answer: number, slips: [number, string][]): [number, string][] =>
   slips.filter(([v]) => Math.abs(v - answer) > 0.03 * Math.abs(answer));
 
-import type { ChoicePart, ForceOption, ForcesPart, Label, P } from "../types.ts";
+import type { ChoicePart, SelfPart, Label, P } from "../types.ts";
 
 /** Rotate a list so that its first item (the right one) lands at position k. */
 export function rot<T>(items: T[], k: number): T[] {
@@ -56,16 +56,6 @@ export function choice(label: Label, k: (p: P) => number, items: (p: P) => [stri
   };
 }
 
-/** A force for a checklist. `extra`: message when ticked but not acting; `missing`: hint when it acts but is not ticked. */
-export const force = (id: string, label: string, extra?: string, missing?: string): ForceOption => ({ id, label, extra, missing });
-
-/** A force checklist on `body`; `acts` lists the ids of the forces that really act. */
-export function forces(label: Label, body: string, options: ForceOption[], acts: string[]): ForcesPart {
-  return { kind: "forces", label, body, options, answer: acts };
+export function written(label: Label, explanation: (p: P) => string): SelfPart {
+  return { kind: "self", label, explanation, reveal: p => block(explanation(p)) };
 }
-
-/** Distractors that come up again and again. */
-export const NO_MOTION_FORCE = "There is no “force of motion”: a moving body needs no force to keep moving (Newton’s first law).";
-export const NO_MA_FORCE = "m·a is not a force on the body: it is what the real forces add up to (Newton’s second law).";
-export const NO_CENTRIFUGAL = "In the ground (inertial) frame there is no centrifugal force; the body only tends to move straight on.";
-export const NO_CENTRIPETAL = "The centripetal force is not one more force: it is the name for the net inward force, provided here by a real force.";

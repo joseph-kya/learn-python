@@ -2,7 +2,7 @@
 import { block } from "../format.ts";
 import type { P, Twin } from "../types.ts";
 import { arrow, circle, dot, hatch, line, path, rect, spring, svgFig, sym, text } from "../svg.ts";
-import { ans, ansExpr, choice, deg, distinct, f, g, hyp, n, rad, st, tx, u } from "./kit.ts";
+import { ans, ansExpr, deg, distinct, f, g, hyp, n, rad, st, tx, u, written } from "./kit.ts";
 
 const L12 = "12 Energy Conservation in Practice, Momentum and Collisions";
 const L13 = "13 Collisions, Moment of Inertia and Angular Momentum";
@@ -158,11 +158,7 @@ export const t14: Twin = {
         { label: "v₂f", unit: "m/s", answer: (p) => coll14(p).v2 },
       ],
     },
-    choice("(c) Is the collision elastic?", (p) => p.c, () => [
-      [tx`Yes: the spring is conservative and frictionless, so all the stored energy goes back into kinetic energy.`],
-      [tx`No: the spring absorbs part of the kinetic energy for good.`, "An ideal spring gives back all the energy it stores once the blocks separate."],
-      [tx`No: the blocks touch, so the collision is perfectly inelastic.`, "They don’t stick together; they move apart with different velocities."],
-    ]),
+    written("(c) Is the collision elastic?", () => tx`Yes: the spring is conservative and frictionless, so all the stored energy goes back into kinetic energy.`),
   ],
   hints: [
     () => tx`Momentum is conserved throughout (no external horizontal force). The spring is conservative, so kinetic plus spring energy is conserved too.`,
@@ -177,7 +173,7 @@ export const t14: Twin = {
       ans(tx`(a) $\frac{1}{2} k x^2 = \frac{1}{2} m_1 v^2 - \frac{1}{2} (m_1 + m_2) v'^2$ gives $x$ = ${u(c.x, "m")}.`, 0, c.x),
       ans(tx`(b) Elastic: $v_{1f} = \frac{m_1 - m_2}{m_1 + m_2} v$ = ${u(c.v1, "m/s")}${c.v1 < 0 ? " (it rebounds)" : ""}.`, 1, c.v1, 0),
       ans(tx`(b) $v_{2f} = \frac{2 m_1}{m_1 + m_2} v$ = ${u(c.v2, "m/s")}.`, 1, c.v2, 1),
-      ans(tx`(c) Yes, elastic: the spring returns all the energy it stored.`, 2, p.c % 3),
+      st(tx`(c) Yes, elastic: the spring returns all the energy it stored.`),
     ];
   },
   ranges: { 0: [0.1, 1] },
@@ -479,11 +475,7 @@ export const t21: Twin = {
 
 y (north): $m_v v_2 = (m_{front} + m_v) v_{wy}$, i.e. $${f(p.mv)} * ${f(p.v2)} = ${f(p.mc / 2 + p.mv)} v_{wy}$`)}</div>`,
     },
-    choice("1. Which type of collision do we have?", (p) => p.c, () => [
-      [tx`Inelastic: kinetic energy is not conserved, but not all the pieces stick together.`],
-      [tx`Elastic: no external forces act.`, "No external forces means momentum is conserved; elastic would also need the kinetic energy to be conserved, and it isn’t."],
-      [tx`Perfectly inelastic: everything ends up as one body.`, "The rear half slides away on its own, so the pieces don’t all stick together."],
-    ]),
+    written("1. Which type of collision do we have?", () => tx`Inelastic: kinetic energy is not conserved, but not all the pieces stick together.`),
     {
       kind: "vector",
       label: "2. Determine the velocity (magnitude and direction) of the combined van + car-front wreck.",
@@ -512,7 +504,7 @@ y (north): $m_v v_2 = (m_{front} + m_v) v_{wy}$, i.e. $${f(p.mv)} * ${f(p.v2)} =
     const w = wreck(p);
     return [
       st(tx`1. x: ${f(p.mc)} × ${f(p.v1)} = ${f(w.half)} × ${f(p.v1r)} + ${f(w.mw)} $v_{wx}$; y: ${f(p.mv)} × ${f(p.v2)} = ${f(w.mw)} $v_{wy}$.`),
-      ans(tx`1. Kinetic energy drops and the pieces don’t all stick: inelastic.`, 1, p.c % 3),
+      st(tx`1. Kinetic energy drops and the pieces don’t all stick: inelastic.`),
       st(tx`2. $v_{wx}$ = ${u(w.vx, "m/s", 4)}, $v_{wy}$ = ${u(w.vy, "m/s", 4)}.`),
       ans(tx`2. $|v_w| = \sqrt{v_{wx}^2 + v_{wy}^2}$ = ${u(w.speed, "m/s")}.`, 2, w.speed, 0),
       ans(tx`2. $\theta = \arctan\frac{v_{wy}}{v_{wx}}$ = ${u(w.dir, "deg")} north of east.`, 2, w.dir, 1),

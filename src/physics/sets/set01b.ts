@@ -1,7 +1,7 @@
 // Set 01 (kinematics), twins of problems 10–17.
 import type { NumberField, P, Twin } from "../types.ts";
 import { arrow, line, path, svgFig, sym, text } from "../svg.ts";
-import { ans, ansExpr, deg, distinct, f, g, hyp, n, rad, st, tx, u } from "./kit.ts";
+import { ans, ansExpr, deg, distinct, f, g, hyp, n, rad, st, tx, u, written } from "./kit.ts";
 
 const L4 = "4 Kinematics – Position, Velocity and Acceleration";
 const L5 = "5 Uniformly Accelerated Motion and Free Fall";
@@ -30,16 +30,7 @@ $$x(t) = ${f(p.A, 1)} [[m]] + ${f(p.B, 1)} t - ${f(p.C, 1)} t^3$$`,
       answer: (p) => p.B - 3 * p.C * p.T * p.T,
       slips: (p) => [[p.B - p.C * p.T * p.T, "The derivative of t³ is 3t², not t²."]],
     },
-    {
-      kind: "choice",
-      label: "b) Is the velocity constant, or will it continuously change?",
-      options: (p) => [
-        "Constant: the law only has a constant, a linear and a cubic term.",
-        tx`It changes continuously: $a = \frac{dv}{dt} = -${n(6 * p.C, 3)} t$ is not zero for $t > 0$.`,
-        "Constant once the object is moving, because the acceleration is constant.",
-      ],
-      answer: () => 1,
-    },
+    written("b) Is the velocity constant? Explain using the motion law.", p => tx`It changes continuously. $a(t) = -${n(6 * p.C, 3)} t$ is nonzero for $t > 0$.`),
   ],
   hints: [
     () => tx`Velocity is $\frac{dx}{dt}$, acceleration $\frac{dv}{dt}$; with a $t^3$ term the UALM formulas don't apply.`,
@@ -51,7 +42,7 @@ $$x(t) = ${f(p.A, 1)} [[m]] + ${f(p.B, 1)} t - ${f(p.C, 1)} t^3$$`,
     return [
       st(tx`$v(t) = \frac{dx}{dt} = ${f(p.B, 1)} - ${n(3 * p.C, 3)} t^2$ (m/s).`),
       ans(tx`a) $v(${f(p.T, 1)}) = ${f(p.B, 1)} - ${n(3 * p.C, 3)} * ${f(p.T, 1)}^2$ m/s = ${u(v, "m/s")}; the speed is ${u(Math.abs(v), "m/s")}.`, 0, v),
-      ans(tx`b) $a(t) = \frac{dv}{dt} = -${n(6 * p.C, 3)} t$, which grows with time: the velocity changes all the time, and ever faster.`, 1, 1),
+      st(tx`b) $a(t) = \frac{dv}{dt} = -${n(6 * p.C, 3)} t$, which grows with time: the velocity changes all the time, and ever faster.`),
     ];
   },
   ranges: { 0: [2, 300] },
@@ -203,17 +194,7 @@ Determine the physical quantities describing the relative motion of $P_2$ with r
       answer: (p) => (p.B + Math.sqrt(p.B * p.B + 4 * p.D * (p.A - p.C))) / (2 * p.D),
       slips: (p) => [[p.B / (2 * p.D), "That's when the gap is largest (relative velocity zero), not when P₂ passes."]],
     },
-    {
-      kind: "choice",
-      label: tx`e) Describe the motion of $P_2$ as seen from $P_1$.`,
-      options: () => [
-        "P₂ starts behind, first falls further behind, then catches up and overtakes P₁.",
-        "P₂ starts ahead and stays ahead.",
-        "P₂ starts behind and falls further behind for ever.",
-        "The distance between them stays constant.",
-      ],
-      answer: () => 0,
-    },
+    written(tx`e) Describe the motion of $P_2$ as seen from $P_1$.`, () => "P₂ starts behind, first falls further behind, then catches up and overtakes P₁. Its relative velocity starts negative and increases through zero."),
   ],
   hints: [
     () => tx`"Relative to $P_1$" means subtract: $x_{2/1} = x_2 - x_1$; the same for velocities and accelerations.`,
@@ -231,7 +212,7 @@ Determine the physical quantities describing the relative motion of $P_2$ with r
       ans(tx`c) $a_{2/1}$ = ${u(2 * p.D, "m/s^2")}, constant: UALM relative to $P_1$.`, 2, 2 * p.D),
       st(tx`Largest gap at $v_{2/1} = 0$: $t$ = ${u(tg, "s")}, gap ${u(-(c0 - p.B * tg + p.D * tg * tg), "m")}.`),
       ans(tx`d) $x_{2/1} = 0$: $${f(p.D, 1)} t^2 - ${f(p.B, 1)} t - ${n(-c0, 3)} = 0$, so $t = \frac{${f(p.B, 1)} + \sqrt{${n(disc, 4)}}}{${n(2 * p.D, 3)}}$ s = ${u(t, "s")}.`, 3, t),
-      ans(tx`e) $P_2$ starts behind, drops back until ${u(tg, "s")}, then catches up and overtakes at ${u(t, "s")}.`, 4, 0),
+      st(tx`e) $P_2$ starts behind, drops back until ${u(tg, "s")}, then catches up and overtakes at ${u(t, "s")}.`),
     ];
   },
   ranges: { 3: [0.5, 15] },
@@ -342,12 +323,7 @@ export const t15: Twin = {
       answer: (p) => deg(Math.asin((p.vw * Math.cos(rad(p.phi))) / p.vpw)),
       slips: (p) => [[90 - deg(Math.asin((p.vw * Math.cos(rad(p.phi))) / p.vpw)), "That's measured from south; θ is measured from east."]],
     },
-    {
-      kind: "choice",
-      label: "d) What is the difference between speed and velocity?",
-      options: () => ["Speed is the size of the velocity; velocity also has a direction.", "They are the same thing in different units.", "Velocity is the average of the speed over the trip."],
-      answer: () => 0,
-    },
+    written("d) What is the difference between speed and velocity?", () => "Speed is the magnitude of velocity. Velocity is a vector and also specifies direction."),
   ],
   hints: [
     () => tx`Velocities add as vectors: $\vec{v}_{pg} = \vec{v}_{pw} + \vec{v}_w$. Work in components ($x$ east, $y$ north).`,
@@ -363,7 +339,7 @@ export const t15: Twin = {
       st(tx`Due east: $v_{pw,y} = -${n(wy, 4)}$ km/h; $v_{pw,x} = \sqrt{${f(p.vpw)}^2 - ${n(wy, 4)}^2}$ = ${u(px, "km/h", 4)}.`),
       ans(tx`b) $v_{pg} = ${n(px, 4)} + ${n(wx, 4)}$ km/h = ${u(px + wx, "km/h")}, due east.`, 1, px + wx),
       ans(tx`c) $\sin\theta = \frac{${n(wy, 4)}}{${f(p.vpw)}}$, so $\theta$ = ${n(deg(Math.asin(wy / p.vpw)), 3)}° south of east.`, 2, deg(Math.asin(wy / p.vpw))),
-      ans(tx`d) Speed is a number (${u(px + wx, "km/h")}); velocity is speed with direction (${u(px + wx, "km/h")} towards east).`, 3, 0),
+      st(tx`d) Speed is a number (${u(px + wx, "km/h")}); velocity is speed with direction (${u(px + wx, "km/h")} towards east).`),
     ];
   },
   ranges: { 1: [150, 320], 2: [3, 30] },

@@ -1,7 +1,8 @@
+import { diagram, normal, weight } from "../freeBody.ts";
 // Set 02 (linear dynamics), twins of problems 1–8. Wording and notation follow the sheet; only the numbers change.
 import type { P, Twin } from "../types.ts";
 import { arrow, circle, dot, hatch, line, rect, svgFig, sym, text } from "../svg.ts";
-import { NO_MA_FORCE, NO_MOTION_FORCE, ans, ansExpr, choice, deg, distinct, f, force, forces, g, hyp, n, rad, st, tx, u } from "./kit.ts";
+import { ans, ansExpr, choice, deg, distinct, f, g, hyp, n, rad, st, tx, u, written } from "./kit.ts";
 
 const L8 = "8 Newton's Laws and Forces";
 const L9 = "9 Free-Body Diagrams and Friction";
@@ -28,15 +29,9 @@ export const t01: Twin = {
 
 What is the acceleration of the disc in each case? Start by drawing a diagram of the disc and a free-body diagram.`,
   parts: [
-    forces("Free-body diagram of the disc in case c): which forces act on it?", "the disc", [
-      force("W", "Weight F_G = mg, down"),
-      force("F1", "F₁, in +x", "F₁ no longer acts in case c)."),
-      force("N", "Normal force F_N from the ice, up", undefined, "The ice pushes back on the disc: what keeps it from sinking in?"),
-      force("fr", "Friction from the ice, against the motion", "The ice is frictionless here."),
-      force("F2", "F₂, in −x"),
-      force("mv", "Force of motion, along the velocity", NO_MOTION_FORCE),
-      force("F3", "F₃, forwards and down into the ice"),
-    ], ["W", "N", "F2", "F3"]),
+    diagram("Draw a free-body diagram of the disc in case c).", "disc", [
+      ["W", "mg", "Weight", -90, 0, 54], normal, ["F2", "F₂", "Applied force to the left", 180], ["F3", "F₃", "Forward and below the horizontal", p => -p.th],
+    ]),
     { kind: "number", label: "a) The acceleration with $\\vec{F}_1$ alone.", axis: "x positive in the direction of F₁", unit: "m/s^2", answer: (p) => p.F1 / p.m, slips: (p) => [[p.F1 * p.m, "Newton’s second law: a = F/m, divide by the mass."]] },
     {
       kind: "number",
@@ -88,13 +83,9 @@ export const t02: Twin = {
   sheetValues: { k: 30, m: 65, v: 95 },
   prompt: (p) => tx`Assume that a person experiences a constant deceleration with a magnitude of ${f(p.k)} g during an automobile braking maneuver. Consider a person with a mass of ${f(p.m)} kg whose initial speed is ${f(p.v)} km/h.`,
   parts: [
-    forces("a) Draw a free-body diagram of the person during the deceleration.", "the person", [
-      force("W", "Weight F_G = mg, down"),
-      force("mv", "Force of motion, forwards", NO_MOTION_FORCE),
-      force("N", "Normal force from the seat, up"),
-      force("ma", "Inertial force m·a, forwards", NO_MA_FORCE),
-      force("belt", "Force from the seat belt, backwards", undefined, "Something must slow the person down: which force points against the motion?"),
-    ], ["W", "N", "belt"]),
+    diagram("a) Draw a free-body diagram of the person during the deceleration.", "person", [
+      weight, ["N", "N", "Seat pushing up", 90], ["belt", "Fᵦ", "Seat belt pulling backwards", 180],
+    ]),
     {
       kind: "number",
       label: "a) Assuming the net force is horizontal, calculate its magnitude using Newton’s second law.",
@@ -109,23 +100,14 @@ export const t02: Twin = {
       unit: "m",
       answer: (p) => (p.v / 3.6) ** 2 / (2 * p.k * g),
     },
-    choice("c) Why does the stopping distance decrease when the magnitude of the deceleration increases?", (p) => p.c1, () => [
-      [tx`From $v_0^2 = 2 a d$: $d = \frac{v_0^2}{2a}$, so for the same $v_0$ the distance falls like $\frac{1}{a}$.`],
-      [tx`A larger deceleration means a smaller initial speed.`, "The initial speed is given and the same in both cases; only a changes."],
-      [tx`$d = \frac{1}{2} a t^2$ grows with $a$, so it must be the time that shrinks the distance.`, "That law is for starting from rest; here v₀ is fixed and the time-free law v₀² = 2ad links d and a directly."],
-      [tx`The person’s mass gets smaller under a large deceleration.`, "The mass does not change; it does not even enter the stopping distance."],
-    ]),
+    written("c) Why does the stopping distance decrease when the magnitude of the deceleration increases?", () => tx`From $v_0^2 = 2 a d$: $d = \frac{v_0^2}{2a}$, so for the same $v_0$ the distance falls like $\frac{1}{a}$.`),
     {
       kind: "number",
       label: "d) How much time does it take for the person to come to rest?",
       unit: "s",
       answer: (p) => p.v / 3.6 / (p.k * g),
     },
-    choice("d) How is this time related to the stopping distance?", (p) => p.c2, () => [
-      [tx`$d = \frac{v_0}{2} t$: at constant deceleration the average speed is $\frac{v_0}{2}$.`],
-      [tx`$d = v_0 t$: the person keeps the initial speed until the stop.`, "The speed drops steadily from v₀ to 0, so the average is v₀/2, not v₀."],
-      [tx`$d = a t$.`, "Check the units: a·t is a speed, not a distance."],
-    ]),
+    written("d) How is this time related to the stopping distance?", () => tx`$d = \frac{v_0}{2} t$: at constant deceleration the average speed is $\frac{v_0}{2}$.`),
   ],
   hints: [
     () => tx`Newton’s second law gives the net force: $F = m a$. The motion is uniformly decelerated (UALM), so the time-free law and $v = v_0 - a t$ apply.`,
@@ -140,9 +122,9 @@ export const t02: Twin = {
       st(tx`$v_0$ = ${f(p.v)} ÷ 3.6 m/s = ${u(v0, "m/s", 4)}; $a$ = ${f(p.k)} × 9.81 m/s² = ${u(a, "m/s^2", 4)}.`),
       ans(tx`a) $F = m a$ = ${f(p.m)} kg × ${n(a, 4)} m/s² = ${u(p.m * a, "N")} = ${u((p.m * a) / 1000, "kN")}.`, 1, p.m * a),
       ans(tx`b) $d = \frac{v_0^2}{2a} = \frac{${n(v0, 4)}^2}{2 * ${n(a, 4)}}$ m = ${u((v0 * v0) / (2 * a), "m")}.`, 2, (v0 * v0) / (2 * a)),
-      ans(tx`c) $d = \frac{v_0^2}{2a}$: double the deceleration, half the distance.`, 3, p.c1 % 4),
+      st(tx`c) $d = \frac{v_0^2}{2a}$: double the deceleration, half the distance.`),
       ans(tx`d) $t = \frac{v_0}{a} = \frac{${n(v0, 4)}}{${n(a, 4)}}$ s = ${u(v0 / a, "s")}.`, 4, v0 / a),
-      ans(tx`d) Check: $\frac{v_0}{2} t$ = ${n(v0 / 2, 4)} m/s × ${n(v0 / a, 3)} s = ${u((v0 * v0) / (2 * a), "m")}, the stopping distance.`, 5, p.c2 % 3),
+      st(tx`d) Check: $\frac{v_0}{2} t$ = ${n(v0 / 2, 4)} m/s × ${n(v0 / a, 3)} s = ${u((v0 * v0) / (2 * a), "m")}, the stopping distance.`),
     ];
   },
   ranges: { 1: [8000, 40000], 2: [0.3, 4], 4: [0.03, 0.25] },
@@ -179,19 +161,12 @@ export const t03: Twin = {
   prompt: (p) => tx`In Fig. 1 block 1 is shown with the mass $m_1$ = ${f(p.m1)} kg resting on a smooth surface. Block 2 with mass $m_2$ = ${f(p.m2)} kg is connected to block 1 with a rope and is hanging in a vertical direction.`,
   figure: blocksFig,
   parts: [
-    forces("a) Draw the force diagram for block 1.", "block 1", [
-      force("W1", "Weight F_G1 = m₁g, down"),
-      force("fr", "Friction from the surface, backwards", "The surface is smooth: no friction."),
-      force("N1", "Normal force F_N from the surface, up"),
-      force("W2", "Weight of block 2, down", "Block 2’s weight acts on block 2; block 1 only feels it through the rope."),
-      force("T", "Rope force F_R, towards the pulley", undefined, "Block 1 is pulled along: by what?"),
-    ], ["W1", "N1", "T"]),
-    forces("a) Draw the force diagram for block 2.", "block 2", [
-      force("T", "Rope force F_R, up"),
-      force("N2", "Normal force, up", "Block 2 hangs freely: nothing supports it from below."),
-      force("W2", "Weight F_G2 = m₂g, down"),
-      force("ma", "Force m₂a, down", NO_MA_FORCE),
-    ], ["T", "W2"]),
+    diagram("a) Draw the force diagram for block 1.", "block 1", [
+      ["W1", "m₁g", "Weight", -90], ["N1", "N₁", "Normal force from the table", 90], ["T", "T", "Tension toward the pulley", 0],
+    ]),
+    diagram("a) Draw the force diagram for block 2.", "block 2", [
+      ["W2", "m₂g", "Weight", -90], ["T", "T", "Rope tension", 90, 0, 51],
+    ]),
     {
       kind: "number",
       label: "b) Compute the acceleration of the system.",
@@ -259,12 +234,7 @@ What would happen if the third student suddenly released the rope? In which dire
         { label: "θ_B", unit: "deg", angle: true, abs: 0.3, answer: (p) => ringB(p).dir, slips: (p) => [[ringB(p).back, "That’s the direction of F_A + F_C; F_B must point the opposite way to cancel it."]] },
       ],
     },
-    choice("b) If the third student suddenly released the rope, in which direction would the ring initially accelerate, and why?", (p) => p.c, (p) => [
-      [tx`Along $\vec{F}_A + \vec{F}_C$, at ${n(ringB(p).back, 3)}° (opposite to the old $\vec{F}_B$): that sum is now the net force, and $\vec{a}$ points along the net force.`],
-      [tx`Along the old $\vec{F}_B$, at ${n(ringB(p).dir, 3)}°.`, "F_B is gone. What is left is F_A + F_C, which is exactly −F_B."],
-      [tx`Nowhere: the ring was at rest, so it stays at rest.`, "At rest only while the net force is zero. Without F_B the net force is F_A + F_C ≠ 0."],
-      [tx`Along $\vec{F}_A$, the larger pull.`, "Both remaining forces act: the ring accelerates along their vector sum."],
-    ]),
+    written("b) If the third student suddenly released the rope, in which direction would the ring initially accelerate, and why?", (p) => tx`Along $\vec{F}_A + \vec{F}_C$, at ${n(ringB(p).back, 3)}° (opposite to the old $\vec{F}_B$): that sum is now the net force, and $\vec{a}$ points along the net force.`),
   ],
   hints: [
     () => tx`Equilibrium (Newton’s first law): the vector sum of all forces is zero, $\vec{F}_A + \vec{F}_B + \vec{F}_C = \vec{0}$.`,
@@ -278,7 +248,7 @@ What would happen if the third student suddenly released the rope? In which dire
       st(tx`$\vec{F}_A + \vec{F}_C$ = (${n(x, 4)}, ${n(y, 4)}) N, so $\vec{F}_B$ = (${n(-x, 4)}, ${n(-y, 4)}) N.`),
       ans(tx`a) $F_B = \sqrt{${n(x, 4)}^2 + ${n(y, 4)}^2}$ N = ${u(b.mag, "N")}.`, 0, b.mag, 0),
       ans(tx`a) Direction: the components put $\vec{F}_B$ in the ${-x >= 0 ? (-y >= 0 ? "first" : "fourth") : -y >= 0 ? "second" : "third"} quadrant, $\theta_B$ = ${u(b.dir, "deg", 4)} from +x.`, 0, b.dir, 1),
-      ans(tx`b) Without $\vec{F}_B$ the net force is $\vec{F}_A + \vec{F}_C$, of size ${u(b.mag, "N")} at ${u(b.back, "deg")}: the ring starts to accelerate that way.`, 1, p.c % 4),
+      st(tx`b) Without $\vec{F}_B$ the net force is $\vec{F}_A + \vec{F}_C$, of size ${u(b.mag, "N")} at ${u(b.back, "deg")}: the ring starts to accelerate that way.`),
     ];
   },
   ranges: { 0: [40, 480] },
@@ -315,11 +285,7 @@ For the strings to be considered nearly horizontal, the angle must satisfy $\the
         [tx`$m < ${c}$`, "Lighter blocks give steeper strings: sin θ = W/(2mg) grows as m shrinks."],
       ];
     }),
-    choice("b) What happens to the angle θ as the mass m increases?", (p) => p.c2, () => [
-      [tx`θ decreases: $\sin\theta = \frac{W}{2 m g}$, so a larger tension $m g$ needs a smaller vertical share to carry $W$.`],
-      [tx`θ increases: heavier blocks pull the strings down.`, "The blocks pull along the strings, over the pulleys; what holds W is the vertical part 2mg sin θ, so sin θ must shrink."],
-      [tx`θ stays the same: it is fixed by the pulleys.`, "The angle adjusts until 2 m g sin θ = W."],
-    ]),
+    written("b) What happens to the angle θ as the mass m increases? Explain why.", () => tx`θ decreases: $\sin\theta = \frac{W}{2 m g}$, so a larger tension $m g$ needs a smaller vertical share to carry $W$.`),
   ],
   hints: [
     () => tx`Static equilibrium of the metal object. Ideal pulleys: the tension in each string equals the hanging block’s weight, $m g$.`,
@@ -329,7 +295,7 @@ For the strings to be considered nearly horizontal, the angle must satisfy $\the
   steps: (p) => [
     st(tx`Vertical balance at the object: $2 m g \sin\theta = W$, so $\sin\theta = \frac{W}{2 m g}$.`),
     ans(tx`a) $\sin\theta < ${n(SUSP[p.s].s, 3)}$ means $\frac{W}{2 m g} < ${n(SUSP[p.s].s, 3)}$, i.e. $m > \frac{W}{${n(2 * SUSP[p.s].s, 3)} g} = ${SUSP[p.s].cm}$.`, 0, p.c1 % 4),
-    ans(tx`b) As $m$ grows, $\frac{W}{2 m g}$ shrinks, so $\theta$ shrinks: the strings become more and more horizontal (but never exactly, since $W > 0$).`, 1, p.c2 % 3),
+    st(tx`b) As $m$ grows, $\frac{W}{2 m g}$ shrinks, so $\theta$ shrinks: the strings become more and more horizontal (but never exactly, since $W > 0$).`),
   ],
 };
 
@@ -347,13 +313,9 @@ export const t06: Twin = {
   sheetValues: { H: 2.8, s: 0.7, m: 42 },
   prompt: (p) => tx`A person jumps from the roof of a house ${f(p.H, 1)} m above the ground. Upon landing, he bends his knees so that his torso decelerates over an approximate vertical distance of ${f(p.s, 2)} m. The mass of his torso, excluding his legs, is ${f(p.m)} kg. Assume that air resistance is negligible and that the acceleration of the torso is constant during deceleration.`,
   parts: [
-    forces("a) Draw a free-body diagram of the torso during deceleration. Identify all forces acting on it.", "the torso", [
-      force("legs", "Force from the legs, up", undefined, "Something stops the torso: what pushes it from below?"),
-      force("ground", "Normal force from the ground, up", "The ground pushes on the feet, not on the torso; the legs pass it on."),
-      force("W", "Weight F_G = mg, down"),
-      force("air", "Air resistance, up", "Air resistance is negligible here."),
-      force("ma", "Force of the impact m·a, down", NO_MA_FORCE),
-    ], ["W", "legs"]),
+    diagram("a) Draw a free-body diagram of the torso during deceleration. Identify all forces acting on it.", "torso", [
+      ["W", "mg", "Weight", -90, 0, 44], ["legs", "F", "Upward push from the legs", 90],
+    ]),
     { kind: "number", label: "b) Determine the speed of the torso immediately before the person’s feet strike the ground.", unit: "m/s", signless: true, answer: (p) => Math.sqrt(2 * g * p.H), slips: (p) => [[2 * g * p.H, "That’s v²: take the square root."]] },
     {
       kind: "number",
@@ -366,11 +328,7 @@ export const t06: Twin = {
       ],
     },
     { kind: "number", label: "d) Calculate the magnitude of the torso’s deceleration.", unit: "m/s^2", signless: true, answer: (p) => (g * p.H) / p.s },
-    choice("d) Why is the force exerted by the legs greater than the gravitational force acting on the torso?", (p) => p.c, () => [
-      [tx`The net force must point up to decelerate the falling torso, so the legs must push harder than gravity pulls: $F_{legs} = m g + m a$.`],
-      [tx`Because the torso is heavier while it moves.`, "Mass and weight do not change with speed."],
-      [tx`Because the ground pushes on the torso as well.`, "The ground touches only the feet. On the torso, the legs push up and gravity pulls down."],
-    ]),
+    written("d) Why is the force exerted by the legs greater than the gravitational force acting on the torso?", () => tx`The net force must point up to decelerate the falling torso, so the legs must push harder than gravity pulls: $F_{legs} = m g + m a$.`),
     { kind: "number", label: "e) Calculate the ratio of the force exerted by the legs to the weight of the torso.", unit: "", answer: (p) => 1 + p.H / p.s, slips: (p) => [[p.H / p.s, "That’s a/g; the legs carry the weight too: F/(mg) = 1 + a/g."]] },
   ],
   hints: [
@@ -387,7 +345,7 @@ export const t06: Twin = {
       ans(tx`b) $v = \sqrt{2 g H} = \sqrt{2 * 9.81 * ${f(p.H, 1)}}$ m/s = ${u(v, "m/s")}.`, 1, v),
       ans(tx`d) $a = \frac{v^2}{2 s} = \frac{${n(v * v, 4)}}{2 * ${f(p.s, 2)}}$ m/s² = ${u(a, "m/s^2")} (about ${n(a / g, 3)} g).`, 3, a),
       ans(tx`c) $F_{legs} = m (g + a)$ = ${f(p.m)} kg × (9.81 + ${n(a, 4)}) m/s² = ${u(F, "N")}.`, 2, F),
-      ans(tx`d) The legs carry the weight and, on top, give the net upward force $m a$ that stops the torso.`, 4, p.c % 3),
+      st(tx`d) The legs carry the weight and, on top, give the net upward force $m a$ that stops the torso.`),
       ans(tx`e) $\frac{F_{legs}}{m g} = 1 + \frac{a}{g} = 1 + \frac{H}{s}$ = ${n(1 + p.H / p.s, 3)}: the legs push about ${n(1 + p.H / p.s, 2)} times the torso’s weight.`, 5, 1 + p.H / p.s),
     ];
   },
@@ -408,12 +366,9 @@ export const t07: Twin = {
   sheetValues: { v: 25, t: 6 },
   prompt: (p) => tx`An object of mass m hangs from a string attached to your rearview mirror. While you decelerate uniformly from ${f(p.v)} m/s to rest in ${f(p.t, 1)} s, you observe that the string makes an angle with the vertical.`,
   parts: [
-    forces("a) Draw a free-body diagram of the object.", "the object", [
-      force("W", "Weight F_G = mg, down"),
-      force("fwd", "Force pushing it towards the windshield", "In the road’s frame no force pushes it forwards: it tends to keep its velocity, and the string must slow it down."),
-      force("T", "String force F_R, along the string", undefined, "What holds the object up and slows it down?"),
-      force("air", "Air resistance", "There is no wind inside the car; neglect it."),
-    ], ["W", "T"]),
+    diagram("a) Draw a free-body diagram of the hanging object.", "object", [
+      weight, ["T", "T", "Tension along the string, up and backwards", p => 90 + deg(Math.atan(p.v / (p.t * g)))],
+    ]),
     {
       kind: "expr",
       label: "a) Apply Newton’s second law in the horizontal and vertical directions to derive an expression for the angle θ in terms of the car’s acceleration a (its size) and the gravitational acceleration g.",
@@ -428,11 +383,7 @@ export const t07: Twin = {
     },
     { kind: "number", label: "b) Calculate the magnitude of the car’s acceleration.", axis: "x in the direction of travel: a is negative", unit: "m/s^2", signless: true, answer: (p) => p.v / p.t },
     { kind: "number", label: "c) Determine the angle θ between the string and the vertical.", unit: "deg", answer: (p) => deg(Math.atan(p.v / p.t / g)), slips: (p) => [[90 - deg(Math.atan(p.v / p.t / g)), "That’s the angle with the horizontal."]] },
-    choice("c) Does the object tilt toward the windshield or toward the rear of the car?", (p) => p.c, () => [
-      [tx`Toward the windshield: the string must pull the object backwards to decelerate it, so it hangs forward of the vertical.`],
-      [tx`Toward the rear: the deceleration throws it back.`, "That happens when you speed up. When braking, the net force must point backwards, so the string slants backwards from the object to the mirror: the object sits forward."],
-      [tx`Neither: a uniform deceleration keeps it vertical.`, "A vertical string could not give the horizontal force m·a that slows the object down."],
-    ]),
+    written("c) Does the object tilt toward the windshield or toward the rear of the car? Explain why.", () => tx`Toward the windshield: the string must pull the object backwards to decelerate it, so it hangs forward of the vertical.`),
   ],
   hints: [
     () => tx`The object moves with the car, so it has the car’s acceleration. Newton’s second law in the road’s frame: only weight and string force act on it.`,
@@ -446,7 +397,7 @@ export const t07: Twin = {
       ansExpr(tx`a) Divide $F_R \sin\theta = m a$ by $F_R \cos\theta = m g$: $\tan\theta = \frac{a}{g}$, so $\theta = \arctan\frac{a}{g}$ (independent of $m$).`, 1, "atan(a/g)"),
       ans(tx`b) $a = \frac{0 - ${f(p.v)}}{${f(p.t, 1)}}$ m/s² = −${u(a, "m/s^2")}: size ${u(a, "m/s^2")}, pointing backwards.`, 2, a),
       ans(tx`c) $\theta = \arctan\frac{${n(a, 4)}}{9.81}$ = ${u(deg(Math.atan(a / g)), "deg")}.`, 3, deg(Math.atan(a / g))),
-      ans(tx`c) The net force on the object points backwards, so the string slants backwards from the object up to the mirror: the object hangs towards the windshield.`, 4, p.c % 3),
+      st(tx`c) The net force on the object points backwards, so the string slants backwards from the object up to the mirror: the object hangs towards the windshield.`),
     ];
   },
   ranges: { 2: [1, 12], 3: [5, 51] },
@@ -484,13 +435,9 @@ export const t08: Twin = {
   prompt: (p) => tx`One usage of robots is to perform inspection tasks in environments that might be dangerous or unhealthy for humans, e.g., sewers. In order to bring an inspection robot down in the canal, we can lower it from a manhole using a pulley system. Consider the pulley system in Figure 2. The robot (mass = ${f(p.m)} kg) stands on the platform being lowered down, and is equipped with a motor that can apply a force $F_m$ to control the descent. The rope has a tension $T$, and the robot is accelerating downwards at $a$ = ${f(p.a, 1)} m s⁻². The total height to be traveled is ${f(p.H)} m.`,
   figure: sewerFig,
   parts: [
-    forces("a) Draw a free-body diagram (ignore the mass of the platform).", "the robot", [
-      force("W", "Weight F_G = mg, down"),
-      force("T", "Rope tension T, up"),
-      force("ma", "Force m·a, down", NO_MA_FORCE),
-      force("Fm", "Motor force F_m, up", undefined, "The robot controls its descent itself: with which force?"),
-      force("floor", "Normal force from the canal floor, up", "It hangs in the shaft; it does not touch the floor yet."),
-    ], ["W", "T", "Fm"]),
+    diagram("a) Draw a free-body diagram of the robot and its massless platform.", "robot and platform", [
+      weight, ["T", "T", "Rope tension", 90, -11, 42], ["Fm", "Fₘ", "Upward motor force", 90, 11, 27],
+    ]),
     {
       kind: "number",
       label: (p) => tx`b) Determine the tension on the rope $T$ if the robot applies an upward force of ${f(p.Fm)} N.`,

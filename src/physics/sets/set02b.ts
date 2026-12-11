@@ -1,7 +1,8 @@
+import { diagram, normal, weight } from "../freeBody.ts";
 // Set 02 (linear dynamics), twins of problems 9–15. Wording and notation follow the sheet; only the numbers change.
 import type { P, Twin } from "../types.ts";
 import { arrow, circle, dot, hatch, line, path, poly, rect, svgFig, sym, text } from "../svg.ts";
-import { NO_CENTRIFUGAL, NO_CENTRIPETAL, NO_MOTION_FORCE, ans, ansExpr, choice, distinct, f, force, forces, g, n, rad, st, tx, u } from "./kit.ts";
+import { ans, ansExpr, distinct, f, g, n, rad, st, tx, u, written } from "./kit.ts";
 
 const L7 = "7 Rotational Kinematics and Circular Motion";
 const L9 = "9 Free-Body Diagrams and Friction";
@@ -29,14 +30,9 @@ export const t09: Twin = {
   sheetValues: { m: 14, F: 88, th: 45, v: 1.5, t: 2.5 },
   prompt: (p) => tx`A person pushes a ${f(p.m, 1)} kg lawn mower at constant speed by applying a force of ${f(p.F, 1)} N along a handle inclined at ${f(p.th)}° to the horizontal. Assume that the handle force is directed downward and forward, and that the friction force remains constant throughout the exercise.`,
   parts: [
-    forces("a) Draw a free-body diagram showing all forces acting on the lawn mower.", "the lawn mower", [
-      force("W", "Weight F_G = mg, down"),
-      force("push", "Handle force F, forwards and down"),
-      force("frf", "Friction, forwards", "Friction opposes the sliding: the mower moves forwards, so friction points backwards."),
-      force("N", "Normal force F_N from the ground, up"),
-      force("frb", "Friction F_F, backwards", undefined, "At constant speed something must balance the forward push: which force?"),
-      force("mv", "Force of motion, forwards", NO_MOTION_FORCE),
-    ], ["W", "push", "N", "frb"]),
+    diagram("a) Draw a free-body diagram showing all forces acting on the lawn mower.", "mower", [
+      ["W", "mg", "Weight", -90, 0, 53], normal, ["push", "F", "Handle force directed forward and down", p => -p.th], ["frb", "f", "Friction opposing the motion", 180, 0, 50],
+    ]),
     {
       kind: "vector",
       label: "a) Resolve the applied force into horizontal and vertical components.",
@@ -64,11 +60,7 @@ export const t09: Twin = {
       answer: (p) => mow(p).F2,
       slips: (p) => [[mow(p).fr + p.m * mow(p).a, "That’s the horizontal component; the force along the handle is that divided by cos θ."]],
     },
-    choice("e) Why must the applied force in part (d) be greater than the force in the original situation?", (p) => p.c, () => [
-      [tx`At constant speed the push only balances friction; to accelerate, its horizontal part must also supply the net force $m a$.`],
-      [tx`Because friction grows when the mower moves faster.`, "Friction is taken as constant here; the extra push is for the net force m·a."],
-      [tx`Because a moving mower needs a force to keep moving.`, "At constant speed no net force is needed (first law); the extra is needed to change the speed."],
-    ]),
+    written("e) Why must the applied force in part (d) be greater than the force in the original situation?", () => tx`At constant speed the push only balances friction; to accelerate, its horizontal part must also supply the net force $m a$.`),
     {
       kind: "number",
       label: "f) Assuming the friction is kinetic friction, calculate the coefficient of kinetic friction between the mower and the ground.",
@@ -91,7 +83,7 @@ export const t09: Twin = {
       ans(tx`b) Constant speed: $F_F = F \cos\theta$ = ${u(r.fr, "N")}.`, 2, r.fr),
       ans(tx`c) $F_N = m g + F \sin\theta$ = ${n(p.m * g, 4)} N + ${n(p.F * r.s, 4)} N = ${u(r.N, "N")}.`, 3, r.N),
       ans(tx`d) $a = \frac{${f(p.v, 1)}}{${f(p.t, 1)}}$ m/s² = ${u(r.a, "m/s^2", 4)}; $F' = \frac{F_F + m a}{\cos\theta} = \frac{${n(r.fr, 4)} + ${n(p.m * r.a, 4)}}{${n(r.c, 4)}}$ N = ${u(r.F2, "N")}.`, 4, r.F2),
-      ans(tx`e) In d) the horizontal part must beat friction by $m a$ = ${u(p.m * r.a, "N")}.`, 5, p.c % 3),
+      st(tx`e) In d) the horizontal part must beat friction by $m a$ = ${u(p.m * r.a, "N")}.`),
       ans(tx`f) $\mu_k = \frac{F_F}{F_N} = \frac{${n(r.fr, 4)}}{${n(r.N, 4)}}$ = ${n(r.mu, 3)}.`, 6, r.mu),
     ];
   },
@@ -166,31 +158,19 @@ export const t10: Twin = {
   prompt: (p) => tx`A ${f(p.mA)} kg block $A$ rests on a ${f(p.mB)} kg plate $B$, which is positioned on a fixed incline $C$ at an angle of ${f(p.th)}° to the horizontal in Fig. 3. The block and the plate are connected by a light, inextensible rope passing over a fixed, frictionless pulley. The coefficients of kinetic friction between block $A$ and plate $B$, and between plate $B$ and incline $C$, are $\mu_{AB}$ = ${f(p.muAB, 2)} and $\mu_{BC}$ = ${f(p.muBC, 2)}, respectively. The system is released from rest.`,
   figure: plateFig,
   parts: [
-    forces("a) Draw the free-body diagram of block A, indicating all acting forces, including friction and rope tension.", "block A", [
-      force("W", "Weight m_A g, down"),
-      force("T", "Rope tension, up the slope"),
-      force("fup", "Friction from B, up the slope", "A slides up relative to B, so B’s friction on A points down the slope."),
-      force("N", "Normal force from B, perpendicular to the slope"),
-      force("NC", "Normal force from the incline C", "A only touches B (and the rope), not the incline."),
-      force("fdown", "Friction from B, down the slope", undefined, "A slides over B: which force opposes that sliding?"),
-    ], ["W", "T", "N", "fdown"]),
-    forces("a) Draw the free-body diagram of plate B.", "plate B", [
-      force("W", "Weight m_B g, down"),
-      force("NC", "Normal force from C, out of the slope"),
-      force("fCdown", "Friction from C, down the slope", "B slides down C, so C’s friction on B points up the slope."),
-      force("NA", "Normal force from A, into the slope", undefined, "A rests on B: what does A do to B?"),
-      force("fA", "Friction from A, up the slope", undefined, "Friction between A and B acts on both of them (Newton’s third law)."),
-      force("fC", "Friction from C, up the slope"),
-      force("T", "Rope tension, up the slope"),
-      force("WA", "Weight of A, down", "A’s weight acts on A; B feels A only through the normal and friction forces at their contact."),
-    ], ["W", "NC", "NA", "fA", "fC", "T"]),
+    diagram("a) Draw the free-body diagram of block A, including friction and rope tension.", "block A", [
+      weight, ["T", "T", "Tension up the slope", p => p.th], ["N", "N", "Normal force from B", p => p.th + 90],
+      ["fdown", "f", "Friction from B down the slope", p => p.th + 180],
+    ], p => p.th),
+    diagram("a) Draw the free-body diagram of plate B.", "plate B", [
+      weight, ["NC", "N_C", "Normal force from the incline", p => p.th + 90], ["NA", "N_A", "Normal force from A", p => p.th - 90, 0, 48],
+      ["T", "T", "Tension up the slope", p => p.th, -13],
+      ["fA", "f_A", "Friction from A up the slope", p => p.th],
+      ["fC", "f_C", "Friction from the incline up the slope", p => p.th, 13],
+    ], p => p.th),
     { kind: "number", label: "b) Determine the acceleration of block A (its size).", unit: "m/s^2", signless: true, answer: (p) => plate(p).a, slips: (p) => [[plate(p).a * 2, "A and B share one rope: they have the same size of acceleration; 2a is their relative acceleration."]] },
     { kind: "number", label: "b) Determine the acceleration of plate B (its size).", unit: "m/s^2", signless: true, answer: (p) => plate(p).a },
-    choice("b) In which directions do they move?", (p) => p.c, () => [
-      [tx`$A$ moves up the slope, $B$ down the slope.`],
-      [tx`$A$ moves down the slope, $B$ up the slope.`, "B is the heavier one: its weight component wins and pulls A up through the rope."],
-      [tx`Both move down the slope together.`, "The rope over the fixed pulley makes them move in opposite directions."],
-    ]),
+    written("b) In which directions do they move?", () => tx`$A$ moves up the slope, $B$ down the slope. The rope keeps their displacements equal in magnitude and opposite along the incline.`),
     { kind: "number", label: (p) => tx`c) Calculate the time required for block $A$ to slide ${f(p.d, 2)} m relative to plate $B$.`, unit: "s", answer: (p) => plate(p).t, slips: (p) => [[Math.sqrt((2 * p.d) / plate(p).a), "Relative to B, A accelerates with 2a (one goes up, the other down)."]] },
   ],
   hints: [
@@ -205,7 +185,7 @@ export const t10: Twin = {
       st(tx`Add the two equations (T cancels): $(m_B - m_A) g \sin\theta - 2 \mu_{AB} m_A g \cos\theta - \mu_{BC} (m_A + m_B) g \cos\theta = (m_A + m_B) a$.`),
       ans(tx`b) $a = \frac{${n((p.mB - p.mA) * g * r.s, 4)} - ${n(2 * p.muAB * p.mA * g * r.c, 4)} - ${n(p.muBC * (p.mA + p.mB) * g * r.c, 4)}}{${f(p.mA + p.mB)}}$ m/s² = ${u(r.a, "m/s^2")}.`, 2, r.a),
       ans(tx`b) Plate B: the same size, ${u(r.a, "m/s^2")} (rope tension $T$ = ${u(r.T, "N")}).`, 3, r.a),
-      ans(tx`b) Positive $a$ in our convention: $A$ goes up the slope, $B$ down.`, 4, p.c % 3),
+      st(tx`b) Positive $a$ in our convention: $A$ goes up the slope, $B$ down.`),
       ans(tx`c) Relative acceleration $2a$: $${f(p.d, 2)} = \frac{1}{2} (2a) t^2$, so $t = \sqrt{\frac{${f(p.d, 2)}}{${n(r.a, 4)}}}$ s = ${u(r.t, "s")}.`, 5, r.t),
     ];
   },
@@ -349,10 +329,12 @@ const curve = (p: P) => {
   const need = (p.m * v * v) / p.r;
   return { v, need, dry: p.muD * p.m * g, icy: p.muI * p.m * g };
 };
-const SAFE = (ok: boolean): [string, string?][] =>
-  ok
-    ? [[tx`It can follow the curve: the needed friction is below the maximum.`], [tx`It skids: friction can’t supply the centripetal force.`, "Compare: the needed m v²/r is smaller than μ_S m g here, so static friction can provide it."]]
-    : [[tx`It skids: friction can’t supply the centripetal force.`], [tx`It can follow the curve: the needed friction is below the maximum.`, "Compare: the needed m v²/r is larger than μ_S m g here; static friction can’t get that big."]];
+function skidModel(p: P, road: "dry" | "icy") {
+  const { need, [road]: limit } = curve(p);
+  return need < limit
+    ? tx`The car can follow the curve. The required ${u(need, "N")} is below the available ${u(limit, "N")}.`
+    : tx`It skids. The required ${u(need, "N")} exceeds the available ${u(limit, "N")}.`;
+}
 
 export const t13: Twin = {
   id: "p02-t13",
@@ -382,14 +364,9 @@ export const t13: Twin = {
 - a) Dry pavement with a coefficient of static friction $\mu_s$ = ${f(p.muD, 2)}.
 - b) Icy pavement with a coefficient of static friction $\mu_s$ = ${f(p.muI, 2)}.`,
   parts: [
-    forces("c) Draw the free-body diagram of the car and identify the force responsible for its centripetal acceleration.", "the car", [
-      force("W", "Weight F_G = mg, down"),
-      force("cf", "Centrifugal force, away from the centre", NO_CENTRIFUGAL),
-      force("N", "Normal force F_N from the road, up"),
-      force("cp", "Centripetal force, towards the centre (an extra force)", NO_CENTRIPETAL),
-      force("fs", "Static friction F_F, towards the centre", undefined, "Something real must pull the car towards the centre of the curve: what touches it?"),
-      force("mv", "Force of motion, along the road", NO_MOTION_FORCE),
-    ], ["W", "N", "fs"]),
+    diagram("c) Draw the free-body diagram of the car. Which force provides the centripetal acceleration?", "car", [
+      weight, normal, ["fs", "fₛ", "Static friction points toward the centre and supplies the centripetal force", 0],
+    ]),
     {
       kind: "number",
       label: "d) Determine the minimum friction force required to keep the car moving along the curve.",
@@ -405,14 +382,9 @@ export const t13: Twin = {
         { label: "icy", unit: "N", answer: (p) => curve(p).icy, slips: (p) => [[p.muI * p.m, "Friction is μ_s F_N with F_N = m g: multiply by g."]] },
       ],
     },
-    choice("e) Dry pavement: can the car safely follow the curve, or will it skid?", (p) => p.c1, (p) => SAFE(curve(p).need < curve(p).dry)),
-    choice("e) Icy pavement: can the car safely follow the curve, or will it skid?", (p) => p.c2, (p) => SAFE(curve(p).need < curve(p).icy)),
-    choice("f) Is the centripetal force an additional force, and does static friction always act at its maximum possible value?", (p) => p.c3, () => [
-      [tx`It is provided by an existing force (here static friction), and static friction is only as large as needed, up to $\mu_s F_N$.`],
-      [tx`It is an additional force, and static friction always equals $\mu_s F_N$.`, "No extra force appears in the FBD, and μ_s F_N is only the upper limit of static friction."],
-      [tx`It is provided by friction, which always acts at its maximum $\mu_s F_N$.`, "Static friction adjusts to what is needed; μ_s F_N is only its maximum."],
-      [tx`It is an additional force; static friction is only as large as needed.`, "The centripetal force is not an extra force: it is the net inward force, here the friction itself."],
-    ]),
+    written("e) Dry pavement: can the car safely follow the curve, or will it skid?", p => skidModel(p, "dry")),
+    written("e) Icy pavement: can the car safely follow the curve, or will it skid?", p => skidModel(p, "icy")),
+    written("f) Is the centripetal force an additional force, and does static friction always act at its maximum possible value? Explain why.", () => tx`It is provided by an existing force (here static friction), and static friction is only as large as needed, up to $\mu_s F_N$.`),
   ],
   hints: [
     () => tx`Uniform circular motion needs a net force $\frac{m v^2}{r}$ towards the centre. On a flat road only static friction can supply it.`,
@@ -426,9 +398,9 @@ export const t13: Twin = {
       ans(tx`d) $v$ = ${f(p.v)} ÷ 3.6 m/s = ${u(c.v, "m/s", 4)}; $F = \frac{m v^2}{r} = \frac{${f(p.m)} * ${n(c.v, 4)}^2}{${f(p.r)}}$ N = ${u(c.need, "N")}.`, 1, c.need),
       ans(tx`d) Dry: $\mu_s m g$ = ${f(p.muD, 2)} × ${f(p.m)} × 9.81 N = ${u(c.dry, "N")}.`, 2, c.dry, 0),
       ans(tx`d) Icy: ${f(p.muI, 2)} × ${f(p.m)} × 9.81 N = ${u(c.icy, "N")}.`, 2, c.icy, 1),
-      ans(tx`e) Dry: ${u(c.need, "N")} ${c.need < c.dry ? "<" : ">"} ${u(c.dry, "N")}: ${c.need < c.dry ? "it follows the curve" : "it skids"}.`, 3, p.c1 % 2),
-      ans(tx`e) Icy: ${u(c.need, "N")} ${c.need < c.icy ? "<" : ">"} ${u(c.icy, "N")}: ${c.need < c.icy ? "it follows the curve" : "it skids"}.`, 4, p.c2 % 2),
-      ans(tx`f) The centripetal force is static friction, not an extra force. On dry pavement friction takes only the needed ${u(c.need, "N")}, not its maximum.`, 5, p.c3 % 4),
+      st(tx`e) Dry: ${u(c.need, "N")} ${c.need < c.dry ? "<" : ">"} ${u(c.dry, "N")}: ${c.need < c.dry ? "it follows the curve" : "it skids"}.`),
+      st(tx`e) Icy: ${u(c.need, "N")} ${c.need < c.icy ? "<" : ">"} ${u(c.icy, "N")}: ${c.need < c.icy ? "it follows the curve" : "it skids"}.`),
+      st(tx`f) The centripetal force is static friction, not an extra force. On dry pavement friction takes only the needed ${u(c.need, "N")}, not its maximum.`),
     ];
   },
   ranges: { 1: [1000, 30000] },
@@ -533,12 +505,9 @@ export const t15: Twin = {
   sheetValues: { D: 1.1, k: 0.9 },
   prompt: (p) => tx`A proposed space station consists of a circular tube that rotates about its center, similar to a tubular bicycle tire. The diameter of the station is ${f(p.D, 1)} km. Assume that the gravitational attraction of the station itself is negligible and that the sensation of artificial gravity is caused entirely by the station’s rotation.`,
   parts: [
-    forces("a) Draw a free-body diagram of a person standing on the inner surface of the rotating station. Identify the force responsible for the person’s centripetal acceleration.", "the person", [
-      force("W", "Weight mg, towards the floor", "Gravity is negligible out here; the “weight” you feel is the floor pushing on you."),
-      force("N", "Normal force from the floor, towards the centre", undefined, "Something must push the person towards the centre: what touches them?"),
-      force("cf", "Centrifugal force, outwards", NO_CENTRIFUGAL),
-      force("cp", "Centripetal force, towards the centre (an extra force)", NO_CENTRIPETAL),
-    ], ["N"]),
+    diagram("a) Draw a free-body diagram of a person on the inner surface. Identify and explain the force that provides the centripetal acceleration.", "person", [
+      ["N", "N", "The floor pushes toward the centre of rotation, providing the centripetal force", 90],
+    ]),
     {
       kind: "expr",
       label: (p) => tx`b) Apply Newton’s second law to derive an expression for the required angular velocity if the person is to experience an apparent acceleration of ${f(p.k, 2)} g. Use the station’s radius $R$.`,
@@ -563,12 +532,7 @@ export const t15: Twin = {
       answer: (p) => 2 * p.k * g,
       slips: (p) => [[4 * p.k * g, "a = ω² R is linear in R: doubling R doubles a."], [p.k * g * Math.SQRT2, "a = ω² R is linear in R: doubling R doubles a."]],
     },
-    choice((p) => tx`d) How must the rotation speed change to restore the original ${f(p.k, 2)} g?`, (p) => p.c, () => [
-      [tx`Divide it by $\sqrt{2}$: $\omega = \sqrt{a/R}$, and $R$ doubled.`],
-      [tx`Halve it.`, "Halving ω quarters ω²; with R doubled, a would drop to half the target."],
-      [tx`Multiply it by $\sqrt{2}$.`, "A larger station needs a slower rotation for the same a = ω² R."],
-      [tx`Keep it: the diameter does not matter.`, "a = ω² R grows with R at the same ω."],
-    ]),
+    written((p) => tx`d) How must the rotation speed change to restore the original ${f(p.k, 2)} g?`, () => tx`Divide it by $\sqrt{2}$: $\omega = \sqrt{a/R}$, and $R$ doubled.`),
     {
       kind: "expr",
       label: "e) Consider a satellite orbiting Earth in a circular orbit. Starting from Newton’s law of universal gravitation and the centripetal-force equation, derive an expression for the orbital speed in terms of Earth’s mass M and the orbital radius r.",
@@ -601,7 +565,7 @@ export const t15: Twin = {
       ans(tx`c) $R$ = ${f(s.R)} m: $\omega = \sqrt{\frac{${f(p.k, 2)} * 9.81}{${f(s.R)}}}$ rad/s = ${u(s.w, "rad/s", 4)}; × $\frac{86400}{2\pi}$ = ${u(s.revDay, "rev/day", 4)}.`, 2, s.revDay),
       ans(tx`c) $v = \omega R$ = ${u(s.vt, "m/s")}.`, 3, s.vt),
       ans(tx`d) Same $\omega$, $R$ doubled: $a = \omega^2 (2R)$ = ${n(2 * p.k, 3)} g = ${u(2 * p.k * g, "m/s^2")}.`, 4, 2 * p.k * g),
-      ans(tx`d) To get back to ${f(p.k, 2)} g, $\omega^2$ must halve: divide $\omega$ by $\sqrt{2}$.`, 5, p.c % 4),
+      st(tx`d) To get back to ${f(p.k, 2)} g, $\omega^2$ must halve: divide $\omega$ by $\sqrt{2}$.`),
       ansExpr(tx`e) $\frac{G M m}{r^2} = \frac{m v^2}{r}$ gives $v = \sqrt{\frac{G M}{r}}$.`, 6, "sqrt(G*M/r)"),
       ans(tx`f) $g \frac{R_E^2}{r^2} = ${f(p.k, 2)} g$: $r = \frac{R_E}{\sqrt{${f(p.k, 2)}}}$ = ${u(s.r / 1000, "km", 5)}, altitude ${u(s.h / 1000, "km")}.`, 7, s.h / 1000),
       ans(tx`f) $v = \sqrt{\frac{G M}{r}} = \sqrt{${f(p.k, 2)} g r}$ = ${u(s.v / 1000, "km/s")}.`, 8, s.v / 1000),

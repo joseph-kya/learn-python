@@ -91,14 +91,14 @@ export function mathPad(page: HTMLElement) {
     const top = matchMedia("(min-width: 900px)").matches ? 140 : 70;
     if (box.bottom > bottom || box.top < top) window.scrollBy(0, box.top - Math.max(top, (bottom - box.height + top) / 2));
   }
-  function close() {
+  function close(restoreFocus = true) {
     if (panel.hidden) return;
     active?.blur();
     for (const input of fields.keys()) input.removeAttribute("inputmode");
     panel.hidden = true;
     toggle.setAttribute("aria-expanded", "false");
     page.style.removeProperty("--pad-height");
-    toggle.focus({ preventScroll: true });
+    if (restoreFocus) toggle.focus({ preventScroll: true });
   }
   toggle.onclick = () => {
     if (!panel.hidden) return close();
@@ -115,7 +115,7 @@ export function mathPad(page: HTMLElement) {
     const inputs = [...fields.keys()];
     inputs[(inputs.indexOf(active!) + 1) % inputs.length].focus({ preventScroll: true });
   });
-  const header = h("div", { class: "pad-header" }, tabs, keyButton("←"), keyButton("→"), next, button("Done", close));
+  const header = h("div", { class: "pad-header" }, tabs, keyButton("←"), keyButton("→"), next, button("Done", () => close()));
   panel.append(header, symbols, grid);
   panel.addEventListener("mousedown", event => event.preventDefault());
   page.addEventListener("keydown", event => {

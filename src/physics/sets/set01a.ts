@@ -1,7 +1,7 @@
 // Set 01 (kinematics), twins of problems 1–9. Wording and notation follow the sheet; only the numbers change.
 import type { Twin } from "../types.ts";
 import { arrow, dot, line, path, plot, svgFig, sym, text } from "../svg.ts";
-import { ans, ansExpr, f, g, n, st, tx, u } from "./kit.ts";
+import { ans, ansExpr, f, g, n, st, tx, u, written } from "./kit.ts";
 
 const L5 = "5 Uniformly Accelerated Motion and Free Fall";
 const L4 = "4 Kinematics – Position, Velocity and Acceleration";
@@ -325,7 +325,7 @@ export const t06: Twin = {
       answer: (p) => (g * p.h) / p.d,
       slips: (p) => [[Math.sqrt(2 * g * p.h) / 2, "That's her average speed in the net (m/s), not an acceleration."]],
     },
-    { kind: "choice", label: "b) Which way does that acceleration point?", options: () => ["Upwards", "Downwards"], answer: () => 0 },
+    written("b) Explain mathematically which way the acceleration points.", () => tx`Taking down as positive, $0 = v_1^2 + 2 a d$ gives $a = -v_1^2/(2d)$. The acceleration points upwards because the net slows the downward motion.`),
   ],
   hints: [
     () => tx`Two phases with constant acceleration and no times given: use the time-free law $v^2 = v_0^2 + 2 a \Delta x$ twice.`,
@@ -338,7 +338,7 @@ export const t06: Twin = {
     return [
       st(tx`Axis down. Fall: $v_1 = \sqrt{2 g h} = \sqrt{2 * 9.81 * ${f(p.h, 1)}}$ m/s = ${u(v1, "m/s", 4)}.`),
       ans(tx`a) Stop: $0 = v_1^2 + 2 a \Delta x$, so $a = -\frac{v_1^2}{2 \Delta x} = -\frac{${n(v1, 4)}^2}{2 * ${f(p.d, 1)}}$ m/s² = −${u(a, "m/s^2")}: size ${u(a, "m/s^2")} (about ${n(a / g, 2)} g).`, 0, a),
-      ans(tx`b) Negative on a downward axis: the acceleration points upwards.`, 1, 0),
+      st(tx`b) Negative on a downward axis: the acceleration points upwards.`),
     ];
   },
   ranges: { 0: [70, 500] },
@@ -414,16 +414,7 @@ export const t08: Twin = {
       label: "d) How fast was Dave at every full second?",
       fields: [1, 2, 3].map((s) => ({ label: `v(${s} s)`, unit: "m/s", signless: true, answer: () => g * s })),
     },
-    {
-      kind: "choice",
-      label: "e) Would he be able to feel that he was falling faster and faster?",
-      options: () => [
-        "Yes: his speed grows by 9.81 m/s every second, so the feeling grows too.",
-        "No: the body feels forces (accelerations), not speed; in free fall the acceleration stays g and nothing pushes on him.",
-        "Only in the last second, when he is fastest.",
-      ],
-      answer: () => 1,
-    },
+    written("e) Would he feel himself falling faster and faster? Explain.", () => "No. In ideal free fall he feels weightless throughout. His speed increases, but there is no support force for him to feel."),
   ],
   hints: [
     () => tx`Free fall from rest: UALM with $a = -g$ on an axis pointing up (or $+g$ pointing down).`,
@@ -437,7 +428,7 @@ export const t08: Twin = {
       ans(tx`b) $y = -\frac{1}{2} g t^2$: at 1, 2, 3 s, $y$ = −${n(0.5 * g, 3)}, −${n(2 * g, 3)}, −${n(4.5 * g, 3)} m (growing like 1 : 4 : 9).`, 1, -0.5 * g, 0),
       ans(tx`c) $v = \sqrt{2 g H} = \sqrt{2 * 9.81 * ${f(p.H)}}$ m/s = ${u(Math.sqrt(2 * g * p.H), "m/s")} (check: $g t$ = ${u(g * t, "m/s")}).`, 2, g * t),
       ans(tx`d) $v = g t$: ${n(g, 3)}, ${n(2 * g, 3)}, ${n(3 * g, 3)} m/s.`, 3, g, 0),
-      ans(tx`e) No. A body senses the forces that support or push it, which come with acceleration, not with speed. In free fall nothing supports him and the acceleration stays $g$: at 3 s he feels exactly as at 1 s.`, 4, 1),
+      st(tx`e) No. A body senses the forces that support or push it, which come with acceleration, not with speed. In free fall nothing supports him and the acceleration stays $g$: at 3 s he feels exactly as at 1 s.`),
     ];
   },
   ranges: { 0: [3, 4], 2: [30, 40] },

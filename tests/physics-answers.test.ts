@@ -1,10 +1,11 @@
 // The answer suite: messy-but-right answers must all pass, wrong ones must fail with the right kind of message,
 // and unreadable input must say "could not read" (never "wrong"). Run with npm test.
 import assert from "node:assert/strict";
+import { SHEETS, paramsFor } from "../src/physics/sheets.ts";
 import { test } from "node:test";
 import { checkExpr, checkNumberField, checkPart, previewNumber } from "../src/physics/check.ts";
 import { ReadError, pretty, readExpression, readQuantity, readUnit } from "../src/physics/expr.ts";
-import type { ChoicePart, ExprPart, ForcesPart, NumberField, NumberPart, UnitPart, VectorPart } from "../src/physics/types.ts";
+import type { ChoicePart, ExprPart, NumberField, NumberPart, UnitPart, VectorPart } from "../src/physics/types.ts";
 
 const kN: NumberField = { label: "F", unit: "kN", answer: () => 19.1 };
 const speed: NumberField = { label: "v", unit: "m/s", answer: () => 10 };
@@ -333,32 +334,23 @@ test("Set 02/04 expressions: sqrt(2*g*h), m*g*sin(theta), (M+m)/m*2*sqrt(g*l)", 
   assert.equal(checkExpr(fall, "sqrt(2*g*h)", {}).verdict, "pass");
 });
 
-test("force checklist: the set must match; extra forces are named, missing ones hinted", () => {
-  const fbd: ForcesPart = {
-    kind: "forces",
-    label: "FBD",
-    body: "the block",
-    options: [
-      { id: "W", label: "Weight F_G = mg, down" },
-      { id: "N", label: "Normal force F_N, up", missing: "What keeps it from sinking into the table?" },
-      { id: "T", label: "Rope force, towards the pulley" },
-      { id: "fr", label: "Friction", extra: "The surface is smooth: no friction." },
-      { id: "cf", label: "Centrifugal force" },
-    ],
-    answer: ["W", "N", "T"],
-  };
-  for (const s of ["N,T,W", "W,N,T", "T, W, N", "W,N,T,W"]) assert.equal(checkPart(fbd, [s], {}).verdict, "pass", s);
-  const missing = checkPart(fbd, ["W,T"], {});
-  assert.equal(missing.verdict, "fail");
-  assert.match(missing.message, /sinking/);
-  assert.doesNotMatch(missing.message, /Normal force/, "a missing force is hinted, not named");
-  const extra = checkPart(fbd, ["W,N,T,fr"], {});
-  assert.equal(extra.verdict, "fail");
-  assert.match(extra.message, /smooth/);
-  const extraDefault = checkPart(fbd, ["W,N,T,cf"], {});
-  assert.match(extraDefault.message, /Centrifugal force.*does not act on the block/);
-  const two = checkPart(fbd, ["W"], {});
-  assert.match(two.message, /2 forces are missing/);
-  assert.equal(checkPart(fbd, [""], {}).verdict, "empty");
-  assert.equal(checkPart(fbd, ["W,zzz"], {}).verdict, "unreadable");
+test("only the four printed multiple-choice questions show options", () => {
+  const parts = SHEETS.flatMap(sheet => sheet.twins.flatMap(t => t.parts.map((part, i) => ({ t, part, i }))));
+  assert.deepEqual(parts.filter(x => x.part.kind === "choice").map(x => [x.t.id, x.i]),
+    [["p00-t01", 0], ["p00-t01", 1], ["p01-t20", 0], ["p02-t05", 0]]);
+  const self = parts.filter(x => x.part.kind === "self");
+  assert.equal(self.filter(x => "explanation" in x.part).length, 20);
+  assert.equal(self.filter(x => "forceIds" in x.part).length, 12);
+  for (const { t, part } of self) {
+    if (part.kind !== "self") continue;
+    const p = paramsFor(t, 101);
+    if (part.forceIds) {
+      const model = part.reveal(p);
+      assert.equal(model.match(/<polygon /g)?.length, part.forceIds.length);
+      assert.match(model, /<svg/);
+    }
+    for (const old of ["0", "1", "W,N,T", ""]) assert.equal(checkPart(part, [old], p).verdict, "empty");
+    assert.equal(checkPart(part, ["no"], p).verdict, "fail");
+    assert.equal(checkPart(part, ["yes"], p).verdict, "pass");
+  }
 });

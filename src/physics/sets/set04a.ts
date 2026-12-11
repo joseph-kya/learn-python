@@ -1,7 +1,7 @@
 // Set 04 (work, energy and momentum), twins of problems 1–11. Wording and notation follow the sheet; only the numbers change.
 import type { P, Twin } from "../types.ts";
 import { arrow, dot, circle, hatch, line, path, poly, rect, spring, svgFig, sym, text } from "../svg.ts";
-import { ans, ansExpr, choice, deg, distinct, f, g, n, rad, st, tx, u } from "./kit.ts";
+import { ans, ansExpr, deg, distinct, f, g, n, rad, st, tx, u, written } from "./kit.ts";
 
 const L10 = "10 Torque, Gravitation, Work and Energy";
 const L11 = "11 Gravitational Field, Work, Kinetic and Potential Energy";
@@ -255,11 +255,7 @@ export const t04: Twin = {
   figure: springPairFig,
   parts: [
     { kind: "expr", label: "The distance D in terms of d.", lhs: "D =", unit: "m", symbols: { d: { unit: "m", range: [0.01, 0.5] } }, answer: () => "2*d", slips: () => [["d", "That’s where the mass could rest, but it arrives there with speed and overshoots."]] },
-    choice("Does D = d? If not, why not?", (p) => p.c, () => [
-      [tx`No: at $d$ the forces balance, but the falling mass still has kinetic energy there, so it overshoots until all of it is stored in the spring.`],
-      [tx`Yes: the mass stops where the spring force equals its weight.`, "Forces balance at d, but balance means zero acceleration, not zero speed."],
-      [tx`No, because energy is lost to the spring’s mass.`, "The spring is ideal (massless) here; energy is conserved and still D ≠ d."],
-    ]),
+    written("Does D = d? If not, why not?", () => tx`No: at $d$ the forces balance, but the falling mass still has kinetic energy there, so it overshoots until all of it is stored in the spring.`),
     {
       kind: "vector",
       label: (p) => tx`With $m$ = ${f(p.m, 1)} kg and $k$ = ${f(p.k)} N/m, evaluate $d$ and $D$.`,
@@ -277,7 +273,7 @@ export const t04: Twin = {
   steps: (p) => [
     st(tx`(a) $k d = m g$, so $d = \frac{m g}{k}$.`),
     ansExpr(tx`(b) $m g D = \frac{1}{2} k D^2$ gives $D = \frac{2 m g}{k} = 2 d$ (the root $D = 0$ is the start).`, 0, "2*d"),
-    ans(tx`$D = 2d \ne d$: at $d$ the net force is zero, but the mass moves fast there and overshoots; it turns round at $2d$ and would oscillate about $d$.`, 1, p.c % 3),
+    st(tx`$D = 2d \ne d$: at $d$ the net force is zero, but the mass moves fast there and overshoots; it turns round at $2d$ and would oscillate about $d$.`),
     ans(tx`$d = \frac{${f(p.m, 1)} * 9.81}{${f(p.k)}}$ m = ${u((p.m * g) / p.k, "m")}.`, 2, (p.m * g) / p.k, 0),
     ans(tx`$D = 2d$ = ${u((2 * p.m * g) / p.k, "m")}.`, 2, (2 * p.m * g) / p.k, 1),
   ],

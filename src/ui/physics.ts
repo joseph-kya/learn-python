@@ -5,7 +5,7 @@ import { figure } from "./figure.ts";
 import { mathPad } from "./mathPad.ts";
 import { append, h, svg } from "../dom.ts";
 import { icons } from "../icons.ts";
-import { checkPart, forceInput, forceOptions, previewPart, type PartResult } from "../physics/check.ts";
+import { checkPart, previewPart, type PartResult } from "../physics/check.ts";
 import { block, inline, plain, unitText } from "../physics/format.ts";
 import { prettyName } from "../physics/expr.ts";
 import { SHEETS, findTwin, label, newSeed, paramsFor, referenceInputs, sheetHref, twinHref } from "../physics/sheets.ts";
@@ -21,14 +21,6 @@ const MOD = isMac ? "⌘" : "Ctrl";
 
 const STATUS_TEXT: Record<ps.RowStatus, string> = { todo: "Not tried", tried: "Tried", independent: "Independent", assisted: "Assisted", review: "Needs review" };
 const sheetIds = (s: Sheet) => s.twins.map((t) => t.id);
-
-/** "Weight F_G = m_A g" → F<sub>G</sub>, m<sub>A</sub> (force labels are plain text with _ subscripts). */
-function forceLabelHtml(label: string): string {
-  return label
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/\b([A-Za-z])_([A-Za-z0-9]+)/g, "<i>$1</i><sub>$2</sub>");
-}
 
 function statusIcon(st: ps.RowStatus): HTMLElement {
   const icon = st === "independent" || st === "assisted" ? icons.solved : st === "todo" ? icons.todo : icons.tried;
@@ -224,9 +216,12 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
     const onEdit = () => {
       if (r.ok[i]) {
         delete r.ok[i];
-        el.dataset.state = "";
-        result.replaceChildren();
+        r.solved = false;
+        summary.replaceChildren();
+        paintCheck();
       }
+      el.dataset.state = "";
+      result.replaceChildren();
     };
     const textBox = (key: string, placeholder: string, aria: string) => {
       const inp = h("input", {
@@ -303,51 +298,60 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
           }),
         ),
       );
-    } else if (part.kind === "forces") {
-      const chosen = new Set((r.inputs[partKey(i)] ?? "").split(",").filter(Boolean));
-      el.append(
-        h("p", { class: "tw-axis" }, `Tick every force that acts on ${part.body}.`),
-        h(
-          "div",
-          { class: "options tw-forces", role: "group", "aria-label": `Forces on ${part.body}` },
-          forceOptions(part, p).map((o) => {
-            const box = h("input", { type: "checkbox", value: o.id }) as HTMLInputElement;
-            box.checked = chosen.has(o.id);
-            box.addEventListener("change", () => {
-              if (box.checked) chosen.add(o.id);
-              else chosen.delete(o.id);
-              ps.setInput(id, partKey(i), forceInput([...chosen]));
-              delete r.ok[i];
-              el.dataset.state = "";
-              result.replaceChildren();
-            });
-            return h("label", { class: "option", "data-force": o.id }, box, h("span", { html: forceLabelHtml(o.label) }));
-          }),
-        ),
-      );
     } else if (part.kind === "self") {
       const box = h("div", { class: "tw-self" });
-      const showBtn = h("button", { class: "btn", type: "button" }, "Show the model") as HTMLButtonElement;
-      const mark = (v: "yes" | "no") => {
+      const draftKey = `${i}.draft`;
+      const draft = part.explanation ? h("textarea", {
+        class: "tw-draft", rows: 3, maxlength: 2000, placeholder: "Explain in your own words…",
+        "aria-label": plain(label(part.label, p)),
+      }) : null;
+      const show = h("button", { class: "btn", type: "button" }, "Show the model");
+      const comparison = h("div", { class: "tw-comparison" });
+      const markRow = h("div", { class: "segmented tw-mark", role: "group", "aria-label": "Does your work match the model?" });
+      const paintMark = () => {
+        for (const b of markRow.querySelectorAll("button")) {
+          b.setAttribute("aria-pressed", String(r.inputs[partKey(i)] === b.dataset.v));
+          b.disabled = !!draft && !draft.value.trim();
+        }
+      };
+      const mark = (v: string) => {
         ps.setInput(id, partKey(i), v);
         onEdit();
-        for (const b of markRow.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.v === v));
+        paintMark();
       };
-      const markRow = h(
-        "div",
-        { class: "segmented tw-mark", role: "group", "aria-label": "Did your sketch match?" },
-        h("button", { type: "button", "data-v": "yes", "aria-pressed": String(r.inputs[partKey(i)] === "yes"), onclick: () => mark("yes") }, "Mine matches"),
-        h("button", { type: "button", "data-v": "no", "aria-pressed": String(r.inputs[partKey(i)] === "no"), onclick: () => mark("no") }, "Not yet"),
-      );
+      for (const [value, title] of [["yes", "Mine matches"], ["no", "Not yet"]]) {
+        markRow.append(h("button", { type: "button", "data-v": value, onclick: () => mark(value) }, title));
+      }
       const reveal = () => {
-        box.replaceChildren(figure(part.reveal(p), true), markRow);
+        show.hidden = true;
+        const model = part.explanation
+          ? h("div", { class: "tw-explanation prose" }, h("strong", null, "Model answer"), h("div", { html: part.reveal(p) }))
+          : figure(part.reveal(p), true);
+        comparison.replaceChildren(model, h("p", { class: "tw-axis" }, draft ? "Compare the reasoning, even if your wording differs." : "Compare your work with the model."), markRow);
+        paintMark();
       };
-      showBtn.addEventListener("click", () => {
+      show.addEventListener("click", () => {
         ps.revealSelf(id, i);
         reveal();
+        comparison.tabIndex = -1;
+        comparison.focus({ preventScroll: true });
+        comparison.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       });
+      if (draft) {
+        draft.value = r.inputs[draftKey] ?? "";
+        show.disabled = !draft.value.trim();
+        draft.addEventListener("focus", () => pad.close(false));
+        draft.addEventListener("input", () => {
+          ps.setInput(id, draftKey, draft.value);
+          show.disabled = !draft.value.trim();
+          mark("");
+        });
+        box.append(draft);
+      }
+      const instruction = draft ? "Write your answer first, then compare it yourself." :
+        part.forceIds ? "Draw and label the forces on paper before revealing the diagram." : "Do it on paper first.";
+      box.append(h("p", { class: "tw-axis" }, instruction), show, comparison);
       if (r.revealed.includes(i)) reveal();
-      else box.append(h("p", { class: "tw-axis" }, "Do it on paper first."), showBtn);
       el.append(box);
     }
     inputs.forEach((inp, j) => {
@@ -367,10 +371,11 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
     el.append(result);
     if (r.ok[i]) {
       el.dataset.state = "pass";
-      result.replaceChildren(svg(icons.check), h("span", null, "Right."));
+      const message = part.kind !== "self" ? "Right." : r.inputs[partKey(i)] === "yes" ? "Self-checked." : "Completed in the previous format.";
+      result.replaceChildren(svg(icons.check), h("span", null, message));
     }
     const value = () => {
-      if (part.kind === "choice" || part.kind === "self" || part.kind === "forces") return [r.inputs[partKey(i)] ?? ""];
+      if (part.kind === "choice" || part.kind === "self") return [r.inputs[partKey(i)] ?? ""];
       return inputs.map((x) => x.value);
     };
     const set = (vals: string[]) => vals.forEach((v, j) => inputs[j] && (inputs[j].value = v));
@@ -379,6 +384,14 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
 
   function showResult(v: PartView, res: PartResult) {
     v.el.dataset.state = res.verdict;
+    if (v.part.kind === "self" && res.verdict === "pass") {
+      v.result.replaceChildren(svg(icons.check), "Self-checked.");
+      return;
+    }
+    if (res.verdict === "empty" && v.part.kind === "self") {
+      v.result.textContent = v.el.querySelector(".tw-mark") ? "Mark whether your work matches." : "Compare with the model to finish this part.";
+      return;
+    }
     if (res.verdict === "empty" && !res.message) {
       v.result.replaceChildren();
       return;
@@ -418,10 +431,9 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
         ok[i] = true;
         passed++;
       } else {
-        if (res.verdict === "fail") wrong = true;
+        if (res.verdict === "fail" && v.part.kind !== "self") wrong = true;
         firstBad ??= v;
       }
-      if (v.part.kind === "self" && res.verdict === "empty") firstBad ??= v;
     }
     const all = passed === views.length;
     const outcome = ps.recordCheck(id, ok, wrong, all);
@@ -432,13 +444,15 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
       summary.replaceChildren(svg(icons.check), h("span", null, text));
     } else {
       summary.className = `tw-summary${wrong ? " is-fail" : ""}`;
-      summary.replaceChildren(h("span", null, filled === 0 ? "Type an answer first." : `${passed} of ${total} parts right${wrong ? "" : ". Wrong readings and empty boxes cost no attempt"}.`));
+      summary.replaceChildren(h("span", null, filled === 0 ? "Complete a part first." : `${passed} of ${total} parts complete.`));
     }
     live.textContent = summary.textContent ?? "";
     paintCheck();
     paintHelp();
     if (firstBad && !all) {
-      const target = firstBad.inputs.find((x) => x.closest("[data-state]")?.getAttribute("data-state") !== "pass") ?? firstBad.inputs[0];
+      const target = firstBad.inputs.find((x) => x.closest("[data-state]")?.getAttribute("data-state") !== "pass") ?? firstBad.inputs[0]
+        ?? firstBad.el.querySelector<HTMLElement>(".tw-mark button:enabled, .tw-self > button:enabled:not([hidden])")
+        ?? firstBad.el.querySelector<HTMLElement>("textarea, input");
       if (matchMedia("(max-width: 699px)").matches) firstBad.el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       target?.focus({ preventScroll: true });
     }

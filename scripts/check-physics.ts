@@ -3,7 +3,7 @@
 // answers, named slips differ from the answer, the reference answer passes the checker and an empty or a 30 %-off
 // answer does not. Then CPython + SymPy recomputes every answer independently (scripts/physics_ref.py).
 import { spawnSync } from "node:child_process";
-import { checkPart, compareExpressions, forceAnswer, forceInput, forceOptions, unitAnswer } from "../src/physics/check.ts";
+import { checkPart, compareExpressions, unitAnswer } from "../src/physics/check.ts";
 import { readExpression, readUnit } from "../src/physics/expr.ts";
 import { block, plain } from "../src/physics/format.ts";
 import { SHEETS, avoidsSheet, label, paramsFor, referenceInputs } from "../src/physics/sheets.ts";
@@ -55,7 +55,7 @@ for (const sheet of SHEETS) {
       // prompt, labels, hints, steps, figure must render without throwing or NaN
       const texts = [twin.prompt(p), ...twin.parts.map((x) => label(x.label, p)), ...twin.hints.map((h) => h(p)), twin.figure?.(p) ?? ""];
       const steps = twin.steps(p);
-      texts.push(...steps.map((x) => x.text));
+      texts.push(...steps.map((x) => x.text), ...twin.parts.flatMap(part => part.kind === "self" ? [part.reveal(p)] : []));
       for (const t of texts) if (/NaN|undefined|Infinity/.test(t)) fail(twin, seed, `text shows NaN/undefined: ${t.slice(0, 120)}`);
       if (s === 1) for (const t of [twin.prompt(p), ...steps.map((x) => x.text)]) block(t);
       const answers: Answer[] = [];
@@ -105,14 +105,17 @@ for (const sheet of SHEETS) {
           options.push(part.optionValues?.(p) ?? null);
           choiceTexts.push(plain(opts[a] ?? ""));
           return;
-        } else if (part.kind === "forces") {
-          const opts = forceOptions(part, p);
-          const want = forceAnswer(part, p);
-          const ids = opts.map((o) => o.id);
-          if (new Set(ids).size !== ids.length) fail(twin, seed, `part ${i} has duplicate force ids`);
-          if (!want.length || want.some((w) => !ids.includes(w))) fail(twin, seed, `part ${i} force answer ${want} is not in the options`);
-          if (want.length === ids.length) fail(twin, seed, `part ${i} force checklist has no distractor`);
-          answers.push({ forces: want });
+        } else if (part.kind === "self" && part.forceIds) {
+          const ids = part.forceIds;
+          if (!ids.length || new Set(ids).size !== ids.length) fail(twin, seed, `part ${i} invalid force IDs`);
+          answers.push({ forces: ids });
+        } else if (part.kind === "self" && part.explanation) {
+          const model = plain(part.explanation(p));
+          if (!model.trim()) fail(twin, seed, `part ${i} has no model answer`);
+          answers.push(model);
+          options.push(null);
+          choiceTexts.push(model);
+          return;
         } else answers.push(null);
         options.push(null);
         choiceTexts.push(null);
@@ -139,7 +142,7 @@ for (const sheet of SHEETS) {
       }
       const covered = new Set(steps.filter((x) => x.part !== undefined).map((x) => x.part));
       twin.parts.forEach((part, i) => {
-        if (part.kind !== "self" && part.kind !== "forces" && !covered.has(i)) fail(twin, seed, `no worked step gives part ${i}`);
+        if (part.kind !== "self" && !covered.has(i)) fail(twin, seed, `no worked step gives part ${i}`);
       });
       // the reference answer passes the checker; empty and 30 %-off answers do not
       twin.parts.forEach((part, i) => {
@@ -163,19 +166,6 @@ for (const sheet of SHEETS) {
           const wantU = readUnit(unitAnswer(part, p));
           const wrongUnit = sameDim(wantU.dim, readUnit("kg").dim) ? "s" : "kg";
           if (checkPart(part, [wrongUnit], p).verdict === "pass") fail(twin, seed, `a wrong unit (${wrongUnit}) passes part ${i}`);
-        }
-        if (part.kind === "forces") {
-          const want = forceAnswer(part, p);
-          for (const w of want) {
-            const r4 = checkPart(part, [forceInput(want.filter((x) => x !== w))], p);
-            if (r4.verdict === "pass" || (want.length > 1 && r4.verdict !== "fail")) fail(twin, seed, `part ${i}: leaving out the force ${w} is not marked wrong`);
-          }
-          for (const o of forceOptions(part, p)) {
-            if (want.includes(o.id)) continue;
-            const r5 = checkPart(part, [forceInput([...want, o.id])], p);
-            if (r5.verdict !== "fail") fail(twin, seed, `part ${i}: the extra force ${o.id} is not marked wrong`);
-            else if (!r5.message.length) fail(twin, seed, `part ${i}: the extra force ${o.id} has no message`);
-          }
         }
         if (part.kind === "choice") {
           const wrong = (part.answer(p) + 1) % part.options(p).length;

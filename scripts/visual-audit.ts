@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { loadUnits } from "./load-content.ts";
 import { paramsFor, referenceInputs, SHEETS, twinHref } from "../src/physics/sheets.ts";
-import { checkPart, forceAnswer, forceOptions } from "../src/physics/check.ts";
+import { checkPart } from "../src/physics/check.ts";
 import { emptyRound, PHYSICS_KEY } from "../src/physics/progress.ts";
 
 const [phase, base] = process.argv.slice(2);
@@ -108,15 +108,14 @@ try {
           }
           for (const [index, part] of twin.parts.entries()) {
             const section = page.locator(`[data-part="${index}"]`);
-            if (part.kind === "forces" || part.kind === "choice") {
-              const option = part.kind === "choice"
-                ? section.locator(".option").nth((part.answer(p) + 1) % part.options(p).length)
-                : section.locator(".option").nth(Math.max(0, forceOptions(part, p).findIndex(item => !forceAnswer(part, p).includes(item.id))));
+            if (part.kind === "choice") {
+              const option = section.locator(".option").nth((part.answer(p) + 1) % part.options(p).length);
               if (!process.env.WRONG_ONLY || !(await option.locator("input").isChecked())) await option.click();
-              if (!process.env.WRONG_ONLY) await shot(route, part.kind === "forces" ? "force-checklist" : "one-tap-choice");
+              if (!process.env.WRONG_ONLY) await shot(route, "one-tap-choice");
               continue;
             }
             if (part.kind === "self") {
+              if (part.explanation) await section.locator("textarea").fill("My reasoning");
               await section.getByRole("button", { name: "Show the model", exact: true }).click();
               if (!process.env.WRONG_ONLY) await shot(route, "model");
               await section.getByRole("button", { name: "Not yet", exact: true }).click();
