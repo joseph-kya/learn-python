@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
 import { marked } from "marked";
 import { defineConfig, type Plugin } from "vite";
 import { parse } from "yaml";
@@ -100,11 +101,41 @@ function previewRootRedirect(base: string): Plugin {
   };
 }
 
+// Writes dist/sw.js: the service worker with this build's precache list and a version
+// derived from the files' contents, so every deploy that changes anything updates it.
+function serviceWorker(): Plugin {
+  let outDir = "dist";
+  return {
+    name: "service-worker",
+    apply: "build",
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      const walk = (dir: string): string[] =>
+        readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(join(dir, d.name)) : [join(dir, d.name)]));
+      const all = walk(outDir).map((f) => relative(outDir, f).split("\\").join("/")).sort();
+      const precache = all.filter((f) => !f.startsWith("pyodide/") && f !== "sw.js" && !f.endsWith(".map") && !/(^|\/)\./.test(f));
+      const digest = (files: string[]) => {
+        const h = createHash("sha256");
+        for (const f of files) h.update(f).update(readFileSync(join(outDir, f)));
+        return h.digest("hex").slice(0, 12);
+      };
+      const pyodide = all.filter((f) => f.startsWith("pyodide/"));
+      const sw = readFileSync("scripts/sw.template.js", "utf8")
+        .replace("__VERSION__", digest(precache))
+        .replace("__PRECACHE__", JSON.stringify(precache))
+        .replace("__PYODIDE__", digest(pyodide));
+      writeFileSync(join(outDir, "sw.js"), sw);
+    },
+  };
+}
+
 export default defineConfig(({ command, isPreview }) => {
   const base = command === "build" || isPreview ? "/learn-python/" : "/";
   return {
     base,
-    plugins: [unitYaml(), previewRootRedirect(base)],
+    plugins: [unitYaml(), previewRootRedirect(base), serviceWorker()],
     worker: { format: "es" },
     build: {
       target: "es2022",

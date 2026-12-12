@@ -120,6 +120,7 @@ Exercises are written fresh, grounded in the VO notes, in the lecturer's convent
 ## Stack
 - **Vite + TypeScript, no framework at first.** A few pages and one editor do not need React; plain TS keeps the build small and fast. Can add Preact later if state gets messy.
 - **CodeMirror 6** for the editor: light, good on mobile, Python mode, accessible.
+- **Installable app (PWA)**: `public/manifest.webmanifest` plus a build-generated service worker (`scripts/sw.template.js`) that precaches the app shell and caches Pyodide on first use, so the installed app opens offline on macOS, Windows, iOS and Android.
 - **Pyodide**, self-hosted under `public/pyodide/` so it works offline; runs in a **Web Worker** so an endless loop can be stopped (terminate and restart the worker, with a time limit per run).
 - **No backend, no accounts.** Static files served by `vite preview` on localhost. Progress in `localStorage`.
 - Tests are run by a small Python harness inside the worker; the same harness runs under CPython for the build check.
