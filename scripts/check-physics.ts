@@ -11,6 +11,9 @@ import type { NumberField, P, Part, Twin } from "../src/physics/types.ts";
 import { sameDim } from "../src/physics/units.ts";
 
 const SEEDS = Number(process.env.PHYSICS_SEEDS ?? 200);
+/** PHYSICS_ONLY=g01,p04-t02 checks only twins whose id starts with one of the prefixes (for quick iteration). */
+const ONLY = (process.env.PHYSICS_ONLY ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+const selected = (id: string) => !ONLY.length || ONLY.some((prefix) => id.startsWith(prefix));
 const PYTHON = process.env.PYTHON ?? "python3.13";
 const started = Date.now();
 const problems: string[] = [];
@@ -28,6 +31,7 @@ function fields(part: Part): NumberField[] {
 
 for (const sheet of SHEETS) {
   for (const twin of sheet.twins) {
+    if (!selected(twin.id)) continue;
     if (ids.has(twin.id)) problems.push(`duplicate id ${twin.id}`);
     ids.add(twin.id);
     if (twin.hints.length !== 3) problems.push(`${twin.id}: needs 3 hints (principle, relations, equations set up)`);
@@ -188,8 +192,9 @@ if (proc.status !== 0) {
   console.log(`SymPy recomputed ${out.checked} answers across ${out.twins} twins`);
 }
 
-const twins = SHEETS.reduce((n, s) => n + s.twins.length, 0);
+const twins = SHEETS.reduce((n, s) => n + s.twins.filter((t) => selected(t.id)).length, 0);
 for (const s of SHEETS) console.log(`${s.id}: ${s.twins.length} twins (${s.twins.map((t) => t.num).join(", ")})`);
+if (ONLY.length) console.log(`PHYSICS_ONLY=${ONLY.join(",")}: checked ${twins} of them`);
 console.log(`${twins} twins × ${SEEDS} seeds = ${records.length} draws, ${Date.now() - started} ms`);
 if (problems.length) {
   console.error(`\n✗ ${problems.length} problem(s):\n` + problems.map((p) => "  " + p).join("\n"));

@@ -334,10 +334,11 @@ test("Set 02/04 expressions: sqrt(2*g*h), m*g*sin(theta), (M+m)/m*2*sqrt(g*l)", 
   assert.equal(checkExpr(fall, "sqrt(2*g*h)", {}).verdict, "pass");
 });
 
-test("only the four printed multiple-choice questions show options", () => {
+test("only the four printed questions and Giancoli conceptual drills show options", () => {
   const parts = SHEETS.flatMap(sheet => sheet.twins.flatMap(t => t.parts.map((part, i) => ({ t, part, i }))));
   assert.deepEqual(parts.filter(x => x.part.kind === "choice").map(x => [x.t.id, x.i]),
-    [["p00-t01", 0], ["p00-t01", 1], ["p01-t20", 0], ["p02-t05", 0]]);
+    [["p00-t01", 0], ["p00-t01", 1], ["p01-t20", 0], ["p02-t05", 0],
+      ...Array.from({ length: 14 }, (_, i) => [`g05-t${String(i + 1).padStart(2, "0")}`, 0])]);
   const self = parts.filter(x => x.part.kind === "self");
   assert.equal(self.filter(x => "explanation" in x.part).length, 20);
   assert.equal(self.filter(x => "forceIds" in x.part).length, 12);
