@@ -1,7 +1,8 @@
 // Set 04 (work, energy and momentum), twins of problems 12–22. Wording and notation follow the sheet; only the numbers change.
 import { block } from "../format.ts";
 import type { P, Twin } from "../types.ts";
-import { arrow, circle, dot, hatch, line, path, rect, spring, svgFig, sym, text } from "../svg.ts";
+import { arrow, circle, dot, hatch, labelSafe, line, path, rect, spring, svgFig, sym, text } from "../svg.ts";
+import { inclineBlock } from "../renders.ts";
 import { ans, ansExpr, deg, distinct, f, g, hyp, n, rad, st, tx, u, written } from "./kit.ts";
 
 const L12 = "12 Energy Conservation in Practice, Momentum and Collisions";
@@ -9,7 +10,7 @@ const L13 = "13 Collisions, Moment of Inertia and Angular Momentum";
 
 // ---------------------------------------------------------------- 12 Skiing Robot
 
-const mu12 = (p: P) => ((p.v * p.v) / (2 * p.s) - g * Math.sin(rad(p.th))) / (g * Math.cos(rad(p.th)));
+export const mu12 = (p: P) => ((p.v * p.v) / (2 * p.s) - g * Math.sin(rad(p.th))) / (g * Math.cos(rad(p.th)));
 
 export const t12: Twin = {
   id: "p04-t12",
@@ -52,8 +53,8 @@ export const t12: Twin = {
 
 // ---------------------------------------------------------------- 13 Tennis Ball Impulse
 
-const pulse = (p: P, t: number) => (t < p.t0 || t > p.t0 + p.T ? 0 : p.Fm * Math.sin((Math.PI * (t - p.t0)) / p.T) ** 2);
-const J13 = (p: P) => (p.Fm * p.T) / 2;
+export const pulse = (p: P, t: number) => (t < p.t0 || t > p.t0 + p.T ? 0 : p.Fm * Math.sin((Math.PI * (t - p.t0)) / p.T) ** 2);
+export const J13 = (p: P) => (p.Fm * p.T) / 2;
 
 const pulseGraph = (p: P) => {
   const W = 300;
@@ -70,7 +71,7 @@ const pulseGraph = (p: P) => {
   let body = path(grid, "fig-grid") + path(`M${left} ${top}V${Y(0)}H${X(tMax)}`, "fig-axis-line");
   for (const t of [0, 0.05, 0.1]) body += text(X(t), Y(0) + 15, t ? t.toFixed(2) : "0", "middle", "fig-small");
   for (let F = 0; F <= fMax; F += 100) body += text(left - 6, Y(F) + 4, String(F), "end", "fig-small");
-  body += text(X(tMax / 2), H - 2, "t (s)", "middle", "fig-small") + text(left - 30, 12, "F (N)", "start", "fig-small");
+  body += labelSafe(X(tMax / 2), H - 4, "t (s)", "middle", "fig-small", { w: W, h: H }) + labelSafe(left - 30, 13, "F (N)", "start", "fig-small", { w: W, h: H });
   const pts: string[] = [];
   for (let i = 0; i <= 80; i++) {
     const t = p.t0 - 0.004 + ((p.T + 0.008) * i) / 80;
@@ -111,7 +112,7 @@ export const t13: Twin = {
 
 // ---------------------------------------------------------------- 14 Block-Spring Collision
 
-const coll14 = (p: P) => {
+export const coll14 = (p: P) => {
   const mu = (p.m1 * p.m2) / (p.m1 + p.m2);
   return { x: p.v * Math.sqrt(mu / p.k), v1: ((p.m1 - p.m2) / (p.m1 + p.m2)) * p.v, v2: ((2 * p.m1) / (p.m1 + p.m2)) * p.v };
 };
@@ -367,31 +368,28 @@ export const t19: Twin = {
 
 // ---------------------------------------------------------------- 20 Momentum and Collision
 
-const parcel = (p: P) => {
+export const parcel = (p: P) => {
   const v = Math.sqrt(2 * g * p.h);
   const v1 = ((p.m - p.M) / (p.m + p.M)) * v;
   const v2 = ((2 * p.m) / (p.m + p.M)) * v;
   return { v, v1, v2, s: (v1 * v1) / (2 * g * Math.sin(rad(p.phi))) };
 };
 
+// To scale: the slope of height h at angle φ (length h / sin φ) and the flat run to the parcel M.
 const slideFig = (p: P) => {
-  const th = rad(p.phi);
-  const base = 150;
-  const x0 = 62;
-  const x1 = 190;
-  const H = (x1 - x0) * Math.tan(th);
-  const body =
-    line(x0, base - H, x1, base, "fig-ground") +
-    line(x1, base, 290, base, "fig-ground") +
-    line(x0 - 10, base, x1, base, "fig-grid", true) +
-    arrow(x0 - 10, base, x0 - 10, base - H + 1, "fig-axis") +
-    text(x0 - 14, base - H / 2, `${f(p.h, 1)} m`, "end", "fig-small") +
-    text(x1 - 34, base - 6, `${f(p.phi)}°`, "end", "fig-small") +
-    rect(x0, base - H - 12, 14, 12, "fig-box", { deg: p.phi, cx: x0, cy: base - H }) +
-    text(x0 + 30, base - H - 8, sym("m"), "start", "fig-label") +
-    rect(220, base - 34, 40, 34) +
-    text(240, base - 13, sym("M"), "middle", "fig-label");
-  return svgFig(300, 165, body, `A parcel of mass m slides down a ${f(p.phi)}° slope from ${f(p.h, 1)} m and hits a parcel of mass M at rest on the flat.`);
+  const L = p.h / Math.sin(rad(p.phi));
+  const run = p.h / Math.tan(rad(p.phi));
+  const flat = Math.max(0.9 * run, 0.6 * L);
+  const E = run + flat;
+  return inclineBlock({
+    theta: p.phi,
+    length: L,
+    rise: -1,
+    block: { at: L - 0.07 * E * 0.75, size: 0.07 * E, label: sym("m") },
+    flat: { length: flat, body: { at: 0.6 * flat, size: 0.11 * E, label: sym("M") } },
+    labels: { height: `${f(p.h, 1)} m`, theta: `${f(p.phi)}°` },
+    title: `A parcel of mass m slides down a ${f(p.phi)}° slope from ${f(p.h, 1)} m and hits a parcel of mass M at rest on the flat.`,
+  });
 };
 
 export const t20: Twin = {
@@ -445,7 +443,7 @@ export const t20: Twin = {
 
 // ---------------------------------------------------------------- 21 Partially Inelastic Collision
 
-const wreck = (p: P) => {
+export const wreck = (p: P) => {
   const half = p.mc / 2;
   const mw = half + p.mv;
   const vx = (p.mc * p.v1 - half * p.v1r) / mw;
