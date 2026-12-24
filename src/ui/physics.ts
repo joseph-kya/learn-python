@@ -8,8 +8,11 @@ import { icons } from "../icons.ts";
 import { checkPart, previewPart, type PartResult } from "../physics/check.ts";
 import { block, inline, plain, unitText } from "../physics/format.ts";
 import { prettyName } from "../physics/expr.ts";
-import { SHEETS, findTwin, label, newSeed, paramsFor, referenceInputs, sheetHref, twinHref } from "../physics/sheets.ts";
+import { referenceFor } from "../physics/constants.ts";
+import { classifySlip, type SlipKind } from "../physics/progress.ts";
+import { SHEETS, findTwin, label, newSeed, paramsFor, referenceInputs, sheetHref, twinHref, twinSlug } from "../physics/sheets.ts";
 import * as ps from "../physics/store.ts";
+import { PRINCIPLES, PRINCIPLE_ORDER, isPrinciple, judgeStrategy, strategyFor, type Principle } from "../physics/strategy.ts";
 import type { P, Part, Sheet, Twin } from "../physics/types.ts";
 import * as store from "../store.ts";
 import { courseSwitch } from "./course.ts";
@@ -21,6 +24,48 @@ const MOD = isMac ? "⌘" : "Ctrl";
 
 const STATUS_TEXT: Record<ps.RowStatus, string> = { todo: "Not tried", tried: "Tried", independent: "Independent", assisted: "Assisted", review: "Needs review" };
 const sheetIds = (s: Sheet) => s.twins.map((t) => t.id);
+
+// Small line icons used only here (stroke follows currentColor).
+const lineIcon = (d: string, size = 18) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON_REF = lineIcon('<path d="M5 4.5h11.5A2.5 2.5 0 0 1 19 7v12.5H7.5A2.5 2.5 0 0 1 5 17z"/><path d="M5 17a2.5 2.5 0 0 1 2.5-2.5H19M9 8.5h6"/>');
+const ICON_COMPASS = lineIcon('<circle cx="12" cy="12" r="8.5"/><path d="m15.2 8.8-2 4.4-4.4 2 2-4.4z"/>');
+const ICON_SLIP = lineIcon('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.8v4.9M12 16.2h.01"/>', 20);
+const ICON_SOLO = lineIcon('<path d="M5 12.5 9.5 17 19 7.5"/>', 20);
+const ICON_OPEN = lineIcon('<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4.5V9h-4.5"/>', 20);
+
+/** Giancoli practice sheets have ids "g1", "g2", …; the AAU exercise sheets are "sheet0", "sheet1", …. */
+export const isGiancoli = (s: Sheet) => s.id.startsWith("g");
+const sheetName = (s: Sheet) => (isGiancoli(s) ? s.title : `Sheet ${s.n}`);
+const sheetOf = (t: Twin) => SHEETS.find((s) => s.twins.includes(t));
+
+/** Route of a twin inside the sheet that holds it: "#/p/sheet1/t05", "#/p/g1/t01". */
+function hrefTwin(t: Twin): string {
+  const s = sheetOf(t);
+  return s ? `#/p/${s.id}/${twinSlug(t) ?? t.id}` : twinHref(t);
+}
+
+export type PhysicsRoute = { kind: "home" } | { kind: "sheet"; sheet: Sheet } | { kind: "twin"; sheet: Sheet; twin: Twin } | { kind: "missing" };
+
+/** "#/p" → home, "#/p/sheet1" or "#/p/g1" → a sheet, "#/p/sheet1/t05" or "#/p/g1/t01" → a twin of that sheet. */
+export function parsePhysicsRoute(path: string): PhysicsRoute {
+  const clean = path.replace(/^#/, "").replace(/\/+$/, "");
+  if (clean === "/p" || clean === "" || clean === "/") return { kind: "home" };
+  const m = /^\/p\/([a-z]+\d+)(?:\/(t\w+))?$/i.exec(clean);
+  const sheet = m ? sheetById(m[1]) : undefined;
+  if (!m || !sheet) return { kind: "missing" };
+  if (!m[2]) return { kind: "sheet", sheet };
+  const twin = sheet.twins.find((t) => twinSlug(t) === m[2]);
+  return twin ? { kind: "twin", sheet, twin } : { kind: "missing" };
+}
+
+/** One physics page for a route, with the body page kind it needs. */
+export function physicsRoutePage(path: string, cleanups: (() => void)[]): { page: HTMLElement; kind: "p-home" | "p-sheet" | "p-twin" } {
+  const r = parsePhysicsRoute(path);
+  if (r.kind === "home") return { page: physicsHome(cleanups), kind: "p-home" };
+  if (r.kind === "twin") return { page: twinPage(r.twin.id, cleanups), kind: "p-twin" };
+  return { page: sheetPage(r.kind === "sheet" ? r.sheet : undefined), kind: "p-sheet" };
+}
 
 function statusIcon(st: ps.RowStatus): HTMLElement {
   const icon = st === "independent" || st === "assisted" ? icons.solved : st === "todo" ? icons.todo : icons.tried;
@@ -48,7 +93,11 @@ export function physicsHome(cleanups: (() => void)[]): HTMLElement {
   const lastId = ps.physics().last;
   const last = lastId ? findTwin(lastId) : undefined;
   const target = last && !ps.record(last.twin.id)?.round.solved ? last.twin : nextOpenOverall();
-  const contHref = twinHref(target);
+  const targetSheet = sheetOf(target);
+  const where = targetSheet && isGiancoli(targetSheet) ? `in ${targetSheet.title}` : `on sheet ${target.sheet}`;
+  const contHref = hrefTwin(target);
+  const exercise = SHEETS.filter((s) => !isGiancoli(s));
+  const giancoli = SHEETS.filter(isGiancoli);
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && (e.target === document.body || e.target === document.documentElement)) location.hash = contHref;
   };
@@ -71,37 +120,97 @@ export function physicsHome(cleanups: (() => void)[]): HTMLElement {
         h(
           "a",
           { class: "continue", href: contHref },
-          h("span", { class: "continue-text" }, h("small", null, last ? `Continue on sheet ${target.sheet}` : `Start with sheet ${target.sheet}`), h("strong", null, `${target.num}. ${target.title}`)),
+          h("span", { class: "continue-text" }, h("small", null, last ? `Continue ${where}` : `Start ${where.replace(/^on /, "with ")}`), h("strong", null, `${target.num}. ${target.title}`)),
           h("span", { class: "btn primary" }, last ? "Continue" : "Start", h("kbd", null, "↵")),
         ),
       ),
     ),
     h(
-      "section",
-      { class: "home-units", "aria-labelledby": "sheets-h" },
-      h("h2", { id: "sheets-h" }, "Exercise sheets"),
-      h(
-        "ol",
-        { class: "units" },
-        SHEETS.map((s) => {
-          const c = ps.sheetCounts(sheetIds(s));
-          return h(
-            "li",
-            null,
-            h(
-              "a",
-              { class: `unit-row${c.independent === s.twins.length ? " is-done" : ""}`, href: sheetHref(s) },
-              h("span", { class: "unit-num", "aria-hidden": "true" }, s.n),
-              h("span", { class: "unit-main" }, h("span", { class: "unit-title" }, h("span", { class: "visually-hidden" }, `Sheet ${s.n}: `), s.title)),
-              h("span", { class: "unit-count" }, `${c.solved} / ${s.twins.length}`),
-              h("span", { class: "chev" }, svg(icons.chevron)),
-            ),
-          );
-        }),
-      ),
+      "div",
+      { class: "home-units" },
+      readiness(target.id),
+      sheetSection("sheets-h", "Exercise sheets", exercise),
+      giancoli.length ? sheetSection("giancoli-h", "Giancoli practice", giancoli) : null,
       h("p", { class: "home-foot" }, "Physics progress is saved in this browser and included in the ", h("a", { href: "#/settings" }, "progress file"), "."),
     ),
   );
+}
+
+function sheetSection(headingId: string, title: string, sheets: Sheet[]): HTMLElement {
+  return h(
+    "section",
+    { class: "home-section", "aria-labelledby": headingId },
+    h("h2", { id: headingId }, title),
+    h(
+      "ol",
+      { class: "units" },
+      sheets.map((s) => {
+        const c = ps.sheetCounts(sheetIds(s));
+        return h(
+          "li",
+          null,
+          h(
+            "a",
+            { class: `unit-row${c.independent === s.twins.length ? " is-done" : ""}`, href: sheetHref(s) },
+            h("span", { class: "unit-num", "aria-hidden": "true" }, s.n),
+            h("span", { class: "unit-main" }, h("span", { class: "unit-title" }, h("span", { class: "visually-hidden" }, isGiancoli(s) ? `${title} ${s.n}: ` : `Sheet ${s.n}: `), s.title)),
+            h("span", { class: "unit-count" }, `${c.solved} / ${s.twins.length}`),
+            h("span", { class: "chev" }, svg(icons.chevron)),
+          ),
+        );
+      }),
+    ),
+  );
+}
+
+const SLIP_ADVICE: Record<Exclude<SlipKind, "other">, { title: string; tip: string }> = {
+  units: { title: "Watch your units", tip: "Convert every given value to SI before you substitute, and carry the unit through each line." },
+  sign: { title: "Watch your signs", tip: "Fix an axis direction first: every velocity, acceleration and force takes its sign from it." },
+  trig: { title: "Watch your angles", tip: "Check whether the angle is measured from the horizontal or the vertical, and that the calculator is in DEG or RAD to match." },
+  factor: { title: "Watch factors and missing terms", tip: "Recheck each ½, 2, square and square root, and that every force or energy term made it into the equation." },
+  concept: { title: "Name the law first", tip: "Before computing, say which principle applies and why. “Strategy first” on a problem page practises exactly that." },
+};
+
+/** Weak spots: the slip pattern seen most often, and the next problem worth another rep. Hidden until there is one. */
+function readiness(continueId: string): HTMLElement | null {
+  const top = ps.topSlipKind();
+  const weak = ps.weakSpot(SHEETS.flatMap(sheetIds));
+  const weakAt = weak && weak.id !== continueId ? findTwin(weak.id) : undefined;
+  const rows: HTMLElement[] = [];
+  if (top && top.kind !== "other") {
+    const advice = SLIP_ADVICE[top.kind];
+    rows.push(
+      h(
+        "li",
+        { class: "ready-row is-slip" },
+        h("span", { class: "ready-icon" }, svg(ICON_SLIP)),
+        h("span", { class: "ready-main" }, h("span", { class: "ready-title" }, advice.title), h("span", { class: "ready-sub" }, advice.tip)),
+        h("span", { class: "ready-count" }, `${top.count}×`, h("span", { class: "visually-hidden" }, ` ${top.count === 1 ? "slip" : "slips"} of this kind`)),
+      ),
+    );
+  }
+  if (weak && weakAt) {
+    rows.push(
+      h(
+        "li",
+        null,
+        h(
+          "a",
+          { class: `ready-row is-action is-${weak.reason}`, href: hrefTwin(weakAt.twin) },
+          h("span", { class: "ready-icon" }, svg(weak.reason === "helped" ? ICON_SOLO : ICON_OPEN)),
+          h(
+            "span",
+            { class: "ready-main" },
+            h("span", { class: "ready-title" }, weak.reason === "helped" ? "Solve without help" : "Finish an open problem"),
+            h("span", { class: "ready-sub" }, `${sheetName(weakAt.sheet)} · ${weakAt.twin.num}. ${weakAt.twin.title}`),
+          ),
+          h("span", { class: "chev" }, svg(icons.chevron)),
+        ),
+      ),
+    );
+  }
+  if (!rows.length) return null;
+  return h("section", { class: "home-section", "aria-labelledby": "ready-h" }, h("h2", { id: "ready-h" }, "Weak spots"), h("ul", { class: "units ready-list" }, rows));
 }
 
 // ---------------------------------------------------------------- sheet
@@ -111,6 +220,12 @@ export function sheetById(id: string): Sheet | undefined {
 }
 
 export function sheetPage(sheet: Sheet | undefined): HTMLElement {
+  // The app router only knows "sheetN" routes; resolve the others ("#/p/g1", "#/p/g1/t01") here.
+  if (!sheet && typeof location !== "undefined") {
+    const r = parsePhysicsRoute(location.hash);
+    if (r.kind === "sheet") sheet = r.sheet;
+    else if (r.kind === "twin") return routedTwin(r.twin.id);
+  }
   if (!sheet) return h("div", { class: "unit-page" }, h("h1", { tabindex: "-1" }, "Sheet not found"), h("p", null, h("a", { class: "btn small", href: "#/p" }, "All sheets")));
   const c = ps.sheetCounts(sheetIds(sheet));
   const open = nextOpen(sheet);
@@ -121,9 +236,13 @@ export function sheetPage(sheet: Sheet | undefined): HTMLElement {
       "header",
       { class: "unit-head" },
       h("a", { class: "crumb", href: "#/p" }, svg(icons.back), h("span", null, "Physics")),
-      h("div", { class: "num" }, `Sheet ${sheet.n}`),
+      h("div", { class: "num" }, isGiancoli(sheet) ? "Giancoli practice" : `Sheet ${sheet.n}`),
       h("h1", { tabindex: "-1" }, sheet.title),
-      h("p", { class: "vault" }, `One twin for every problem of “${sheet.source}”${sheet.note ? ` (${sheet.note})` : ""}. Same wording, new numbers.`),
+      h(
+        "p",
+        { class: "vault" },
+        isGiancoli(sheet) ? `Problems from “${sheet.source}”${sheet.note ? ` (${sheet.note})` : ""}, with new numbers each round.` : `One twin for every problem of “${sheet.source}”${sheet.note ? ` (${sheet.note})` : ""}. Same wording, new numbers.`,
+      ),
     ),
     h(
       "section",
@@ -131,8 +250,8 @@ export function sheetPage(sheet: Sheet | undefined): HTMLElement {
       h(
         "div",
         { class: "aside-head" },
-        h("div", null, h("h2", { id: "twins-h" }, `Sheet ${sheet.n}: ${c.solved}/${sheet.twins.length} solved`), h("p", { class: "aside-count" }, `${c.independent} without help`)),
-        h("a", { class: "btn primary", href: twinHref(open) }, c.solved === 0 ? "Start" : c.solved === sheet.twins.length ? "Review" : "Next unsolved"),
+        h("div", null, h("h2", { id: "twins-h" }, isGiancoli(sheet) ? `${c.solved}/${sheet.twins.length} solved` : `Sheet ${sheet.n}: ${c.solved}/${sheet.twins.length} solved`), h("p", { class: "aside-count" }, `${c.independent} without help`)),
+        h("a", { class: "btn primary", href: hrefTwin(open) }, c.solved === 0 ? "Start" : c.solved === sheet.twins.length ? "Review" : "Next unsolved"),
       ),
       h(
         "ol",
@@ -144,7 +263,7 @@ export function sheetPage(sheet: Sheet | undefined): HTMLElement {
             null,
             h(
               "a",
-              { class: `ex-row tw-row is-${st}`, href: twinHref(t) },
+              { class: `ex-row tw-row is-${st}`, href: hrefTwin(t) },
               statusIcon(st),
               h("span", { class: "tw-num" }, t.num),
               h("span", { class: "title" }, h("span", { class: "tw-title" }, t.title), h("span", { class: "tw-skill" }, t.skill, st === "todo" ? null : h("span", { class: `tw-state-inline is-${st}` }, ` · ${STATUS_TEXT[st]}`))),
@@ -155,6 +274,22 @@ export function sheetPage(sheet: Sheet | undefined): HTMLElement {
       ),
     ),
   );
+}
+
+/** A twin reached through sheetPage's fallback: its listeners are released on the next route change. */
+function routedTwin(id: string): HTMLElement {
+  const own: (() => void)[] = [];
+  const page = twinPage(id, own);
+  const release = () => {
+    window.removeEventListener("hashchange", release);
+    for (const fn of own) fn();
+  };
+  window.addEventListener("hashchange", release);
+  // the router marks this as a sheet page; the twin layout (pinned toolbar, full-width bar) needs "p-twin"
+  queueMicrotask(() => {
+    if (page.isConnected) document.body.dataset.page = "p-twin";
+  });
+  return page;
 }
 
 // ---------------------------------------------------------------- twin
@@ -187,6 +322,74 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
   let p: P = paramsFor(twin, ps.round(id).seed);
   let views: PartView[] = [];
   const live = h("div", { class: "visually-hidden", "aria-live": "polite", role: "status" });
+
+  const lastSlip = new Map<number, string>(); // part → the wrong input already counted as a slip
+
+  // ---------- "Which law first?"
+  const strategy = strategyFor(twin);
+  const strategyBox = h("section", { class: "tw-strategy", id: "strategy", "aria-labelledby": "strategy-h" });
+  const strategyToggle = h(
+    "button",
+    { class: "btn tool-pill", type: "button", id: "strategy-first", "aria-pressed": String(ps.strategyFirst()), "aria-controls": "strategy" },
+    svg(ICON_COMPASS),
+    "Strategy first",
+  ) as HTMLButtonElement;
+  function paintStrategy() {
+    const r = ps.round(id);
+    const picked = isPrinciple(r.strategy) ? r.strategy : undefined;
+    strategyToggle.setAttribute("aria-pressed", String(ps.strategyFirst()));
+    strategyBox.hidden = !ps.strategyFirst() || (!picked && r.solved);
+    if (strategyBox.hidden) {
+      strategyBox.replaceChildren();
+      return;
+    }
+    const fb = picked ? judgeStrategy(strategy, picked) : undefined;
+    strategyBox.dataset.state = fb?.verdict ?? "";
+    const option = (k: Principle) => {
+      const state = !picked ? "" : k === picked ? (fb!.verdict === "right" ? "is-right" : fb!.verdict === "also" ? "is-also" : "is-wrong") : k === strategy.primary ? "is-best" : "is-dim";
+      const mark = state === "is-right" || state === "is-best" ? svg(icons.check) : state === "is-wrong" ? svg(icons.cross) : null;
+      return h(
+        "button",
+        { type: "button", class: `strat-opt ${state}`.trim(), "aria-pressed": String(k === picked), disabled: picked ? true : undefined, onclick: () => pickStrategy(k) },
+        h("span", null, PRINCIPLES[k].label),
+        mark,
+      );
+    };
+    const feedback = fb ? h("p", { class: `strat-feedback is-${fb.verdict}`, tabindex: "-1" }, h("strong", null, fb.title), " ", fb.text) : null;
+    strategyBox.replaceChildren();
+    append(strategyBox, [
+      h("h2", { class: "strat-q", id: "strategy-h" }, "Which principle starts this problem?"),
+      h("div", { class: "strat-options", role: "group", "aria-labelledby": "strategy-h" }, PRINCIPLE_ORDER.map(option)),
+      feedback,
+    ]);
+  }
+  function pickStrategy(k: Principle) {
+    if (isPrinciple(ps.round(id).strategy)) return;
+    ps.setStrategy(id, k);
+    const fb = judgeStrategy(strategy, k);
+    if (fb.verdict === "wrong") ps.recordSlips(["concept"]);
+    paintStrategy();
+    live.textContent = `${fb.title} ${fb.text}`;
+    const fbEl = strategyBox.querySelector<HTMLElement>(".strat-feedback");
+    fbEl?.focus({ preventScroll: true });
+    fbEl?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+  strategyToggle.addEventListener("click", () => {
+    const on = !ps.strategyFirst();
+    ps.setStrategyFirst(on);
+    paintStrategy();
+    live.textContent = on ? "Strategy first is on." : "Strategy first is off.";
+    if (on && !strategyBox.hidden && matchMedia("(max-width: 899px)").matches)
+      strategyBox.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  });
+
+  // ---------- Constants & SI
+  const refBtn = h(
+    "button",
+    { class: "btn tool-pill", type: "button", id: "constants", "aria-haspopup": "dialog", onclick: () => openReference(refBtn, id, page) },
+    svg(ICON_REF),
+    "Constants & SI",
+  ) as HTMLButtonElement;
 
   const checkBtn = h("button", { class: "btn primary", type: "button", id: "check" }) as HTMLButtonElement;
   const newBtn = h("button", { class: "btn", type: "button", id: "new-numbers", title: "Same problem, fresh numbers" }, "New numbers") as HTMLButtonElement;
@@ -409,7 +612,7 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
   function doCheck() {
     pad.close();
     if (ps.round(id).solved && next) {
-      location.hash = twinHref(next);
+      location.hash = hrefTwin(next);
       return;
     }
     const r = ps.round(id);
@@ -418,6 +621,7 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
     let filled = 0;
     let passed = 0;
     let firstBad: PartView | undefined;
+    const slips: SlipKind[] = [];
     for (const [i, v] of views.entries()) {
       if (r.ok[i]) {
         passed++;
@@ -431,11 +635,20 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
         ok[i] = true;
         passed++;
       } else {
-        if (res.verdict === "fail" && v.part.kind !== "self") wrong = true;
+        if (res.verdict === "fail" && v.part.kind !== "self") {
+          wrong = true;
+          // one slip per wrong answer: checking the same wrong input again doesn't count twice
+          const typed = v.value().join("\u241f");
+          if (lastSlip.get(i) !== typed) {
+            lastSlip.set(i, typed);
+            slips.push(classifySlip(res.message, v.part.kind));
+          }
+        }
         firstBad ??= v;
       }
     }
     const all = passed === views.length;
+    ps.recordSlips(slips);
     const outcome = ps.recordCheck(id, ok, wrong, all);
     const total = views.length;
     if (all) {
@@ -504,7 +717,21 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
       { class: "solution tw-solution", id: "solution" },
       h("div", { class: "box-head" }, h("span", null, "Worked solution for these numbers")),
       h("ol", { class: "tw-steps" }, twin.steps(p).map((s) => h("li", { class: "prose", html: block(s.text) }))),
+      solutionVisual(),
     );
+  }
+
+  /** The optional drawing of the worked solution, zoomable like every other figure. */
+  function solutionVisual(): HTMLElement | null {
+    const draw = solutionVisuals.get(twin.id) ?? (twin as Twin & { solutionFigure?: SolutionVisual }).solutionFigure;
+    if (!draw) return null;
+    let markup = "";
+    try {
+      markup = draw(p);
+    } catch {
+      return null; // a broken drawing never hides the written steps
+    }
+    return markup.trim() ? h("div", { class: "tw-solution-visual" }, figure(markup)) : null;
   }
 
   function openHint() {
@@ -541,26 +768,29 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
     }
     const navBtn = (to: Twin | undefined, dir: "prev" | "next") =>
       to
-        ? h("a", { class: "icon-btn", href: twinHref(to), "aria-label": `${dir === "prev" ? "Previous" : "Next"}: ${to.title}`, title: dir === "prev" ? "Previous (P)" : "Next (N)" }, svg(icons[dir]))
+        ? h("a", { class: "icon-btn", href: hrefTwin(to), "aria-label": `${dir === "prev" ? "Previous" : "Next"}: ${to.title}`, title: dir === "prev" ? "Previous (P)" : "Next (N)" }, svg(icons[dir]))
         : h("span", { class: "icon-btn is-off", "aria-hidden": "true" }, svg(icons[dir]));
     taskPane.replaceChildren();
     append(taskPane, [
       h(
         "div",
         { class: "task-nav" },
-        h("a", { class: "crumb", href: sheetHref(sheet) }, svg(icons.back), h("span", null, `Sheet ${sheet.n}`)),
+        h("a", { class: "crumb", href: sheetHref(sheet) }, svg(icons.back), h("span", null, sheetName(sheet))),
         h("div", { class: "pager" }, navBtn(prev, "prev"), h("span", { class: "pos", "aria-label": `Twin ${index + 1} of ${sheet.twins.length}` }, `${index + 1} of ${sheet.twins.length}`), navBtn(next, "next")),
       ),
-      h("div", { class: "ex-meta" }, h("span", null, `Twin of Set ${String(sheet.n).padStart(2, "0")} / ${twin.num}`), r.solved ? h("span", { class: "solved-badge" }, svg(icons.check), "Solved") : null),
+      h("div", { class: "ex-meta" }, h("span", null, isGiancoli(sheet) ? `${sheet.source} / ${twin.num}` : `Twin of Set ${String(sheet.n).padStart(2, "0")} / ${twin.num}`), r.solved ? h("span", { class: "solved-badge" }, svg(icons.check), "Solved") : null),
       h("h1", { id: "ex-title", tabindex: "-1" }, twin.title),
       h("div", { class: "prose prompt tw-prompt", html: block(twin.prompt(p)) }),
       twin.figure ? figure(twin.figure(p)) : null,
       twin.usesG ? h("p", { class: "tw-note" }, "Use g = 9.81 m/s².") : null,
+      h("div", { class: "tw-tools" }, refBtn, strategyToggle),
     ]);
     answersPane.replaceChildren(
       h("div", { class: "toolbar" }, h("span", { class: "toolbar-title" }, "Your answers"), h("span", { class: "spacer" }), views.some(v => v.inputs.length) ? pad.toggle : null, newBtn, checkBtn),
-      h("div", { class: "tw-parts" }, summary, views.map((v) => v.el)),
+      h("div", { class: "tw-parts" }, strategyBox, summary, views.map((v) => v.el)),
     );
+    lastSlip.clear();
+    paintStrategy();
     paintCheck();
     paintHelp();
     exposeForTests();
@@ -601,8 +831,8 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
     }
     if (target.closest?.("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey) return;
     const key = e.key.toLowerCase();
-    if (key === "n" && next) location.hash = twinHref(next);
-    else if (key === "p" && prev) location.hash = twinHref(prev);
+    if (key === "n" && next) location.hash = hrefTwin(next);
+    else if (key === "p" && prev) location.hash = hrefTwin(prev);
     else if (key === "h") openHint();
     else if (key === "e") views.find((v) => v.inputs.length)?.inputs[0]?.focus();
     else return;
@@ -640,4 +870,106 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
     });
   }
   return page;
+}
+
+// ---------------------------------------------------------------- worked-solution drawings
+
+/** Draws the worked solution for one set of numbers: an inline SVG string whose <svg> has class "fig-svg". */
+export type SolutionVisual = (p: P) => string;
+const solutionVisuals = new Map<string, SolutionVisual>();
+
+/** Add a drawing to a twin's worked solution. It shows under the written steps once the solution is open. */
+export function registerSolutionVisual(twinId: string, draw: SolutionVisual) {
+  solutionVisuals.set(twinId, draw);
+}
+
+// ---------------------------------------------------------------- Constants & SI sheet
+
+/** A bottom sheet on phones, a side panel on wide screens. Closes on Escape, the close button, a tap outside,
+ *  or (phones) a downward drag on its header. */
+function openReference(trigger: HTMLElement, twinId: string, host: HTMLElement) {
+  const dialog = h("dialog", { class: "ref-drawer", "aria-labelledby": "ref-h" });
+  let closing = false;
+  const finish = () => {
+    if (dialog.open) dialog.close();
+  };
+  const close = () => {
+    if (closing) return;
+    closing = true;
+    dialog.classList.add("is-closing");
+    dialog.addEventListener("animationend", (e) => e.target === dialog && finish());
+    window.setTimeout(finish, 320); // in case no animation runs
+  };
+  const closeBtn = h("button", { type: "button", class: "icon-btn ref-close", "aria-label": "Close constants and SI units", onclick: close }, svg(icons.cross));
+  const head = h("div", { class: "ref-head" }, h("span", { class: "ref-grabber", "aria-hidden": "true" }), h("h2", { id: "ref-h" }, "Constants & SI"), closeBtn);
+  const body = h(
+    "div",
+    { class: "ref-body" },
+    referenceFor(twinId).map(({ section, withheld }) =>
+      h(
+        "section",
+        { class: `ref-section is-${section.id}`, "aria-labelledby": `ref-${section.id}` },
+        h("h3", { id: `ref-${section.id}` }, section.title),
+        withheld
+          ? h("p", { class: "ref-withheld" }, "Hidden on this problem: it asks for exactly these.")
+          : h(
+              "ul",
+              { class: "ref-list" },
+              section.items.map((it) => h("li", { class: "ref-row" }, h("span", { class: "ref-expr", html: inline(it.expr) }), it.name ? h("span", { class: "ref-name" }, it.name) : null)),
+            ),
+      ),
+    ),
+  );
+  dialog.append(head, body);
+  dialog.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    close();
+  });
+  dialog.addEventListener("click", (e) => {
+    if (e.target === dialog) close();
+  });
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    trigger.focus({ preventScroll: true });
+  });
+
+  // drag the header down to dismiss (bottom-sheet layout only); the sheet follows the finger 1:1
+  const sheetLayout = matchMedia("(max-width: 899px)");
+  let drag: { id: number; y: number; t: number; dy: number; v: number } | null = null;
+  head.addEventListener("pointerdown", (e) => {
+    if (!sheetLayout.matches || closing || (e.target as Element).closest("button")) return;
+    drag = { id: e.pointerId, y: e.clientY, t: e.timeStamp, dy: 0, v: 0 };
+    head.setPointerCapture(e.pointerId);
+    dialog.style.transition = "none";
+  });
+  head.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dy = Math.max(0, e.clientY - drag.y);
+    const dt = Math.max(1, e.timeStamp - drag.t);
+    drag.v = (dy - drag.dy) / dt;
+    drag.dy = dy;
+    drag.t = e.timeStamp;
+    dialog.style.transform = `translate3d(0, ${dy}px, 0)`;
+  });
+  const release = (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { dy, v } = drag;
+    drag = null;
+    if (dy > Math.min(140, dialog.offsetHeight * 0.3) || v > 0.5) {
+      closing = true;
+      dialog.style.transition = "transform 220ms cubic-bezier(0.32, 0.72, 0, 1)";
+      dialog.style.transform = "translate3d(0, 100%, 0)";
+      dialog.addEventListener("transitionend", finish, { once: true });
+      window.setTimeout(finish, 300);
+    } else {
+      dialog.style.transition = "transform 320ms var(--spring)";
+      dialog.style.transform = "";
+    }
+  };
+  head.addEventListener("pointerup", release);
+  head.addEventListener("pointercancel", release);
+
+  host.append(dialog);
+  dialog.showModal();
+  body.scrollTop = 0;
 }
