@@ -4,6 +4,10 @@ import { LabelPlacer, angleArc, arrow, circle, deg2vec, dimArrow, dot, hatch, li
 import { bankedCurve, collisionScene, impulsePlot, inclineBlock, num, pendulumRig, projectileTrajectory, vectorSum, workAreaPlot } from "./renders.ts";
 import type { SceneVector } from "./renders.ts";
 import type { P } from "./types.ts";
+import { cliffFig } from "./sets/giancoli1.ts";
+import { atwoodFig } from "./sets/giancoli2.ts";
+import { vforceFig } from "./sets/giancoli3.ts";
+import { impFig } from "./sets/giancoli4.ts";
 import { skiB, skiVA } from "./sets/set01c.ts";
 import { cone, curve, mow, plate } from "./sets/set02b.ts";
 import { tarzan, vf } from "./sets/set04a.ts";
@@ -85,6 +89,10 @@ function piecewise(pts: [number, number][]): { from: number; to: number; f: (x: 
 const builders: Record<string, (p: P) => string> = {
   // ---------------------------------------------------------------- Sheet 1: kinematics
   // s–t → v–t: the displacement is the area under v(t), and it equals the final position s₂.
+  "g01-t02": (p) => cliffFig(p, true),
+  "g02-t02": (p) => atwoodFig(p, true),
+  "g03-t02": (p) => vforceFig(p, true),
+  "g04-t06": (p) => impFig(p, true),
   "p01-t03": (p) => {
     const a = 2 * p.k;
     return plot({

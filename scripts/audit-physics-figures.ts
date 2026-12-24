@@ -582,6 +582,7 @@ interface Fig {
 
 const twins = SHEETS.flatMap((sheet) => sheet.twins);
 const knownIds = new Set(twins.map((t) => t.id));
+if (knownIds.size !== 120 || twins.length !== knownIds.size) fail("catalogue", "expected 120 distinct twins");
 for (const id of SOLUTION_FIGURE_IDS) if (!knownIds.has(id)) fail(id, "solution figure for an unknown twin");
 if (SOLUTION_FIGURE_IDS.length < 12) fail("solutionFigures", `only ${SOLUTION_FIGURE_IDS.length} solution figures`);
 

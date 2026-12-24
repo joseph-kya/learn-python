@@ -242,13 +242,9 @@ function route(silent = false) {
   // physics: #/p (home), #/p/sheet1, #/p/sheet1/t05; "#/" shows the physics home when Physics is the chosen course
   if (physicsRoute) {
     if (path === "/p") setCourse("physics");
-    const sheetM = path.match(/^\/p\/(sheet\d+)$/);
-    const twinM = path.match(/^\/p\/sheet(\d+)\/(t[\w]+)$/);
     const render = (mod: PhysicsMod) => {
-      if (physicsHome) mountPage(path, mod.physicsHome(cleanups), silent, "p-home");
-      else if (sheetM) mountPage(path, mod.sheetPage(mod.sheetById(sheetM[1])), silent, "p-sheet");
-      else if (twinM) mountPage(path, mod.twinPage(`p${twinM[1].padStart(2, "0")}-${twinM[2]}`, cleanups), silent, "p-twin");
-      else mountPage(path, mod.sheetPage(undefined), silent, "p-sheet");
+      const { page, kind } = mod.physicsRoutePage(path, cleanups);
+      mountPage(path, page, silent, kind);
     };
     if (physicsMod) render(physicsMod);
     else

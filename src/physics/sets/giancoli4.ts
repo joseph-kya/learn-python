@@ -1,9 +1,10 @@
 // Giancoli Practice G4: linear momentum, impulse and collisions (Giancoli, Physics for Scientists & Engineers, Ch. 9).
 // Original problems in the book's style, written for this course: every number is seeded, every answer computed.
+import { impulsePlot } from "../renders.ts";
 import type { P, Twin } from "../types.ts";
 import { arrow, circle, hatch, line, path, rect, spring, svgFig, sym, text } from "../svg.ts";
 import { ans, deg, distinct, f, g, hyp, n, st, tx, u } from "./kit.ts";
-import { corners, graph } from "./giancoli1.ts";
+import { corners } from "./giancoli1.ts";
 
 export const CH9 = "Giancoli Ch. 9 · Linear momentum";
 
@@ -359,29 +360,22 @@ const imp = (p: P) => {
   return { T, J, Fav: J / (T / 1000), vf: J / p.m - p.vi };
 };
 
-const impFig = (p: P) => {
-  const r = imp(p);
-  const pts: [number, number][] = [[0, 0], [p.t1, p.Fm], [p.t1 + p.t2, p.Fm], [r.T, 0]];
-  const xTicks: number[] = [];
-  for (let t = 0; t <= Math.ceil(r.T); t += r.T > 12 ? 2 : 1) xTicks.push(t);
-  const yTicks: number[] = [];
-  const step = p.Fm > 800 ? 400 : 200;
-  for (let y = 0; y <= p.Fm + step / 2; y += step) yTicks.push(y);
-  return (
-    graph({
-      w: 330,
-      h: 200,
-      x: [0, Math.ceil(r.T) + 1],
-      y: [0, Math.ceil((p.Fm * 1.15) / 100) * 100],
-      xTicks,
-      yTicks,
-      xLabel: "t (ms)",
-      yLabel: "F (N)",
-      areas: [{ pts, cls: "fig-area" }],
-      lines: [{ pts, dots: true }],
-      title: "Force on the ball against time: it rises linearly, stays constant, then falls linearly to zero.",
-    }) + corners("Points (ms, N)", pts)
-  );
+export const impFig = (p: P, solved = false) => {
+  const { T, J } = imp(p);
+  const pts: [number, number][] = [[0, 0], [p.t1, p.Fm], [p.t1 + p.t2, p.Fm], [T, 0]];
+  const areaLabel = solved ? `J = ${n(J, 3)} N·s` : "J";
+  const plot = impulsePlot({
+    w: 330, h: 210, fmt: (x) => n(x, 3), xLabel: "t (ms)", xMax: T * 1.1, yMax: p.Fm * 1.25,
+    xTicks: [p.t1, p.t1 + p.t2, T], yTicks: [p.Fm],
+    pieces: [
+      { from: 0, to: p.t1, f: (t) => p.Fm * t / p.t1 },
+      { from: p.t1, to: p.t1 + p.t2, f: () => p.Fm },
+      { from: p.t1 + p.t2, to: T, f: (t) => p.Fm * (T - t) / p.t3 },
+    ],
+    from: 0, to: T, areaLabel,
+    title: `The area under the force–time trapezoid represents impulse ${areaLabel}.`,
+  });
+  return solved ? plot : plot + corners("Points (ms, N)", pts);
 };
 
 export const t06: Twin = {
@@ -395,7 +389,7 @@ export const t06: Twin = {
   valid: (p) => imp(p).vf >= 1 && imp(p).vf <= 40,
   prompt: (p) =>
     tx`A ${f(p.m, 2)} kg football moving at ${u(p.vi, "m/s")} towards a player is kicked straight back. The graph shows the force of the foot on the ball during the contact. Take $+x$ in the direction of the force.`,
-  figure: impFig,
+  figure: (p) => impFig(p),
   parts: [
     {
       kind: "number",
@@ -458,9 +452,9 @@ const cmFig = (p: P) => {
   for (let i = -4; i <= 4; i++) grid += `M${X(i)} ${Y(-4)}V${Y(4)} M${X(-4)} ${Y(i)}H${X(4)}`;
   let body = path(grid, "fig-grid", true) + arrow(X(-4.4), Y(0), X(4.6), Y(0), "fig-axis") + arrow(X(0), Y(-4.4), X(0), Y(4.6), "fig-axis");
   body += text(X(4.6), Y(0) - 6, "x (m)", "end", "fig-small") + text(X(0) + 6, Y(4.6) + 4, "y (m)", "start", "fig-small");
-  for (const t of [-4, -2, 2, 4]) body += text(X(t), Y(0) + 14, String(t).replace("-", "−"), "middle", "fig-small") + text(X(0) - 5, Y(t) + 4, String(t).replace("-", "−"), "end", "fig-small");
+  for (const t of [-4, 4]) body += text(X(t), Y(0) + 14, String(t).replace("-", "−"), "middle", "fig-small") + text(X(0) - 5, Y(t) + 4, String(t).replace("-", "−"), "end", "fig-small");
   const pts: [number, number, string][] = [[p.x1, p.y1, "1"], [p.x2, p.y2, "2"], [p.x3, p.y3, "3"]];
-  for (const [x, y, s] of pts) body += circle(X(x), Y(y), 6, "fig-fill fig-accent") + text(X(x) + 8, Y(y) - 7, sym("m", s), "start", "fig-label");
+  for (const [x, y, s] of pts) body += circle(X(x), Y(y), 10, "fig-box") + text(X(x), Y(y) + 4, s, "middle", "fig-small");
   return (
     svgFig(280, 240, body, "Three point masses on a grid with 1 m spacing.") +
     corners("Positions (m)", pts.map(([x, y]) => [x, y] as [number, number]), (v) => f(v), (v) => f(v))

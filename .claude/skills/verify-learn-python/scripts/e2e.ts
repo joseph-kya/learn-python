@@ -530,7 +530,7 @@ const journeys: Journey[] = [
   },
   {
     id: "physics",
-    title: "Physics at 390 px: course switch → Sheets 0, 1, 2, 4 → unit-answer twins pass & New numbers resets; paper diagrams and written explanations; all 76 twins fit at 360 and 430 px",
+    title: "Physics at 390 px: course switch → Sheets 0, 1, 2, 4 & Giancoli G1–G5 → unit-answer twins pass & New numbers resets; paper diagrams and written explanations; all 120 twins fit at 360 and 430 px",
     async run({ browser, dir, note }) {
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
@@ -552,10 +552,10 @@ const journeys: Journey[] = [
         await page.tap('.course-switch button:has-text("Physics")');
         await page.waitForSelector('h1:has-text("Physics reps")');
         expect((await page.locator('.course-switch button[aria-pressed="true"]').textContent()) === "Physics", "Physics is selected");
-        expect((await page.textContent(".tally"))?.includes("0 of 76 solved"), "home tally covers all four sheets (0 of 76 solved)");
-        expect((await page.locator("a.unit-row").count()) === 4, "four sheets on Physics home");
+        expect((await page.textContent(".tally"))?.includes("0 of 120 solved"), "home tally covers all nine sheets (0 of 120 solved)");
+        expect((await page.locator("a.unit-row").count()) === 9, "nine sheets on Physics home (4 exercise + 5 Giancoli)");
         const sheetTitles = await page.locator("a.unit-row .unit-title").allTextContents();
-        expect(sheetTitles.join("|").includes("Kinematics") && sheetTitles[2].includes("Linear Dynamics") && sheetTitles[3].includes("Work, Energy and Momentum"), `sheets in course order (${sheetTitles.join(" | ")})`);
+        expect(sheetTitles.join("|").includes("Kinematics") && sheetTitles[2].includes("Linear Dynamics") && sheetTitles[3].includes("Work, Energy and Momentum") && sheetTitles[8].includes("Conceptual Traps"), `sheets in course order (${sheetTitles.join(" | ")})`);
         expect((await page.locator("a.unit-row").first().textContent())?.includes("Vectors, SI, Centre of Mass"), "Sheet 0 is listed before Kinematics");
         expect((await page.textContent(".continue"))?.includes("Start with sheet 0"), "Start suggestion points to Sheet 0");
         await expectNoOverflow(page, "physics home", note);
@@ -720,24 +720,49 @@ const journeys: Journey[] = [
         await page.tap("#new-numbers");
         expect(await draft.inputValue() === "" && await show.isDisabled(), "new round clears draft and hides model");
 
-        // every sheet list & twin (Set 00, 01, 02, 04) fits at the narrowest and widest phone
+        // Giancoli G5 conceptual drill + Constants & SI sheet + Strategy first
+        await page.goto(BASE + "#/p/g5");
+        await page.waitForSelector(".tw-row");
+        expect((await page.locator(".tw-row").count()) === 14, "14 drills on Giancoli G5");
+        await page.tap('.tw-row:has-text("Truck Meets Car")');
+        await page.waitForSelector(".tw-part");
+        expect((await page.textContent(".ex-meta"))?.includes("Giancoli Practice G5"), "header names Giancoli G5");
+        await page.tap("#strategy-first");
+        await page.waitForSelector("#strategy .strat-opt");
+        await page.locator("#strategy .strat-opt").first().tap();
+        await page.waitForSelector(".strat-feedback");
+        await page.tap("#constants");
+        await page.waitForSelector("dialog.ref-drawer[open]");
+        await page.locator("dialog.ref-drawer .ref-close").tap();
+        await page.waitForSelector("dialog.ref-drawer", { state: "detached" });
+        await page.tap("#strategy-first");
+        note("Giancoli G5, Strategy first, and Constants & SI sheet verified");
+
+        // every sheet list & twin (Set 00, 01, 02, 04 + Giancoli G1–G5) fits at the narrowest and widest phone
         const slugs0 = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"];
         const slugs1 = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "E1", "E2"];
         const slugs2 = Array.from({ length: 15 }, (_, i) => String(i + 1).padStart(2, "0"));
         const slugs4 = Array.from({ length: 22 }, (_, i) => String(i + 1).padStart(2, "0"));
+        const giancoliSlugs: [string, string[]][] = [
+          ["g1", Array.from({ length: 7 }, (_, i) => String(i + 1).padStart(2, "0"))],
+          ["g2", Array.from({ length: 8 }, (_, i) => String(i + 1).padStart(2, "0"))],
+          ["g3", Array.from({ length: 7 }, (_, i) => String(i + 1).padStart(2, "0"))],
+          ["g4", Array.from({ length: 8 }, (_, i) => String(i + 1).padStart(2, "0"))],
+          ["g5", Array.from({ length: 14 }, (_, i) => String(i + 1).padStart(2, "0"))],
+        ];
         for (const [w, hgt] of [[360, 780], [430, 932]]) {
           await page.setViewportSize({ width: w, height: hgt });
           await page.goto(BASE + "#/p");
           await page.waitForSelector("a.unit-row");
           const oh = await phoneOverflow(page);
           expect(oh.scrollWidth <= oh.clientWidth && oh.bad.length === 0, `${w} px, physics home: nothing sticks out (${oh.bad.join(", ")})`);
-          for (const sh of ["sheet0", "sheet2", "sheet4"]) {
+          for (const sh of ["sheet0", "sheet2", "sheet4", "g1", "g2", "g3", "g4", "g5"]) {
             await page.goto(BASE + `#/p/${sh}`);
             await page.waitForSelector(".tw-row");
             const o0 = await phoneOverflow(page);
             expect(o0.scrollWidth <= o0.clientWidth && o0.bad.length === 0, `${w} px, ${sh} list: nothing sticks out (${o0.bad.join(", ")})`);
           }
-          for (const [sh, slugs] of [["sheet2", slugs2], ["sheet4", slugs4]] as const) {
+          for (const [sh, slugs] of [["sheet2", slugs2], ["sheet4", slugs4], ...giancoliSlugs] as const) {
             for (const slug of slugs) {
               await page.goto(BASE + `#/p/${sh}/t${slug}`);
               await page.waitForSelector(".tw-part");
@@ -757,7 +782,7 @@ const journeys: Journey[] = [
             const o = await phoneOverflow(page);
             expect(o.scrollWidth <= o.clientWidth && o.bad.length === 0, `${w} px, sheet 1 twin ${slug}: nothing sticks out (${o.bad.join(", ")})`);
           }
-          note(`${w}x${hgt}: home, Sheet 0/2/4 lists + all 12 Set 00, 27 Set 01, 15 Set 02 and 22 Set 04 twin pages fit without sideways overflow`);
+          note(`${w}x${hgt}: home, all 9 sheet lists + all 120 twin pages (76 AAU + 44 Giancoli) fit without sideways overflow`);
         }
         expect(errors.length === 0, `no page errors (${errors.join(" | ")})`);
       } finally {

@@ -1,3 +1,4 @@
+import { solutionFigureFor } from "../physics/solutionFigures.ts";
 // The physics course: home (sheet list), a sheet's twins, and the twin page (prompt, parts with live preview,
 // Check, hints, gated worked solution, New numbers). Loaded on demand, so the Python pages don't carry it.
 import "./physics.css";
@@ -152,8 +153,8 @@ function sheetSection(headingId: string, title: string, sheets: Sheet[]): HTMLEl
           h(
             "a",
             { class: `unit-row${c.independent === s.twins.length ? " is-done" : ""}`, href: sheetHref(s) },
-            h("span", { class: "unit-num", "aria-hidden": "true" }, s.n),
-            h("span", { class: "unit-main" }, h("span", { class: "unit-title" }, h("span", { class: "visually-hidden" }, isGiancoli(s) ? `${title} ${s.n}: ` : `Sheet ${s.n}: `), s.title)),
+            h("span", { class: "unit-num", "aria-hidden": "true" }, isGiancoli(s) ? s.id.toUpperCase() : s.n),
+            h("span", { class: "unit-main" }, h("span", { class: "unit-title" }, h("span", { class: "visually-hidden" }, isGiancoli(s) ? `${title} ${s.id.toUpperCase()}: ` : `Sheet ${s.n}: `), s.title)),
             h("span", { class: "unit-count" }, `${c.solved} / ${s.twins.length}`),
             h("span", { class: "chev" }, svg(icons.chevron)),
           ),
@@ -220,12 +221,6 @@ export function sheetById(id: string): Sheet | undefined {
 }
 
 export function sheetPage(sheet: Sheet | undefined): HTMLElement {
-  // The app router only knows "sheetN" routes; resolve the others ("#/p/g1", "#/p/g1/t01") here.
-  if (!sheet && typeof location !== "undefined") {
-    const r = parsePhysicsRoute(location.hash);
-    if (r.kind === "sheet") sheet = r.sheet;
-    else if (r.kind === "twin") return routedTwin(r.twin.id);
-  }
   if (!sheet) return h("div", { class: "unit-page" }, h("h1", { tabindex: "-1" }, "Sheet not found"), h("p", null, h("a", { class: "btn small", href: "#/p" }, "All sheets")));
   const c = ps.sheetCounts(sheetIds(sheet));
   const open = nextOpen(sheet);
@@ -274,22 +269,6 @@ export function sheetPage(sheet: Sheet | undefined): HTMLElement {
       ),
     ),
   );
-}
-
-/** A twin reached through sheetPage's fallback: its listeners are released on the next route change. */
-function routedTwin(id: string): HTMLElement {
-  const own: (() => void)[] = [];
-  const page = twinPage(id, own);
-  const release = () => {
-    window.removeEventListener("hashchange", release);
-    for (const fn of own) fn();
-  };
-  window.addEventListener("hashchange", release);
-  // the router marks this as a sheet page; the twin layout (pinned toolbar, full-width bar) needs "p-twin"
-  queueMicrotask(() => {
-    if (page.isConnected) document.body.dataset.page = "p-twin";
-  });
-  return page;
 }
 
 // ---------------------------------------------------------------- twin
@@ -723,11 +702,9 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
 
   /** The optional drawing of the worked solution, zoomable like every other figure. */
   function solutionVisual(): HTMLElement | null {
-    const draw = solutionVisuals.get(twin.id) ?? (twin as Twin & { solutionFigure?: SolutionVisual }).solutionFigure;
-    if (!draw) return null;
     let markup = "";
     try {
-      markup = draw(p);
+      markup = solutionFigureFor(twin.id, p) ?? "";
     } catch {
       return null; // a broken drawing never hides the written steps
     }
@@ -870,17 +847,6 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
     });
   }
   return page;
-}
-
-// ---------------------------------------------------------------- worked-solution drawings
-
-/** Draws the worked solution for one set of numbers: an inline SVG string whose <svg> has class "fig-svg". */
-export type SolutionVisual = (p: P) => string;
-const solutionVisuals = new Map<string, SolutionVisual>();
-
-/** Add a drawing to a twin's worked solution. It shows under the written steps once the solution is open. */
-export function registerSolutionVisual(twinId: string, draw: SolutionVisual) {
-  solutionVisuals.set(twinId, draw);
 }
 
 // ---------------------------------------------------------------- Constants & SI sheet

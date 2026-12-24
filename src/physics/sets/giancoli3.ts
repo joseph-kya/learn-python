@@ -1,7 +1,8 @@
 // Giancoli Practice G3: work, energy and power (Giancoli, Physics for Scientists & Engineers, Ch. 7–8).
 // Original problems in the book's style, written for this course: every number is seeded, every answer computed.
+import { workAreaPlot } from "../renders.ts";
 import type { P, Twin } from "../types.ts";
-import { arrow, circle, dot, hatch, line, path, rect, spring, svgFig, sym, text } from "../svg.ts";
+import { arrow, circle, dot, niceTicks, hatch, line, path, rect, spring, svgFig, sym, text } from "../svg.ts";
 import { ans, deg, distinct, f, g, n, rad, tx, u } from "./kit.ts";
 import { corners, graph } from "./giancoli1.ts";
 import { inclineFig } from "./giancoli2.ts";
@@ -109,38 +110,15 @@ const vwork = (p: P) => {
 const law = (p: P) => (p.kind === 0 ? tx`$F(x) = ${f(p.a)} + ${f(p.b, 1)} x$` : tx`$F(x) = ${f(p.c, 1)} x^2$`);
 const lawUnits = (p: P) => (p.kind === 0 ? "(F in N, x in m)" : "(F in N, x in m)");
 
-const vforceFig = (p: P) => {
+export const vforceFig = (p: P, solved = false) => {
   const xMax = p.x2 + 0.5;
-  const top = Fx(p, xMax);
-  const step = top > 60 ? 20 : top > 30 ? 10 : 5;
-  const yMax = Math.ceil(top / step) * step;
-  const yTicks: number[] = [];
-  for (let y = 0; y <= yMax; y += step) yTicks.push(y);
-  const xTicks: number[] = [];
-  for (let x = 0; x <= xMax; x += 1) xTicks.push(x);
-  const curve: [number, number][] = [];
-  const area: [number, number][] = [[p.x1, 0]];
-  for (let i = 0; i <= 40; i++) {
-    const x = (xMax * i) / 40;
-    curve.push([x, Fx(p, x)]);
-  }
-  for (let i = 0; i <= 30; i++) {
-    const x = p.x1 + ((p.x2 - p.x1) * i) / 30;
-    area.push([x, Fx(p, x)]);
-  }
-  area.push([p.x2, 0]);
-  return graph({
-    w: 320,
-    h: 200,
-    x: [0, Math.ceil(xMax) + 0.3],
-    y: [0, yMax],
-    xTicks,
-    yTicks,
-    xLabel: "x (m)",
-    yLabel: "F (N)",
-    areas: [{ pts: area, cls: "fig-area" }],
-    lines: [{ pts: curve }],
-    title: `The force ${p.kind === 0 ? "grows linearly" : "grows with the square of x"}; the shaded area between x = ${f(p.x1, 1)} m and ${f(p.x2, 1)} m is the work.`,
+  const yMax = Fx(p, xMax) * 1.1;
+  const areaLabel = solved ? `W = ${n(vwork(p).W, 3)} J` : "W";
+  return workAreaPlot({
+    w: 330, h: 210, fmt: (x) => n(x, 3), xMax, yMax, xTicks: [p.x1, p.x2], yTicks: niceTicks(yMax, 4),
+    pieces: [{ from: 0, to: xMax, f: (x) => Fx(p, x) }],
+    from: p.x1, to: p.x2, areaLabel,
+    title: `The shaded area under the force curve from ${f(p.x1, 1)} m to ${f(p.x2, 1)} m represents work ${areaLabel}.`,
   });
 };
 
@@ -164,7 +142,7 @@ export const t02: Twin = {
   valid: (p) => p.x2 - p.x1 >= 1,
   prompt: (p) =>
     tx`A ${f(p.m, 1)} kg object moves along the $x$ axis on a frictionless surface. The only horizontal force on it acts along $+x$ and varies with position as ${law(p)} ${lawUnits(p)}. At $x$ = ${f(p.x1, 1)} m the object moves in the $+x$ direction at ${u(p.v1, "m/s")}.`,
-  figure: vforceFig,
+  figure: (p) => vforceFig(p),
   parts: [
     {
       kind: "number",
@@ -571,7 +549,7 @@ const pegFig = (p: P) => {
     dot(px, pegY, 4, "fig-fill fig-orange") +
     text(px + 8, pegY + 4, "peg", "start", "fig-small") +
     path(`M${px} ${py + 34} A34 34 0 0 1 ${r1(px - 34 * Math.sin(a))} ${r1(py + 34 * Math.cos(a))}`, "fig-axis-line") +
-    text(px + 6, py + 46, `${f(p.th0)}°`, "start", "fig-small") +
+    text(px + 6, py + 24, `${f(p.th0)}°`, "start", "fig-small") +
     text((px + bx) / 2 - 8, (py + by) / 2, sym("L"), "end", "fig-label");
   return svgFig(300, 180, body, `A pendulum of length ${f(p.L, 1)} m released at ${f(p.th0)}° from the vertical; a peg ${f(p.d, 2)} m below the pivot catches the string at the lowest point.`);
 };

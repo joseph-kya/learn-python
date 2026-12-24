@@ -157,6 +157,7 @@ test("every twin maps to one of the five principles", () => {
   for (const sheet of SHEETS)
     for (const t of sheet.twins) {
       const s = strategyFor(t);
+      if (t.id.startsWith("g")) assert.ok(s.note, t.id);
       assert.ok(isPrinciple(s.primary), `${t.id}: ${s.primary}`);
       for (const a of s.also ?? []) {
         assert.ok(isPrinciple(a), `${t.id} also ${a}`);
@@ -164,7 +165,7 @@ test("every twin maps to one of the five principles", () => {
       }
       count++;
     }
-  assert.ok(count > 50);
+  assert.equal(count, 120);
 });
 
 test("the AAU sheets map to their subjects, with the known exceptions", () => {
@@ -179,13 +180,13 @@ test("the AAU sheets map to their subjects, with the known exceptions", () => {
 });
 
 test("other sheets are read from the skill and title", () => {
-  assert.equal(strategyFor({ id: "g01-t01", sheet: 101, skill: "projectile launched from a cliff" }).primary, "kinematics");
-  assert.equal(strategyFor({ id: "g01-t02", skill: "block on an incline with friction" }).primary, "dynamics");
-  assert.equal(strategyFor({ id: "g01-t03", skill: "roller coaster speed at the bottom" }).primary, "energy");
-  assert.equal(strategyFor({ id: "g01-t04", skill: "elastic collision of two carts" }).primary, "momentum");
-  assert.equal(strategyFor({ id: "g01-t05", skill: "adding vectors by components" }).primary, "vectors");
+  assert.equal(strategyFor({ id: "future-t01", sheet: 101, skill: "projectile launched from a cliff" }).primary, "kinematics");
+  assert.equal(strategyFor({ id: "future-t02", skill: "block on an incline with friction" }).primary, "dynamics");
+  assert.equal(strategyFor({ id: "future-t03", skill: "roller coaster speed at the bottom" }).primary, "energy");
+  assert.equal(strategyFor({ id: "future-t04", skill: "elastic collision of two carts" }).primary, "momentum");
+  assert.equal(strategyFor({ id: "future-t05", skill: "adding vectors by components" }).primary, "vectors");
   assert.equal(inferPrinciple("nothing recognisable"), undefined);
-  assert.equal(strategyFor({ id: "g01-t06", skill: "nothing recognisable" }).primary, "kinematics");
+  assert.equal(strategyFor({ id: "future-t06", skill: "nothing recognisable" }).primary, "kinematics");
 });
 
 test("strategy feedback: right, fair (used later), wrong", () => {

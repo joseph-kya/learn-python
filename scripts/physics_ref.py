@@ -1705,7 +1705,7 @@ def g05_t08(p):
     vy = v0 * sp.sin(al) - G * t
     ttop = solve1(sp.Eq(vy, 0), t)
     acc = sp.diff(vy, t)
-    ok = vy.subs(t, ttop) == 0 and acc == -G and vx != 0
+    ok = sp.simplify(vy.subs(t, ttop)) == 0 and acc == -G and vx != 0
     return [has("Velocity horizontal, v₀ cos α; acceleration g") if ok else has("?"), [float(sp.sqrt(vx**2 + vy.subs(t, ttop) ** 2))]]
 
 
@@ -1753,7 +1753,8 @@ def g05_t13(p):
 def dg05_14():
     m, th, R = S("m th R")
     N, v = S("N v")
-    sol = sp.solve([sp.Eq(N * sp.cos(th), m * G), sp.Eq(N * sp.sin(th), m * v**2 / R)], [N, v], dict=True)[0]
+    sols = sp.solve([sp.Eq(N * sp.cos(th), m * G), sp.Eq(N * sp.sin(th), m * v**2 / R)], [N, v], dict=True)
+    sol = [s_ for s_ in sols if s_[v].subs({th: 0.5, R: 100}).is_positive][0]
     args = (m, th, R)
     return lam(args, sol[N]), lam(args, sol[v])
 

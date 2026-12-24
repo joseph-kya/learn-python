@@ -56,6 +56,56 @@ export interface StrategyTwin {
 const SHEET_DEFAULT: Record<number, Principle> = { 0: "vectors", 1: "kinematics", 2: "dynamics", 4: "energy" };
 
 const BY_ID: Record<string, Strategy> = {
+  // Giancoli G1
+  "g01-t01": { primary: "vectors", also: ["kinematics"], note: "Combine the boat’s velocity relative to the water with the current as vectors." },
+  "g01-t02": { primary: "kinematics", also: ["vectors"], note: "Resolve the launch velocity and use vertical motion to find the flight time." },
+  "g01-t03": { primary: "kinematics", note: "Split the trip into acceleration, cruising and braking intervals." },
+  "g01-t04": { primary: "kinematics", note: "Write both positions against a shared clock and look for the meeting point." },
+  "g01-t05": { primary: "kinematics", note: "Read acceleration from slope and displacement from signed area." },
+  "g01-t06": { primary: "kinematics", note: "Use horizontal motion to find when the projectile reaches the wall." },
+  "g01-t07": { primary: "kinematics", also: ["vectors"], note: "Separate the change in speed from the change in direction." },
+  // Giancoli G2
+  "g02-t01": { primary: "dynamics", note: "Resolve weight along the plank and compare the required friction with its static limit." },
+  "g02-t02": { primary: "dynamics", also: ["kinematics"], note: "Draw each mass separately and link their accelerations through the cord." },
+  "g02-t03": { primary: "dynamics", also: ["kinematics"], note: "Follow the cord and include kinetic friction on the tabletop block." },
+  "g02-t04": { primary: "dynamics", note: "Resolve the road’s normal force vertically and toward the centre." },
+  "g02-t05": { primary: "dynamics", note: "Consider impending slip in each direction to find the limiting speeds." },
+  "g02-t06": { primary: "dynamics", note: "Resolve the tension into vertical and radial components." },
+  "g02-t07": { primary: "dynamics", note: "Draw the forces on the passenger and then on the loaded elevator." },
+  "g02-t08": { primary: "dynamics", note: "Identify which contact force accelerates the upper block without slipping." },
+  // Giancoli G3
+  "g03-t01": { primary: "energy", note: "Track stored spring energy through friction losses and the climb." },
+  "g03-t02": { primary: "energy", note: "Integrate force over displacement and relate the work to kinetic energy." },
+  "g03-t03": { primary: "dynamics", also: ["energy"], note: "Balance forces along the slope at constant speed before finding power." },
+  "g03-t04": { primary: "energy", also: ["dynamics"], note: "Track energy around the loop and check the radial force at the top." },
+  "g03-t05": { primary: "energy", note: "Compare the energy line with the potential curve and inspect its slope." },
+  "g03-t06": { primary: "energy", note: "Compare mechanical energy before and after the slide to isolate frictional work." },
+  "g03-t07": { primary: "energy", also: ["dynamics"], note: "Find the speed from the drop before considering tension at the peg." },
+  // Giancoli G4
+  "g04-t01": { primary: "momentum", also: ["energy"], note: "Conserve momentum during the impact and track energy during the swing." },
+  "g04-t02": { primary: "momentum", also: ["energy"], note: "Use momentum conservation together with the elastic collision condition." },
+  "g04-t03": { primary: "momentum", note: "Balance momentum across the coupling before considering energy loss." },
+  "g04-t04": { primary: "momentum", also: ["vectors"], note: "Conserve momentum separately along the intersecting roads." },
+  "g04-t05": { primary: "momentum", note: "Treat both bodies as a system and track their opposite momentum changes." },
+  "g04-t06": { primary: "momentum", note: "Read impulse from the area under the force–time graph." },
+  "g04-t07": { primary: "vectors", note: "Weight each position vector by its mass and work coordinate by coordinate." },
+  "g04-t08": { primary: "momentum", note: "Check for external horizontal forces before tracking the system’s centre of mass." },
+  // Giancoli G5
+  "g05-t01": { primary: "dynamics", note: "Pair the contact forces and distinguish force from acceleration." },
+  "g05-t02": { primary: "kinematics", note: "Distinguish instantaneous velocity from its rate of change at the peak." },
+  "g05-t03": { primary: "energy", note: "Compare the direction of the normal force with the displacement." },
+  "g05-t04": { primary: "momentum", note: "Check which quantities are conserved for the isolated system during impact." },
+  "g05-t05": { primary: "dynamics", note: "Identify how the surfaces would slip relative to each other without friction." },
+  "g05-t06": { primary: "dynamics", note: "Relate the scale reading to the forces and the direction of acceleration." },
+  "g05-t07": { primary: "kinematics", note: "Compare the vertical initial conditions of the falling objects." },
+  "g05-t08": { primary: "kinematics", note: "Examine horizontal and vertical motion separately at the peak." },
+  "g05-t09": { primary: "dynamics", note: "Isolate a short segment of the rope and balance its end forces." },
+  "g05-t10": { primary: "energy", note: "Recall how elastic potential energy depends on compression." },
+  "g05-t11": { primary: "momentum", note: "Compare signed momentum changes and account for reversal of direction." },
+  "g05-t12": { primary: "momentum", note: "Separate the internal blast forces from external forces on the shell." },
+  "g05-t13": { primary: "energy", note: "Compare the work of the braking force with the initial kinetic energy." },
+  "g05-t14": { primary: "dynamics", note: "Identify the force component pointing toward the centre of the turn." },
+
   // Set 02: Newton with a motion stage
   "p02-t02": { primary: "dynamics", also: ["kinematics"], note: "The force comes straight from F = m a with the given deceleration; the stopping distance and time then follow from the motion equations." },
   "p02-t06": { primary: "kinematics", also: ["dynamics"], note: "The fall comes first: the motion equations give the speed at landing. Only then does Newton’s 2nd law give the force over the knee bend." },

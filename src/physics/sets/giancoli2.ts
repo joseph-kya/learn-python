@@ -1,5 +1,6 @@
 // Giancoli Practice G2: Newton's laws, friction and circular motion (Giancoli, Physics for Scientists & Engineers, Ch. 4–5).
 // Original problems in the book's style, written for this course: every number is seeded, every answer computed.
+import { pulleyRig } from "../renders.ts";
 import type { P, Twin } from "../types.ts";
 import { arrow, circle, dot, hatch, line, path, poly, rect, svgFig, sym, text } from "../svg.ts";
 import { ans, deg, distinct, f, g, n, rad, st, tx, u } from "./kit.ts";
@@ -123,26 +124,13 @@ const atw = (p: P) => {
   return { a, T: (2 * p.m1 * p.m2 * g) / (p.m1 + p.m2), v: Math.sqrt(2 * a * p.h) };
 };
 
-const atwoodFig = (p: P) => {
-  const cx = 160;
-  const cy = 40;
-  const R = 22;
-  const y1 = 120;
-  const y2 = 150;
-  const body =
-    hatch(110, 12, 210, 12, -1) +
-    line(cx, 12, cx, cy, "fig-ink") +
-    circle(cx, cy, R, "fig-box") +
-    dot(cx, cy, 2.5) +
-    line(cx - R, cy, cx - R, y1, "fig-ink") +
-    line(cx + R, cy, cx + R, y2, "fig-ink") +
-    rect(cx - R - 17, y1, 34, 30, "fig-box") +
-    rect(cx + R - 20, y2, 40, 36, "fig-box") +
-    text(cx - R, y1 + 20, sym("m", "1"), "middle", "fig-label") +
-    text(cx + R, y2 + 23, sym("m", "2"), "middle", "fig-label") +
-    text(cx - R - 26, y1 + 20, `${f(p.m1, 1)} kg`, "end", "fig-small") +
-    text(cx + R + 26, y2 + 23, `${f(p.m2, 1)} kg`, "start", "fig-small");
-  return svgFig(320, 200, body, `An Atwood machine: ${f(p.m1, 1)} kg and ${f(p.m2, 1)} kg hang on either side of a light pulley.`);
+export const atwoodFig = (p: P, solved = false) => {
+  return pulleyRig({
+    kind: "atwood", m1: sym("m", "1"), m2: sym("m", "2"), mass1: p.m1, mass2: p.m2,
+    accel: solved ? ["a", "a"] : undefined,
+    title: `An Atwood machine with ${f(p.m1, 1)} kg on the left and ${f(p.m2, 1)} kg on the right.` +
+      (solved ? " The lighter mass accelerates up as the heavier mass accelerates down." : ""),
+  });
 };
 
 export const t02: Twin = {
@@ -157,7 +145,7 @@ export const t02: Twin = {
   derived: (p) => ({ m2: Math.round((p.m1 + p.dm) * 10) / 10 }),
   prompt: (p) =>
     tx`Two blocks, $m_1$ = ${f(p.m1, 1)} kg and $m_2$ = ${f(p.m2, 1)} kg, hang from the ends of a light cord over a light, frictionless pulley. They are released from rest.`,
-  figure: atwoodFig,
+  figure: (p) => atwoodFig(p),
   parts: [
     { kind: "number", label: "(a) The magnitude of each block’s acceleration.", unit: "m/s^2", answer: (p) => atw(p).a, slips: (p) => distinct(atw(p).a, [[((p.m2 - p.m1) * g) / p.m2, "The net force (m₂ − m₁)g accelerates both blocks: divide by m₁ + m₂."]]) },
     {

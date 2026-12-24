@@ -1,5 +1,6 @@
 // Giancoli Practice G1: kinematics in one and two dimensions (Giancoli, Physics for Scientists & Engineers, Ch. 2–3).
 // Original problems in the book's style, written for this course: every number is seeded, every answer computed.
+import { projectileTrajectory } from "../renders.ts";
 import type { P, Twin } from "../types.ts";
 import { arrow, circle, dot, hatch, line, path, poly, rect, svgFig, sym, text } from "../svg.ts";
 import { ans, deg, distinct, f, g, hyp, n, rad, st, tx, u } from "./kit.ts";
@@ -176,33 +177,12 @@ const cliff = (p: P) => {
   return { vx, vy0, T, R: vx * T, vimp: Math.sqrt(p.v0 ** 2 + 2 * g * p.H), below: deg(Math.atan2(-vyT, vx)), rise: vy0 ** 2 / (2 * g) };
 };
 
-const cliffFig = (p: P) => {
-  const c = cliff(p);
-  const ground = 176;
-  const ox = 58;
-  const k = Math.min(230 / c.R, 140 / (p.H + c.rise));
-  const oy = ground - p.H * k;
-  const pts: string[] = [];
-  for (let i = 0; i <= 40; i++) {
-    const t = (c.T * i) / 40;
-    pts.push(`${i ? "L" : "M"}${r1(ox + c.vx * t * k)} ${r1(oy - (c.vy0 * t - (g * t * t) / 2) * k)}`);
-  }
-  const a = rad(p.al);
-  const body =
-    rect(8, oy, ox - 8, ground - oy, "fig-support") +
-    line(8, oy, ox, oy, "fig-ground") +
-    line(ox, oy, ox, ground, "fig-ground") +
-    hatch(ox, ground, 312, ground, 1) +
-    path(pts.join(" "), "fig-curve", true) +
-    arrow(ox, oy, ox + 50 * Math.cos(a), oy - 50 * Math.sin(a), "fig-green") +
-    text(ox + 50 * Math.cos(a) + 4, oy - 50 * Math.sin(a) - 6, sym("v", "0"), "start", "fig-label") +
-    path(`M${r1(ox + 26)} ${r1(oy)} A26 26 0 0 0 ${r1(ox + 26 * Math.cos(a))} ${r1(oy - 26 * Math.sin(a))}`, "fig-axis-line") +
-    text(ox + 30, oy + 14, `${f(p.al)}°`, "start", "fig-small") +
-    arrow(22, (oy + ground) / 2, 22, oy + 1, "fig-axis") +
-    arrow(22, (oy + ground) / 2, 22, ground - 1, "fig-axis") +
-    text(28, (oy + ground) / 2 + 4, `${f(p.H)} m`, "start", "fig-small") +
-    dot(ox + c.R * k, ground, 3.5, "fig-fill fig-accent");
-  return svgFig(320, 196, body, `A stone launched at ${f(p.v0, 1)} m/s, ${f(p.al)}° above the horizontal, from the top of a ${f(p.H)} m cliff onto level ground.`);
+export const cliffFig = (p: P, solved = false) => {
+  return projectileTrajectory({
+    v0: p.v0, angle: p.al, yLand: -p.H, g, bareAxes: !solved,
+    range: solved || "R", components: solved, apex: solved,
+    title: `A stone launched at ${f(p.v0, 1)} m/s, ${f(p.al)}° above horizontal, landing ${f(p.H)} m below launch.`,
+  });
 };
 
 export const t02: Twin = {
@@ -216,7 +196,7 @@ export const t02: Twin = {
   params: { H: { min: 15, max: 60, step: 1 }, v0: { min: 12, max: 30, step: 0.5 }, al: { min: 20, max: 55, step: 1 } },
   prompt: (p) =>
     tx`From the top of a vertical cliff $H$ = ${f(p.H)} m above level ground, a stone is launched at $v_0$ = ${f(p.v0, 1)} m/s, ${f(p.al)}° above the horizontal. Ignore air resistance. Take $y$ up, with the origin at the launch point.`,
-  figure: cliffFig,
+  figure: (p) => cliffFig(p),
   parts: [
     {
       kind: "number",
@@ -677,7 +657,7 @@ const curveFig = (p: P) => {
     text((cx + x) / 2 + 8, (cy + y) / 2 + 12, sym("R"), "start", "fig-label") +
     circle(x, y, 7, "fig-fill fig-accent") +
     arrow(x, y, x + 60 * tx_, y + 60 * ty, "fig-green") +
-    text(x + 62 * tx_ - 6, y + 62 * ty - 6, sym("v"), "end", "fig-label") +
+    text(x + 62 * tx_ - 6, y + 62 * ty + 5, sym("v"), "end", "fig-label") +
     arrow(x, y, x + 40 * (cx - x) / R, y + 40 * (cy - y) / R, "fig-orange") +
     text(x + 46 * (cx - x) / R, y + 46 * (cy - y) / R + 14, sym("a", "c"), "middle", "fig-label") +
     arrow(x + 3 * tx_, y + 3 * ty, x + 34 * tx_, y + 34 * ty, "fig-orange") +
