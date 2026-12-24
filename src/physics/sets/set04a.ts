@@ -1,6 +1,7 @@
 // Set 04 (work, energy and momentum), twins of problems 1–11. Wording and notation follow the sheet; only the numbers change.
 import type { P, Twin } from "../types.ts";
-import { arrow, dot, circle, hatch, line, path, poly, rect, spring, svgFig, sym, text } from "../svg.ts";
+import { arrow, dot, circle, dimArrow, hatch, labelSafe, line, makeTransform, path, poly, rect, spring, svgFig, sym, text } from "../svg.ts";
+import { pendulumRig } from "../renders.ts";
 import { ans, ansExpr, deg, distinct, f, g, n, rad, st, tx, u, written } from "./kit.ts";
 
 const L10 = "10 Torque, Gravitation, Work and Energy";
@@ -58,7 +59,7 @@ export const t01: Twin = {
 // ---------------------------------------------------------------- 2 Work by a Variable Force
 
 // F(x): 0 → F1 at x1, flat to x2, straight down through 0 at x3 to −F2 at x4, flat to x5, back up to 0 at X
-const vf = (p: P) => {
+export const vf = (p: P) => {
   const x2 = p.x1 + p.w1;
   const x3 = x2 + p.r1;
   const r2 = (p.r1 * p.F2) / p.F1;
@@ -282,18 +283,34 @@ export const t04: Twin = {
 // ---------------------------------------------------------------- 5 Sliding Block and Spring
 
 const trackFig = (p: P) => {
+  // To scale: quadrant of radius r (centre one radius above B), the rough span BC of length L, then the spring.
+  const Ls = Math.max(0.3 * (p.r + p.L), 4 * p.x); // the spring's natural length is not given; drawn generously
+  const wall = p.r + p.L + Ls;
+  const T = makeTransform({ xMin: -0.05 * p.r, xMax: wall + 0.04 * wall, yMin: 0, yMax: p.r }, { w: 310, maxH: 190, pad: { l: 22, r: 22, t: 26, b: 34 } });
+  const [ax, ay] = T.pt(0, p.r);
+  const [bx, by] = T.pt(p.r, 0);
+  const [cx] = T.pt(p.r + p.L, 0);
+  const [dx] = T.pt(wall, 0);
+  const R = T.len(p.r);
+  const [ox, oy] = T.pt(p.r, p.r);
+  const bsz = Math.min(14, R * 0.3);
   const body =
-    path(`M40 40 A 90 90 0 0 0 130 130 L 270 130`, "fig-curve") +
-    rect(30, 26, 16, 14) +
-    text(26, 36, "A", "end", "fig-label") +
-    line(130, 40, 130 - 90 * Math.cos(Math.PI / 6), 85, "fig-grid", true) +
-    text(108, 66, `r = ${f(p.r, 1)} m`, "start", "fig-small") +
-    text(130, 148, "B", "middle", "fig-label") +
-    text(210, 148, "C", "middle", "fig-label") +
-    spring(210, 122, 268, 122, 6, 5) +
-    line(270, 90, 270, 140, "fig-ground") +
-    text(282, 126, "D", "start", "fig-label");
-  return svgFig(300, 160, body, "Track: a quarter circle from A down to B, a straight stretch B to C, then a spring in front of a wall at D.");
+    path(`M${ax.toFixed(1)} ${ay.toFixed(1)} A${R.toFixed(1)} ${R.toFixed(1)} 0 0 0 ${bx.toFixed(1)} ${by.toFixed(1)} L${dx.toFixed(1)} ${by.toFixed(1)}`, "fig-curve") +
+    rect(bx, by - 2.5, cx - bx, 5, "fig-strip") +
+    rect(ax - bsz / 2, ay - bsz, bsz, bsz) +
+    text(ax - bsz / 2 - 4, ay - 2, "A", "end", "fig-label") +
+    line(ox, oy, ox - R * Math.cos(Math.PI / 4), oy + R * Math.sin(Math.PI / 4), "fig-grid", true) +
+    dot(ox, oy, 2, "fig-fill-ink") +
+    text(ox + 6, oy + 4, `r = ${f(p.r, 1)} m`, "start", "fig-small") +
+    text(bx, by + 16, "B", "middle", "fig-label") +
+    text(cx, by + 16, "C", "middle", "fig-label") +
+    text((bx + cx) / 2, by - 8, `μₖ = ${f(p.mu, 2)}`, "middle", "fig-small") +
+    dimArrow(bx, by + 24, cx, by + 24, "", 0) +
+    text((bx + cx) / 2, by + 30, `${f(p.L, 1)} m`, "middle", "fig-small") +
+    spring(cx, by - 9, dx, by - 9, 6, 5) +
+    line(dx, by - 34, dx, by + 2, "fig-ground") +
+    text(dx + 6, by - 14, "D", "start", "fig-label");
+  return svgFig(T.w, T.h, body, `Track to scale: a quarter circle of radius ${f(p.r, 1)} m from A down to B, a rough stretch of ${f(p.L, 1)} m from B to C, then a spring in front of a wall at D.`);
 };
 
 const block5 = (p: P) => {
@@ -407,7 +424,7 @@ export const t06: Twin = {
 
 // ---------------------------------------------------------------- 7 The Tarzan Swing
 
-const tarzan = (p: P) => {
+export const tarzan = (p: P) => {
   const c = 1 - (p.v * p.v) / (2 * g * p.L);
   return { th: deg(Math.acos(c)), Tr: p.m * g * c, Tmax: p.m * g + (p.m * p.v * p.v) / p.L };
 };
@@ -424,6 +441,8 @@ export const t07: Twin = {
   sheetValues: { m: 56, v: 6, L: 10 },
   valid: (p) => (p.v * p.v) / (2 * g * p.L) < 0.8,
   prompt: (p) => tx`A ${f(p.m)} kg student runs at ${f(p.v, 1)} m/s, grabs a hanging ${f(p.L, 1)} m-long rope, and swings out over a lake (see figure). He releases the rope when his velocity is zero.`,
+  // The rope is drawn at the true release angle for these numbers (θ is left as a symbol).
+  figure: (p) => pendulumRig({ L: p.L, theta: tarzan(p).th, labels: { L: `${f(p.L, 1)} m`, theta: "θ" }, vBottom: `${f(p.v, 1)} m/s`, title: `A student swings on a ${f(p.L, 1)} m rope from the lowest point out to the release angle θ.` }),
   parts: [
     { kind: "number", label: "(a) What is the angle θ when he releases the rope?", unit: "deg", answer: (p) => tarzan(p).th },
     { kind: "number", label: "(b) What is the tension in the rope just before he releases it?", unit: "N", answer: (p) => tarzan(p).Tr, slips: (p) => [[p.m * g, "At the turning point the rope only balances the weight’s component along it: m g cos θ."]] },
@@ -583,7 +602,7 @@ const springsFig = () => {
     line(218, 90, 242, 90, "fig-ink") +
     circle(230, 22, 9) +
     text(246, 26, "v = 0", "start", "fig-small") +
-    text(246, 94, "x = 0, y = 0", "start", "fig-small") +
+    labelSafe(246, 94, "x = 0, y = 0", "start", "fig-small", { w: 320, h: 215 }) +
     text(90, 206, "1", "middle", "fig-label") +
     text(160, 206, "2", "middle", "fig-label") +
     text(230, 206, "3", "middle", "fig-label");

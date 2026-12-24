@@ -1,6 +1,7 @@
 // Set 01 (kinematics), twins of problems 10–17.
 import type { NumberField, P, Twin } from "../types.ts";
 import { arrow, line, path, svgFig, sym, text } from "../svg.ts";
+import { projectileTrajectory } from "../renders.ts";
 import { ans, ansExpr, deg, distinct, f, g, hyp, n, rad, st, tx, u, written } from "./kit.ts";
 
 const L4 = "4 Kinematics – Position, Velocity and Acceleration";
@@ -416,26 +417,18 @@ export const t16: Twin = {
   ranges: { 0: [5, 180], 1: [2, 12], 2: [60, 380] },
 };
 
-const projFig = (p: Record<string, number>) => {
-  const angle = rad(p.a);
-  const span = Math.min(244, 400 / Math.tan(angle));
-  const ox = 42;
-  const oy = 178;
-  const vx = Math.cos(angle);
-  const vy = Math.sin(angle);
-  const body =
-    arrow(ox, oy, 302, oy, "fig-axis") +
-    arrow(ox, oy + 9, ox, 9, "fig-axis") +
-    text(302, 197, "x (m)", "end", "fig-small") +
-    text(ox + 5, 14, "y (m)", "start", "fig-small") +
-    text(ox - 6, oy + 15, "0", "end", "fig-small") +
-    path(`M${ox} ${oy} Q${ox + span / 2} ${oy - span * Math.tan(angle) / 2} ${ox + span} ${oy}`, "fig-curve", true) +
-    arrow(ox, oy, ox + 58 * vx, oy - 58 * vy, "fig-green") +
-    text(ox + 58 * vx, oy - 58 * vy - 8, sym("v", "0"), "middle", "fig-label") +
-    path(`M${ox + 28} ${oy} A28 28 0 0 0 ${ox + 28 * vx} ${oy - 28 * vy}`, "fig-axis-line") +
-    text(ox + 32, oy + 17, `α = ${f(p.a)}°`, "start", "fig-small");
-  return svgFig(320, 204, body, `A projectile launched at ${f(p.v0, 1)} m/s and ${f(p.a)}° from the origin`);
-};
+// True-aspect trajectory for these numbers: the exact parabola y = x tan α − g x² / (2 v0² cos² α).
+// No values on the axes, so the figure shows the shape without giving away the range.
+const projFig = (p: Record<string, number>) =>
+  projectileTrajectory({
+    v0: p.v0,
+    angle: p.a,
+    bareAxes: true,
+    range: sym("x", "F"),
+    angleLabel: `α = ${f(p.a)}°`,
+    vLabel: sym("v", "0"),
+    title: `A projectile launched at ${f(p.v0, 1)} m/s and ${f(p.a)}° from the origin, path drawn to scale`,
+  });
 
 export const t17: Twin = {
   id: "p01-t17",
