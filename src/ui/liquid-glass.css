@@ -524,10 +524,12 @@ label,
      toolbars and #math-pad never get trapped inside a transformed containing block. */
   @media (min-width: 700px) {
     .ex-page > .pane,
+    .ex-page > .work-pane,
     .tw-page > .pane {
       animation: lg-pane-in 220ms var(--ease-out) backwards;
     }
     .ex-page > .editor-pane,
+    .ex-page > .work-pane,
     .tw-page > .tw-answers {
       animation-delay: 32ms;
     }
@@ -769,6 +771,7 @@ label,
   .sheet-list,
   .settings > .set-group,
   .ex-page > .pane,
+  .ex-page > .work-pane,
   .tw-page > .pane,
   #math-pad,
   .verdict,
@@ -892,6 +895,7 @@ label,
   .settings-popover,
   #math-pad,
   dialog,
+  dialog.ref-drawer,
   .constants-drawer,
   .constants-sheet,
   .si-drawer {
