@@ -9,6 +9,7 @@ import * as store from "../store.ts";
 import type { Example, Unit } from "../types.ts";
 import { difficulty, solvedCount, statusIcon, statusOf } from "./common.ts";
 import { renderRun } from "./results.ts";
+import "./shortcuts.ts";
 
 function exampleBlock(ex: Example, i: number, cleanups: (() => void)[]): HTMLElement {
   const out = h("div", { "aria-live": "polite" });

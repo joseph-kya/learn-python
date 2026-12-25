@@ -4,6 +4,7 @@ import { icons } from "../icons.ts";
 import * as store from "../store.ts";
 import { solvedCount } from "./common.ts";
 import { courseSwitch } from "./course.ts";
+import { kbdHint } from "./shortcuts.ts";
 
 let cachedMesh: HTMLCanvasElement | null = null;
 
@@ -89,7 +90,7 @@ export function homePage(cleanups: (() => void)[], prefetch?: (href: string) => 
           onfocus: prefetch ? () => prefetch(contHref) : undefined,
         },
         h("span", { class: "continue-text" }, h("small", null, at ? `Continue in unit ${target.unit.number}` : "Start with unit 1"), h("strong", null, target.exercise.title)),
-        h("span", { class: "btn primary" }, at ? "Continue" : "Start", h("kbd", null, "↵")),
+        h("span", { class: "btn primary" }, at ? "Continue" : "Start", kbdHint("↵")),
       )
     : null;
 
