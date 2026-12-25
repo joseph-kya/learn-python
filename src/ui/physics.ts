@@ -15,9 +15,7 @@ import * as store from "../store.ts";
 import { courseSwitch } from "./course.ts";
 import { confirmDialog } from "./dialog.ts";
 import { meshCanvas } from "./home.ts";
-
-const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
-const MOD = isMac ? "⌘" : "Ctrl";
+import { ALT, MOD, bindProblemShortcuts, kbdHint } from "./shortcuts.ts";
 
 const STATUS_TEXT: Record<ps.RowStatus, string> = { todo: "Not tried", tried: "Tried", independent: "Independent", assisted: "Assisted", review: "Needs review" };
 const sheetIds = (s: Sheet) => s.twins.map((t) => t.id);
@@ -72,7 +70,7 @@ export function physicsHome(cleanups: (() => void)[]): HTMLElement {
           "a",
           { class: "continue", href: contHref },
           h("span", { class: "continue-text" }, h("small", null, last ? `Continue on sheet ${target.sheet}` : `Start with sheet ${target.sheet}`), h("strong", null, `${target.num}. ${target.title}`)),
-          h("span", { class: "btn primary" }, last ? "Continue" : "Start", h("kbd", null, "↵")),
+          h("span", { class: "btn primary" }, last ? "Continue" : "Start", kbdHint("↵")),
         ),
       ),
     ),
@@ -181,7 +179,7 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
   const { sheet, twin, index } = found;
   const prev = sheet.twins[index - 1];
   const next = sheet.twins[index + 1];
-  const page = h("div", { class: "ex-page tw-page" });
+  const page = h("div", { class: "ex-page tw-page split-workspace" });
   const pad = mathPad(page);
   cleanups.push(pad.destroy);
   let p: P = paramsFor(twin, ps.round(id).seed);
@@ -200,7 +198,7 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
 
   function paintCheck() {
     const solved = ps.round(id).solved;
-    checkBtn.replaceChildren(solved && next ? "Next twin" : "Check", h("kbd", null, `${MOD}↵`));
+    checkBtn.replaceChildren(solved && next ? "Next twin" : "Check", kbdHint(`${MOD}↵`));
     page.classList.toggle("is-solved", solved);
   }
 
@@ -474,7 +472,7 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
     const row = h("div", { class: "help-row" });
     hintBtn = null;
     if (shown < twin.hints.length) {
-      hintBtn = h("button", { class: "btn", type: "button", id: "hint", onclick: openHint }, shown === 0 ? "Show a hint" : `Show hint ${shown + 1}`, h("kbd", null, "H")) as HTMLButtonElement;
+      hintBtn = h("button", { class: "btn", type: "button", id: "hint", onclick: openHint }, shown === 0 ? "Show a hint" : `Show hint ${shown + 1}`, kbdHint("H")) as HTMLButtonElement;
       row.append(hintBtn);
     }
     if (!r.solutionSeen) {
@@ -541,7 +539,7 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
     }
     const navBtn = (to: Twin | undefined, dir: "prev" | "next") =>
       to
-        ? h("a", { class: "icon-btn", href: twinHref(to), "aria-label": `${dir === "prev" ? "Previous" : "Next"}: ${to.title}`, title: dir === "prev" ? "Previous (P)" : "Next (N)" }, svg(icons[dir]))
+        ? h("a", { class: "icon-btn", href: twinHref(to), "aria-label": `${dir === "prev" ? "Previous" : "Next"}: ${to.title}`, title: dir === "prev" ? `Previous (${ALT}+[ or P)` : `Next (${ALT}+] or N)` }, svg(icons[dir]))
         : h("span", { class: "icon-btn is-off", "aria-hidden": "true" }, svg(icons[dir]));
     taskPane.replaceChildren();
     append(taskPane, [
@@ -591,25 +589,40 @@ export function twinPage(id: string, cleanups: (() => void)[]): HTMLElement {
   phone.addEventListener("change", placeHelp);
   cleanups.push(() => phone.removeEventListener("change", placeHelp));
 
-  const onKey = (e: KeyboardEvent) => {
-    const target = e.target as HTMLElement;
-    if (document.querySelector("dialog[open]")) return;
-    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-      e.preventDefault();
-      doCheck();
-      return;
-    }
-    if (target.closest?.("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey) return;
-    const key = e.key.toLowerCase();
-    if (key === "n" && next) location.hash = twinHref(next);
-    else if (key === "p" && prev) location.hash = twinHref(prev);
-    else if (key === "h") openHint();
-    else if (key === "e") views.find((v) => v.inputs.length)?.inputs[0]?.focus();
-    else return;
-    e.preventDefault();
+  // Keep focused answer inputs visible above the math pad inside the independent right-pane scroller.
+  const onFocusIn = (e: FocusEvent) => {
+    const padEl = page.querySelector<HTMLElement>("#math-pad");
+    if (!padEl || padEl.hidden) return;
+    const target = e.target;
+    if (!(target instanceof HTMLElement)) return;
+    requestAnimationFrame(() => {
+      const padRect = padEl.getBoundingClientRect();
+      const elRect = target.getBoundingClientRect();
+      if (elRect.bottom > padRect.top - 16) {
+        target.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      }
+    });
   };
-  document.addEventListener("keydown", onKey);
-  cleanups.push(() => document.removeEventListener("keydown", onKey));
+  answersPane.addEventListener("focusin", onFocusIn);
+  cleanups.push(() => answersPane.removeEventListener("focusin", onFocusIn));
+
+  cleanups.push(
+    bindProblemShortcuts({
+      onCheck: doCheck,
+      onHint: openHint,
+      onPrev: prev ? () => { location.hash = twinHref(prev); } : undefined,
+      onNext: next ? () => { location.hash = twinHref(next); } : undefined,
+      onFocusEditor: () => views.find((v) => v.inputs.length)?.inputs[0]?.focus(),
+      onEscape: () => {
+        const padEl = page.querySelector<HTMLElement>("#math-pad");
+        if (padEl && !padEl.hidden) {
+          pad.close();
+          return true;
+        }
+        return false;
+      },
+    }),
+  );
 
   // phones: the toolbar is pinned to the bottom; lift it above the on-screen keyboard
   const vv = window.visualViewport;
