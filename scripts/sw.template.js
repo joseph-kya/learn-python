@@ -17,8 +17,17 @@ self.addEventListener("install", (event) => {
     caches
       .open(SHELL)
       .then((c) => c.addAll(PRECACHE.map((p) => new Request(new URL(p, SCOPE), { cache: "reload" }))))
-      .then(() => self.skipWaiting()),
+      .then(() => {
+        // Fresh first-time install: activate cleanly. Updates stay waiting until the user confirms reload.
+        if (!self.registration.active) return self.skipWaiting();
+      }),
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {

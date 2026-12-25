@@ -4,6 +4,7 @@ import { icons } from "../icons.ts";
 import * as store from "../store.ts";
 import { solvedCount } from "./common.ts";
 import { courseSwitch } from "./course.ts";
+import { kbdHint } from "./shortcuts.ts";
 
 let cachedMesh: HTMLCanvasElement | null = null;
 
@@ -19,15 +20,15 @@ export function meshCanvas(): HTMLCanvasElement {
   c.setAttribute("aria-hidden", "true");
   const ctx = c.getContext("2d");
   if (ctx) {
-    ctx.fillStyle = "#13286b";
+    ctx.fillStyle = "#0c1a4b";
     ctx.fillRect(0, 0, w, hgt);
-    // Painted bottom-to-top to match the layered CSS radial-gradient order.
+    // Painted bottom-to-top for deep, luminous Apple-grade atmospheric depth.
     const blobs: [number, number, number, number, string, string, number][] = [
-      [0.62, 0.6, 0.3, 0.45, "#3f7bff", "rgba(63, 123, 255, 0)", 0.7],
-      [0.98, 1.0, 0.36, 0.6, "#ef7b52", "rgba(239, 123, 82, 0)", 0.72],
-      [0.78, 0.12, 0.42, 0.7, "#0f8f86", "rgba(15, 143, 134, 0)", 0.7],
-      [0.38, 1.05, 0.48, 0.7, "#2156e0", "rgba(33, 86, 224, 0)", 0.7],
-      [0.08, 0.18, 0.58, 0.85, "#0b1940", "rgba(11, 25, 64, 0)", 0.72],
+      [0.6, 0.56, 0.34, 0.52, "#4688ff", "rgba(70, 136, 255, 0)", 0.72],
+      [0.98, 1.0, 0.38, 0.64, "#f27c54", "rgba(242, 124, 84, 0)", 0.74],
+      [0.79, 0.1, 0.44, 0.72, "#0f9c92", "rgba(15, 156, 146, 0)", 0.72],
+      [0.36, 1.04, 0.52, 0.74, "#2059eb", "rgba(32, 89, 235, 0)", 0.72],
+      [0.06, 0.16, 0.6, 0.88, "#081234", "rgba(8, 18, 52, 0)", 0.74],
     ];
     for (const [cx, cy, rx, ry, c0, c1, stop] of blobs) {
       ctx.save();
@@ -62,6 +63,20 @@ export function meshCanvas(): HTMLCanvasElement {
   return c;
 }
 
+/** Compact circular progress ring rendered inside tabular count pills. */
+export function progressRing(done: number, total: number): Element {
+  const r = 5.5;
+  const circ = 2 * Math.PI * r;
+  const frac = total > 0 ? Math.max(0, Math.min(1, done / total)) : 0;
+  const fill =
+    frac > 0
+      ? `<circle class="ring-fill" cx="7" cy="7" r="${r}" stroke-dasharray="${(circ * frac).toFixed(2)} ${circ.toFixed(2)}"/>`
+      : "";
+  return svg(
+    `<svg class="unit-ring" viewBox="0 0 14 14" aria-hidden="true"><circle class="ring-track" cx="7" cy="7" r="${r}"/>${fill}</svg>`,
+  );
+}
+
 export function homePage(cleanups: (() => void)[], prefetch?: (href: string) => void): HTMLElement {
   const total = unitMetas.reduce((n, u) => n + u.exercises.length, 0);
   const solved = unitMetas.reduce((n, u) => n + solvedCount(u), 0);
@@ -89,7 +104,7 @@ export function homePage(cleanups: (() => void)[], prefetch?: (href: string) => 
           onfocus: prefetch ? () => prefetch(contHref) : undefined,
         },
         h("span", { class: "continue-text" }, h("small", null, at ? `Continue in unit ${target.unit.number}` : "Start with unit 1"), h("strong", null, target.exercise.title)),
-        h("span", { class: "btn primary" }, at ? "Continue" : "Start", h("kbd", null, "↵")),
+        h("span", { class: "btn primary" }, at ? "Continue" : "Start", kbdHint("↵")),
       )
     : null;
 
@@ -141,7 +156,7 @@ export function homePage(cleanups: (() => void)[], prefetch?: (href: string) => 
               },
               h("span", { class: "unit-num", "aria-hidden": "true" }, u.number),
               h("span", { class: "unit-main" }, h("span", { class: "unit-title" }, h("span", { class: "visually-hidden" }, `Unit ${u.number}: `), u.title)),
-              h("span", { class: "unit-count" }, `${done} / ${u.exercises.length}`),
+              h("span", { class: `unit-count${done > 0 ? " has-progress" : ""}` }, progressRing(done, u.exercises.length), `${done} / ${u.exercises.length}`),
               h("span", { class: "chev" }, svg(icons.chevron)),
             ),
           );

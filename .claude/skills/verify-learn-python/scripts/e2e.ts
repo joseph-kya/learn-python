@@ -790,6 +790,228 @@ const journeys: Journey[] = [
       }
     },
   },
+  {
+    id: "pwa-update",
+    title: "Apple PWA meta/manifest/icon + simulated update prompt (role=status, >= 44px targets, dismiss & reload)",
+    async run({ browser, dir, note }) {
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 3,
+        isMobile: true,
+        hasTouch: true,
+        userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      });
+      const page = await context.newPage();
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      try {
+        await page.goto(BASE);
+        await page.waitForSelector(".course-switch");
+
+        // 1. Apple PWA meta tags, manifest, and apple-touch-icon
+        const meta = await page.evaluate(() => ({
+          manifestHref: document.querySelector<HTMLLinkElement>('link[rel="manifest"]')?.href ?? "",
+          appleIconHref: document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')?.href ?? "",
+          capable: document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-capable"]')?.content ?? "",
+          statusBar: document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-status-bar-style"]')?.content ?? "",
+        }));
+        expect(Boolean(meta.manifestHref), "manifest link present");
+        expect(Boolean(meta.appleIconHref), "apple-touch-icon link present");
+        expect(meta.capable === "yes", `apple-mobile-web-app-capable="yes" (got ${meta.capable})`);
+        expect(meta.statusBar === "black-translucent", `apple-mobile-web-app-status-bar-style="black-translucent" (got ${meta.statusBar})`);
+
+        const manifestRes = await page.request.get(meta.manifestHref);
+        expect(manifestRes.ok(), `manifest served (${manifestRes.status()})`);
+        const manifest = await manifestRes.json();
+        expect(manifest.display === "standalone", `manifest display=standalone (got ${manifest.display})`);
+        const iconRes = await page.request.get(meta.appleIconHref);
+        expect(iconRes.ok(), `apple-touch-icon served (${iconRes.status()})`);
+        note(`PWA metadata ok (manifest display=${manifest.display}, status-bar=${meta.statusBar})`);
+
+        // 2. Simulated waiting SW update on Physics twin page (checks zero overlap with bottom bar + 44px touch targets)
+        await page.goto(BASE + "#/p/sheet1/t05");
+        await page.waitForSelector(".tw-part");
+        const hasTrigger = await page.evaluate(() => typeof window.__triggerAppUpdate === "function");
+        expect(hasTrigger, "window.__triggerAppUpdate is exposed");
+        await page.evaluate(() => window.__triggerAppUpdate?.());
+
+        const prompt = page.locator(".update-prompt");
+        await prompt.waitFor({ state: "visible" });
+        await prompt.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+        expect((await prompt.getAttribute("role")) === "status", 'update pill has role="status"');
+        expect((await prompt.textContent())?.includes("New version ready"), 'update pill says "New version ready"');
+        const reloadBtn = prompt.locator(".update-prompt-reload");
+        const dismissBtn = prompt.locator(".update-prompt-dismiss");
+        expect((await reloadBtn.textContent())?.trim() === "Reload", 'Reload button labeled "Reload"');
+        const reloadBox = (await reloadBtn.boundingBox())!;
+        const dismissBox = (await dismissBtn.boundingBox())!;
+        expect(reloadBox.width >= 44 && reloadBox.height >= 44, `Reload target >= 44px (${Math.round(reloadBox.width)}x${Math.round(reloadBox.height)})`);
+        expect(dismissBox.width >= 44 && dismissBox.height >= 44, `Dismiss target >= 44px (${Math.round(dismissBox.width)}x${Math.round(dismissBox.height)})`);
+
+        const promptBox = (await prompt.boundingBox())!;
+        const topbarBox = (await page.locator(".topbar").boundingBox())!;
+        const barBox = (await page.locator(".tw-answers .toolbar").boundingBox())!;
+        expect(promptBox.y >= topbarBox.y + topbarBox.height - 1, `update toast sits below glass topbar (toast top ${Math.round(promptBox.y)} >= topbar bottom ${Math.round(topbarBox.y + topbarBox.height)})`);
+        expect(promptBox.y + promptBox.height <= barBox.y + 1, `update pill clears bottom bar (pill bottom ${Math.round(promptBox.y + promptBox.height)} <= bar top ${Math.round(barBox.y)})`);
+        const overlaps = await page.evaluate(() => {
+          const pr = document.querySelector(".update-prompt")!.getBoundingClientRect();
+          const hits: string[] = [];
+          for (const sel of [".task-nav", "#ex-title", ".tw-prompt", ".tw-part"]) {
+            for (const el of document.querySelectorAll(sel)) {
+              const r = el.getBoundingClientRect();
+              const xOverlap = pr.left < r.right && pr.right > r.left;
+              const yOverlap = pr.top < r.bottom && pr.bottom > r.top;
+              if (xOverlap && yOverlap) hits.push(`${sel} (toast ${Math.round(pr.top)}..${Math.round(pr.bottom)} vs ${Math.round(r.top)}..${Math.round(r.bottom)})`);
+            }
+          }
+          return hits;
+        });
+        expect(overlaps.length === 0, `update toast never overlaps nav or question text (${overlaps.join("; ")})`);
+        await expectNoOverflow(page, "iphone physics twin with update pill", note);
+        await page.screenshot({ path: join(dir, "pwa-update--pill.png") });
+
+        // Dismiss removes the pill cleanly
+        await dismissBtn.tap();
+        await prompt.waitFor({ state: "detached" });
+        note("update pill dismissed cleanly");
+
+        // Trigger again and verify Reload reloads the page cleanly
+        await page.evaluate(() => window.__triggerAppUpdate?.());
+        await prompt.waitFor({ state: "visible" });
+        await Promise.all([page.waitForEvent("load"), reloadBtn.tap()]);
+        await page.waitForSelector(".tw-part");
+        expect((await page.locator(".update-prompt").count()) === 0, "update pill gone after reload");
+        note("update pill Reload triggered clean reload");
+
+        expect(errors.length === 0, `no page errors (${errors.join(" | ")})`);
+      } finally {
+        await context.close();
+      }
+    },
+  },
+  {
+    id: "multi-device",
+    title: "Multi-device viewports (iPhone 390x844, iPad portrait 820x1180, iPad landscape 1180x820 split-pane, macOS 1440x900) have zero horizontal overflow and zero page errors",
+    async run({ browser, note }) {
+      const devices = [
+        {
+          name: "iPhone 390x844",
+          viewport: { width: 390, height: 844 },
+          isMobile: true,
+          hasTouch: true,
+          expectSplit: false,
+          checkHeroWrap: true,
+        },
+        {
+          name: "iPad portrait 820x1180",
+          viewport: { width: 820, height: 1180 },
+          isMobile: false,
+          hasTouch: true,
+          expectSplit: false,
+          checkHeroWrap: false,
+        },
+        {
+          name: "iPad landscape 1180x820",
+          viewport: { width: 1180, height: 820 },
+          isMobile: false,
+          hasTouch: true,
+          expectSplit: true,
+          checkHeroWrap: false,
+        },
+        {
+          name: "macOS desktop 1440x900",
+          viewport: { width: 1440, height: 900 },
+          isMobile: false,
+          hasTouch: false,
+          expectSplit: true,
+          checkHeroWrap: false,
+        },
+      ] as const;
+
+      const routes: [string, string, string][] = [
+        ["#/", "home", "a.unit-row"],
+        ["#/p", "physics home", "a.unit-row"],
+        ["#/e/u2-ex04", "python exercise", ".editor-pane .cm-content"],
+        ["#/p/sheet1/t05", "physics twin", ".tw-part"],
+        ["#/settings", "settings", ".settings h1"],
+      ];
+
+      for (const dev of devices) {
+        const context = await browser.newContext({
+          viewport: dev.viewport,
+          isMobile: dev.isMobile,
+          hasTouch: dev.hasTouch,
+        });
+        const page = await context.newPage();
+        const errors: string[] = [];
+        page.on("pageerror", (e) => errors.push(e.message));
+        try {
+          for (const [hash, label, waitSel] of routes) {
+            await page.goto(BASE + hash);
+            await page.waitForSelector(waitSel);
+            const dims = await page.evaluate(() => ({
+              scrollWidth: document.documentElement.scrollWidth,
+              innerWidth: window.innerWidth,
+            }));
+            expect(dims.scrollWidth <= dims.innerWidth, `${dev.name} ${label}: scrollWidth ${dims.scrollWidth} <= innerWidth ${dims.innerWidth}`);
+            await expectNoOverflow(page, `${dev.name} ${label}`, note);
+
+            if (dev.checkHeroWrap && (hash === "#/" || hash === "#/p")) {
+              const hero = await page.locator(".continue-text strong").evaluate((el) => {
+                const cs = getComputedStyle(el);
+                return { whiteSpace: cs.whiteSpace, textOverflow: cs.textOverflow, scrollW: el.scrollWidth, clientW: el.clientWidth };
+              });
+              expect(hero.whiteSpace !== "nowrap" && hero.textOverflow !== "ellipsis" && hero.scrollW <= hero.clientW + 1, `${dev.name} ${label}: hero card wraps cleanly without truncation (${JSON.stringify(hero)})`);
+            }
+
+            if (dev.expectSplit && hash === "#/e/u2-ex04") {
+              const split = await page.evaluate(() => {
+                const task = document.querySelector<HTMLElement>(".ex-page .task-pane");
+                const work = document.querySelector<HTMLElement>(".ex-page .work-pane");
+                const res = document.querySelector<HTMLElement>(".ex-page .work-pane .results-pane");
+                const head = document.querySelector<HTMLElement>(".ex-page .work-pane .results-pane .console-head");
+                if (!task || !work || !res) return null;
+                const tr = task.getBoundingClientRect();
+                const wr = work.getBoundingClientRect();
+                const rr = res.getBoundingClientRect();
+                return {
+                  sideBySide: wr.left >= tr.right - 2 && Math.abs(wr.top - tr.top) < 20,
+                  taskOverflowY: getComputedStyle(task).overflowY,
+                  workOverflowY: getComputedStyle(work).overflowY,
+                  unifiedConsole: rr.left >= wr.left - 1 && rr.right <= wr.right + 1 && Boolean(head?.textContent?.includes("Output & Tests")),
+                };
+              });
+              expect(split && split.sideBySide, `${dev.name}: Python exercise renders two-pane split workspace (${JSON.stringify(split)})`);
+              expect(["auto", "scroll"].includes(split!.taskOverflowY) && ["auto", "scroll"].includes(split!.workOverflowY), `${dev.name}: Python split panes scroll independently (${JSON.stringify(split)})`);
+              expect(split!.unifiedConsole, `${dev.name}: Python results console is unified inside right IDE card (${JSON.stringify(split)})`);
+            }
+
+            if (dev.expectSplit && hash === "#/p/sheet1/t05") {
+              const split = await page.evaluate(() => {
+                const task = document.querySelector<HTMLElement>(".tw-page .task-pane");
+                const ans = document.querySelector<HTMLElement>(".tw-page .tw-answers");
+                const parts = document.querySelector<HTMLElement>(".tw-page .tw-parts");
+                if (!task || !ans || !parts) return null;
+                const tr = task.getBoundingClientRect();
+                const ar = ans.getBoundingClientRect();
+                return {
+                  sideBySide: ar.left >= tr.right - 2 && Math.abs(ar.top - tr.top) < 20,
+                  taskOverflowY: getComputedStyle(task).overflowY,
+                  partsOverflowY: getComputedStyle(parts).overflowY,
+                };
+              });
+              expect(split && split.sideBySide, `${dev.name}: Physics twin renders two-pane split workspace (${JSON.stringify(split)})`);
+              expect(["auto", "scroll"].includes(split!.taskOverflowY) && ["auto", "scroll"].includes(split!.partsOverflowY), `${dev.name}: Physics split panes scroll independently (${JSON.stringify(split)})`);
+            }
+          }
+          expect(errors.length === 0, `${dev.name}: zero uncaught page errors (${errors.join(" | ")})`);
+          note(`${dev.name}: all 5 routes verified (zero overflow, zero page errors${dev.expectSplit ? ", two-pane split ok" : ""})`);
+        } finally {
+          await context.close();
+        }
+      }
+    },
+  },
 ];
 
 // ---------------------------------------------------------------- main

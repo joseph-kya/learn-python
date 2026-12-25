@@ -11,9 +11,7 @@ import { difficulty } from "./common.ts";
 import { confirmDialog } from "./dialog.ts";
 import { quizForm, quizSolution, type AnswerInput } from "./quiz.ts";
 import { renderCheck, renderRun } from "./results.ts";
-
-const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
-const MOD = isMac ? "⌘" : "Ctrl";
+import { ALT, MOD, bindProblemShortcuts, kbdHint } from "./shortcuts.ts";
 
 /** First stdin of an io test, to prefill the input box for Run. */
 function sampleStdin(ex: Exercise): string | undefined {
@@ -80,8 +78,8 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
     const nextMode = Boolean(isSolvedNow(docVal) && next);
     if (nextMode !== lastNextMode) {
       lastNextMode = nextMode;
-      if (nextMode) checkBtn.replaceChildren("Next exercise", h("kbd", null, `${MOD}↵`));
-      else checkBtn.replaceChildren("Check", h("kbd", null, `${MOD}↵`));
+      if (nextMode) checkBtn.replaceChildren("Next exercise", kbdHint(`${MOD}↵`));
+      else checkBtn.replaceChildren("Check", kbdHint(`${MOD}↵`));
     }
   }
 
@@ -119,7 +117,7 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
     paintMeta();
     const failed = res.results.filter((r) => !r.ok).length;
     live.textContent = res.passed ? "All tests passed." : res.timedOut ? "Stopped: time limit." : `${failed} test${failed === 1 ? "" : "s"} failed. ${res.results.find((r) => !r.ok)?.detail ?? ""}`;
-    if (window.matchMedia("(max-width: 979px)").matches) results.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    results.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
   async function realOutputBox(): Promise<HTMLElement> {
@@ -145,13 +143,6 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
     });
     frame.className = "quiz-frame";
     frame.append(answer.el);
-    answer.el.addEventListener("keydown", (e) => {
-      if ((e as KeyboardEvent).key === "Enter" && ((e as KeyboardEvent).metaKey || (e as KeyboardEvent).ctrlKey)) {
-        e.preventDefault();
-        e.stopPropagation();
-        doCheck();
-      }
-    });
   } else {
   const { view, release } = acquireEditor({
     doc,
@@ -242,7 +233,7 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
       const label = shown === 0 ? "Show a hint" : `Show hint ${shown + 1}`;
       if (!hintBtn) {
         hintBtnText = document.createTextNode(label);
-        hintBtn = h("button", { class: "btn", type: "button", id: "hint", onclick: openNextHint }, hintBtnText, h("kbd", null, "H")) as HTMLButtonElement;
+        hintBtn = h("button", { class: "btn", type: "button", id: "hint", onclick: openNextHint }, hintBtnText, kbdHint("H")) as HTMLButtonElement;
         helpRow.prepend(hintBtn);
       } else if (hintBtnText && hintBtnText.data !== label) {
         hintBtnText.data = label;
@@ -336,29 +327,18 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
     }),
   );
 
-  // ---------- keys. In the editor: ⌘↵ check, ⌘⇧↵ run, Esc leaves. Outside: N/P/H/R/E.
-  const onKey = (e: KeyboardEvent) => {
-    const target = e.target as HTMLElement;
-    const typing = target.closest?.(".cm-editor, textarea, input, select");
-    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-      if (typing && target.closest(".cm-editor")) return; // the editor's own keymap handles it
-      e.preventDefault();
-      if (e.shiftKey) doRun();
-      else doCheck();
-      return;
-    }
-    if (typing || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
-    const key = e.key.toLowerCase();
-    if (key === "n" && next) location.hash = `#/e/${next.id}`;
-    else if (key === "p" && prev) location.hash = `#/e/${prev.id}`;
-    else if (key === "h") openNextHint();
-    else if (key === "r" && !noRun) doRun();
-    else if (key === "e") answer.focus();
-    else return;
-    e.preventDefault();
-  };
-  document.addEventListener("keydown", onKey);
-  cleanups.push(() => document.removeEventListener("keydown", onKey));
+  // ---------- hardware keyboard shortcuts (iPadOS + macOS + desktop)
+  cleanups.push(
+    bindProblemShortcuts({
+      onCheck: doCheck,
+      onRun: noRun ? undefined : doRun,
+      onHint: openNextHint,
+      onPrev: prev ? () => { location.hash = `#/e/${prev.id}`; } : undefined,
+      onNext: next ? () => { location.hash = `#/e/${next.id}`; } : undefined,
+      onFocusEditor: () => answer.focus(),
+      editorHandlesModEnter: !isQuiz,
+    }),
+  );
 
   // ---------- shown code (predict-output)
   let shownBox: HTMLElement | null = null;
@@ -370,7 +350,7 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
 
   const navBtn = (to: ExerciseMeta | undefined, dir: "prev" | "next") =>
     to
-      ? h("a", { class: "icon-btn", href: `#/e/${to.id}`, "aria-label": dir === "prev" ? `Previous: ${to.title}` : `Next: ${to.title}`, title: dir === "prev" ? "Previous (P)" : "Next (N)" }, svg(icons[dir]))
+      ? h("a", { class: "icon-btn", href: `#/e/${to.id}`, "aria-label": dir === "prev" ? `Previous: ${to.title}` : `Next: ${to.title}`, title: dir === "prev" ? `Previous (${ALT}+[ or P)` : `Next (${ALT}+] or N)` }, svg(icons[dir]))
       : h("span", { class: "icon-btn is-off", "aria-hidden": "true" }, svg(icons[dir]));
 
   const keyRow = (keys: string, what: string) => h("div", { class: "key-row" }, h("dt", null, keys.split(" ").map((k) => h("kbd", null, k))), h("dd", null, what));
@@ -384,8 +364,8 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
       { class: "key-list", "aria-label": "Keyboard shortcuts" },
       keyRow(`${MOD}↵`, "Check, or next exercise once solved"),
       noRun ? null : keyRow(`${MOD}⇧↵`, "Run with the input below"),
-      isQuiz ? null : keyRow("Esc", "Leave the editor"),
-      keyRow("N P", "Next or previous exercise"),
+      isQuiz ? null : keyRow("Esc", "Leave the editor or close dialog"),
+      keyRow(`${ALT}[ ${ALT}]`, "Previous or next exercise"),
       keyRow("H", "Next hint"),
       keyRow("E", isQuiz ? "Back to the answers" : "Back to the editor"),
     ),
@@ -402,9 +382,30 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
   cleanups.push(() => document.removeEventListener("keydown", clearEmptyOnKey));
 
   const helpPane = h("section", { class: "pane help-pane", "aria-label": "Hints and solution" });
+  const editorPane = h(
+    "section",
+    { class: "pane editor-pane", "aria-label": isQuiz ? "Your answers" : "Editor" },
+    h(
+      "div",
+      { class: "toolbar" },
+      isPredict ? h("span", { class: "toolbar-title", id: "answer-label" }, "Your answer: the exact output") : isQuiz ? h("span", { class: "toolbar-title" }, "Your answers") : h("span", { class: "toolbar-title is-file" }, "main.py"),
+      h("span", { class: "spacer" }),
+      resetBtn,
+      noRun ? null : runBtn,
+      checkBtn,
+    ),
+    frame,
+    stdinField ? h("div", { class: "stdin-wrap" }, stdinField, setupNote) : null,
+  );
+  const resultsHead = h(
+    "div",
+    { class: "console-head" },
+    h("span", { class: "label" }, isQuiz ? "Results" : isPredict ? "Check & Output" : "Output & Tests"),
+  );
+  const resultsPane = h("section", { class: "pane results-pane", "aria-label": "Results" }, resultsHead, live, results, output);
   page = h(
     "div",
-    { class: `ex-page${isQuiz ? " is-quiz" : ""}${store.get(ex.id).solved ? " is-solved" : ""}` },
+    { class: `ex-page split-workspace${isQuiz ? " is-quiz" : ""}${store.get(ex.id).solved ? " is-solved" : ""}` },
     h(
       "section",
       { class: "pane task-pane", "aria-labelledby": "ex-title" },
@@ -420,22 +421,7 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
       shownBox,
       help,
     ),
-    h(
-      "section",
-      { class: "pane editor-pane", "aria-label": isQuiz ? "Your answers" : "Editor" },
-      h(
-        "div",
-        { class: "toolbar" },
-        isPredict ? h("span", { class: "toolbar-title", id: "answer-label" }, "Your answer: the exact output") : isQuiz ? h("span", { class: "toolbar-title" }, "Your answers") : h("span", { class: "toolbar-title is-file" }, "main.py"),
-        h("span", { class: "spacer" }),
-        resetBtn,
-        noRun ? null : runBtn,
-        checkBtn,
-      ),
-      frame,
-      stdinField ? h("div", { class: "stdin-wrap" }, stdinField, setupNote) : null,
-    ),
-    h("section", { class: "pane results-pane", "aria-label": "Results" }, live, results, output),
+    h("div", { class: "work-pane" }, editorPane, resultsPane),
     helpPane,
   );
 

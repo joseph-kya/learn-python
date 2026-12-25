@@ -1,6 +1,7 @@
 import { h } from "../dom.ts";
 import { FUNCS, prettyName } from "../physics/expr.ts";
 import type { Part } from "../physics/types.ts";
+import "./motion.ts";
 
 const layouts = {
   "123": ["7", "8", "9", "(", ")", "⌫", "4", "5", "6", "×", "÷", "x²", "1", "2", "3", "+", "−", "xʸ", ".", "0", "×10ⁿ", "π", "√", "␣"],
@@ -40,7 +41,7 @@ export function mathPad(page: HTMLElement) {
   const tabs = h("div", { class: "pad-tabs" });
   const symbols = h("div", { class: "pad-symbols" });
   const grid = h("div", { class: "pad-grid" });
-  const panel = h("section", { id: "math-pad", hidden: true, "aria-label": "Math keyboard" });
+  const panel = h("section", { id: "math-pad", "data-glass": "sheet", hidden: true, "aria-label": "Math keyboard" });
   const fields = new Map<HTMLInputElement, Part>();
   let active: HTMLInputElement | undefined;
   let measure: CanvasRenderingContext2D | null = null;
@@ -84,10 +85,12 @@ export function mathPad(page: HTMLElement) {
   }
   function position() {
     if (panel.hidden || !active) return;
-    const height = panel.offsetHeight;
-    page.style.setProperty("--pad-height", height + "px");
+    const padRect = panel.getBoundingClientRect();
+    // Account for floating bottom gap on desktop Liquid Glass sheet as well as pad height.
+    const occupied = Math.max(panel.offsetHeight, Math.ceil(window.innerHeight - padRect.top));
+    page.style.setProperty("--pad-height", occupied + "px");
     const box = active.getBoundingClientRect();
-    const bottom = window.innerHeight - height - 68;
+    const bottom = padRect.top - 68;
     const top = matchMedia("(min-width: 900px)").matches ? 140 : 70;
     if (box.bottom > bottom || box.top < top) window.scrollBy(0, box.top - Math.max(top, (bottom - box.height + top) / 2));
   }

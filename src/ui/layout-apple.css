@@ -1,0 +1,594 @@
+/* Dedicated iPadOS (portrait & landscape), macOS window, and standalone Apple app layouts. */
+
+/* ---------------- subtle keycap hints (pointer / hardware keyboard only) ---------------- */
+
+.kbd-hint {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .kbd-hint {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1;
+    padding: 3px 5px;
+    border-radius: 5px;
+    background: var(--raised);
+    box-shadow: inset 0 0 0 1px var(--hairline);
+    color: var(--muted);
+    letter-spacing: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .btn .kbd-hint {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px currentColor;
+    color: inherit;
+    opacity: 0.62;
+  }
+  .btn.primary .kbd-hint {
+    opacity: 0.78;
+  }
+}
+
+/* ---------------- app-like chrome & safe areas ---------------- */
+
+/* Prevent accidental selection on chrome while keeping content, solutions, and editors selectable. */
+.topbar,
+.wordmark,
+.py-status,
+.btn,
+.icon-btn,
+.crumb,
+.pager,
+.pos,
+.toolbar,
+.toolbar-title,
+.segmented,
+.segmented button,
+.course-switch,
+.unit-row,
+.ex-row,
+.continue,
+.aside-head,
+.ex-meta,
+.solved-badge,
+.key-list,
+kbd,
+#math-pad,
+#math-pad button,
+.fig-controls,
+.fig-expand,
+.settings-popover,
+.popover-link {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.prose,
+.prompt,
+.tw-prompt,
+.summary,
+.example-note,
+.hint,
+.solution,
+.tw-steps,
+.tw-explanation,
+.tw-result,
+.tw-summary,
+.cm-editor,
+.cm-content,
+.cm-static,
+pre,
+code,
+.output,
+.ledger,
+.fail-body,
+.io-box,
+.trace,
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+
+main {
+  min-height: calc(100dvh - var(--bar-h) - env(safe-area-inset-top));
+}
+
+body[data-page="e"] .topbar-inner,
+body[data-page="p-twin"] .topbar-inner {
+  padding-left: max(var(--s4), env(safe-area-inset-left));
+  padding-right: max(var(--s4), env(safe-area-inset-right));
+}
+
+.home-band {
+  padding-top: calc(var(--bar-h) + env(safe-area-inset-top) + var(--s9));
+  padding-left: max(var(--gutter), env(safe-area-inset-left));
+  padding-right: max(var(--gutter), env(safe-area-inset-right));
+}
+
+.home-units,
+.unit-page,
+.settings {
+  padding-left: max(var(--gutter), env(safe-area-inset-left));
+  padding-right: max(var(--gutter), env(safe-area-inset-right));
+  padding-bottom: max(var(--s9), calc(var(--s7) + env(safe-area-inset-bottom)));
+}
+
+/* Standalone PWA (iOS Home Screen, iPadOS Home Screen, macOS Safari Add to Dock) */
+@media (display-mode: standalone) {
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+  .topbar {
+    padding-top: env(safe-area-inset-top);
+  }
+  dialog {
+    margin-top: max(auto, env(safe-area-inset-top));
+    margin-bottom: max(auto, env(safe-area-inset-bottom));
+  }
+}
+
+/* ---------------- hero Start/Continue card: never truncate mid-word on narrow phones ---------------- */
+
+.continue {
+  align-items: center;
+}
+.continue-text strong {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+.continue .btn {
+  flex: none;
+}
+
+@media (max-width: 699px) {
+  .home-band {
+    padding-top: calc(var(--bar-h) + env(safe-area-inset-top) + var(--s7));
+  }
+}
+
+@media (max-width: 480px) {
+  .continue {
+    padding: var(--s4) var(--s4) var(--s4) var(--s5);
+    gap: var(--s3);
+  }
+  .continue-text strong {
+    font-size: 16px;
+    line-height: 1.32;
+  }
+}
+
+@media (max-width: 359px) {
+  .continue {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .continue .btn {
+    align-self: flex-start;
+  }
+}
+
+/* ---------------- shared right-pane container (Python exercise) ---------------- */
+
+.work-pane {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Unified Apple-grade IDE card on tablet & desktop (>=700px): editor + Input + Output & Tests in one cohesive surface. */
+@media (min-width: 700px) {
+  body[data-page="e"] .ex-page.split-workspace .work-pane {
+    background: var(--surface);
+    border-radius: var(--r-card);
+    box-shadow: var(--card-shadow);
+    gap: 0;
+    overflow: hidden;
+  }
+  body[data-page="e"] .ex-page.split-workspace .work-pane .editor-pane {
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  body[data-page="e"] .ex-page.split-workspace .work-pane .results-pane {
+    background: var(--console-bg);
+    border-radius: 0;
+    box-shadow: none;
+    border-top: 1px solid var(--hairline);
+    padding: var(--s3) var(--s5) var(--s5);
+    gap: var(--s2);
+  }
+}
+
+/* ---------------- iPadOS Portrait (768px–1023px) & mid-width portrait tablets ---------------- */
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  :root {
+    --gutter: var(--s7);
+  }
+  .home-band {
+    padding-top: calc(var(--bar-h) + env(safe-area-inset-top) + var(--s8));
+    padding-bottom: var(--s8);
+  }
+  .home-band h1 {
+    font-size: 48px;
+  }
+  .home-band .lede {
+    max-width: 44ch;
+  }
+  .home-units {
+    padding-top: var(--s7);
+  }
+  .units {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s4);
+  }
+  .unit-row {
+    min-height: 84px;
+    padding: var(--s4) var(--s4) var(--s4) var(--s4);
+    gap: var(--s3);
+    grid-template-columns: 44px minmax(0, 1fr) auto 18px;
+  }
+  .unit-num {
+    width: 44px;
+    height: 44px;
+    font-size: 17px;
+  }
+  .unit-page {
+    padding-top: var(--s7);
+  }
+  .unit-grid {
+    gap: var(--s7);
+  }
+  .unit-page .summary {
+    max-width: 66ch;
+  }
+  /* Clean 2-column exercise card grid when the aside stacks below reading on iPad Portrait. */
+  .unit-page:not(.sheet-page) .ex-aside .ex-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s2);
+  }
+  .sheet-list {
+    max-width: 780px;
+    margin-inline: auto;
+  }
+}
+
+/* Touch targets >= 44px everywhere on iPad Portrait */
+@media (min-width: 700px) and (max-width: 1023px) {
+  .btn,
+  .btn.small,
+  .crumb,
+  .ex-row,
+  .option,
+  .segmented button,
+  .tw-mark button,
+  .fig-expand,
+  .fig-controls .btn,
+  .ledger details > summary,
+  .ledger .row,
+  .popover-link,
+  .text-btn {
+    min-height: 44px;
+  }
+  .icon-btn,
+  .pager .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Spacious single-column workspace on iPad Portrait (700px–899px always, plus 900px–1023px in portrait or touch-first) */
+@media (min-width: 700px) and (max-width: 899px),
+  (min-width: 900px) and (max-width: 1023px) and (pointer: coarse),
+  (min-width: 900px) and (max-width: 1023px) and (orientation: portrait) {
+  body[data-page="e"] .ex-page.split-workspace,
+  body[data-page="p-twin"] .tw-page.split-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: none;
+    height: auto;
+    max-width: 780px;
+    margin-inline: auto;
+    gap: var(--s4);
+    padding: var(--s4) max(var(--s6), env(safe-area-inset-right)) calc(var(--s8) + env(safe-area-inset-bottom))
+      max(var(--s6), env(safe-area-inset-left));
+  }
+  body[data-page="e"] .ex-page.split-workspace .task-pane,
+  body[data-page="p-twin"] .tw-page.split-workspace .task-pane {
+    grid-area: auto;
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding: var(--s6) var(--s7) var(--s7);
+  }
+  body[data-page="e"] .ex-page.split-workspace .editor-pane {
+    grid-area: auto;
+    height: auto;
+    min-height: 320px;
+  }
+  body[data-page="e"] .ex-page.split-workspace .results-pane {
+    grid-area: auto;
+    padding: var(--s4) var(--s5) var(--s5);
+  }
+  body[data-page="p-twin"] .tw-page.split-workspace .tw-answers .toolbar {
+    position: sticky;
+    top: calc(var(--bar-h) + env(safe-area-inset-top));
+    z-index: 2;
+    background: var(--surface);
+    border-radius: var(--r-card) var(--r-card) 0 0;
+    padding: var(--s3) var(--s5);
+  }
+  body[data-page="p-twin"] .tw-page.split-workspace .tw-parts {
+    padding: var(--s3) var(--s7) var(--s7);
+  }
+  /* Well-proportioned centered math keyboard on iPad Portrait */
+  body[data-page="p-twin"] #math-pad {
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    max-width: 600px;
+    padding: var(--s3) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom));
+    border-radius: 24px 24px 0 0;
+  }
+  body[data-page="p-twin"] #math-pad .pad-grid,
+  body[data-page="p-twin"] #math-pad .pad-symbols {
+    gap: var(--s2);
+  }
+  body[data-page="p-twin"] #math-pad button {
+    height: 48px;
+    border-radius: 12px;
+    font-size: 16px;
+  }
+}
+
+/* ---------------- iPadOS Landscape (1024px–1194px) & macOS windows (900px–1440px+) ---------------- */
+
+@media (min-width: 1024px) {
+  .units {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s4);
+  }
+  .unit-grid {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: var(--s7);
+    align-items: start;
+  }
+  .ex-aside {
+    top: calc(var(--bar-h) + env(safe-area-inset-top) + var(--s4));
+    max-height: calc(100dvh - var(--bar-h) - env(safe-area-inset-top) - var(--s7));
+    overscroll-behavior: contain;
+  }
+  .sheet-list {
+    max-width: 840px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .unit-grid {
+    grid-template-columns: minmax(0, 1fr) 400px;
+    gap: var(--s8);
+  }
+}
+
+/* Clean two-pane split workspace for BOTH Python exercises & Physics twins */
+@media (min-width: 1024px),
+  (min-width: 900px) and (hover: hover) and (pointer: fine) and (orientation: landscape) {
+  html:has(> body[data-page="e"]),
+  html:has(> body[data-page="p-twin"]) {
+    overscroll-behavior: none;
+  }
+
+  /* Python exercise: problem prompt + hints left; unified IDE card (editor + Input + Output & Tests) right */
+  body[data-page="e"] .ex-page.split-workspace {
+    display: grid;
+    grid-template-columns: minmax(340px, 0.9fr) minmax(0, 1.15fr);
+    grid-template-areas: "task work";
+    gap: var(--s4);
+    height: calc(100dvh - var(--bar-h) - env(safe-area-inset-top));
+    align-items: stretch;
+    overflow: hidden;
+    padding: var(--s3) max(var(--s4), env(safe-area-inset-right)) max(var(--s4), env(safe-area-inset-bottom))
+      max(var(--s4), env(safe-area-inset-left));
+  }
+  body[data-page="e"] .ex-page.split-workspace .task-pane {
+    grid-area: task;
+    position: static;
+    max-height: none;
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+    scrollbar-width: thin;
+    padding: 0 var(--s7) var(--s8);
+  }
+  body[data-page="e"] .ex-page.split-workspace .task-nav,
+  body[data-page="p-twin"] .tw-page.split-workspace .task-nav {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    min-height: 60px;
+    margin: 0 calc(-1 * var(--s7)) var(--s5);
+    padding: var(--s2) var(--s5) var(--s2) var(--s6);
+    border-bottom: 1px solid var(--hairline);
+    background: color-mix(in oklab, var(--surface) 84%, transparent);
+    backdrop-filter: blur(18px) saturate(180%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+  }
+  body[data-page="e"] .ex-page.split-workspace .work-pane {
+    grid-area: work;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+    scrollbar-width: thin;
+  }
+  body[data-page="e"] .ex-page.split-workspace .editor-pane {
+    grid-area: auto;
+    flex: 1 0 auto;
+    height: auto;
+    min-height: clamp(280px, 52dvh, 520px);
+    max-height: none;
+  }
+  body[data-page="e"] .ex-page.split-workspace .editor-pane .toolbar {
+    min-height: 60px;
+    padding: var(--s2) var(--s4) var(--s2) var(--s5);
+  }
+  body[data-page="e"] .ex-page.split-workspace.is-quiz .editor-pane {
+    min-height: 0;
+    max-height: none;
+  }
+  body[data-page="e"] .ex-page.split-workspace .results-pane {
+    grid-area: auto;
+    position: static;
+    max-height: none;
+    overflow: visible;
+    flex: 0 0 auto;
+    padding: var(--s3) var(--s5) var(--s5);
+  }
+  body[data-page="e"] .ex-page.split-workspace .help-pane {
+    display: none;
+  }
+
+  /* Physics twin: problem prompt + diagram + hints left; inputs + feedback right */
+  body[data-page="p-twin"] .tw-page.split-workspace {
+    display: grid;
+    grid-template-columns: minmax(350px, 0.94fr) minmax(0, 1.06fr);
+    grid-template-areas: "task answers";
+    gap: var(--s4);
+    height: calc(100dvh - var(--bar-h) - env(safe-area-inset-top));
+    align-items: stretch;
+    overflow: hidden;
+    padding: var(--s3) max(var(--s4), env(safe-area-inset-right)) max(var(--s4), env(safe-area-inset-bottom))
+      max(var(--s4), env(safe-area-inset-left));
+  }
+  body[data-page="p-twin"] .tw-page.split-workspace .task-pane {
+    grid-area: task;
+    position: static;
+    max-height: none;
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+    scrollbar-width: thin;
+    padding: 0 var(--s7) var(--s8);
+  }
+  body[data-page="p-twin"] .tw-page.split-workspace .tw-answers {
+    grid-area: answers;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  body[data-page="p-twin"] .tw-page.split-workspace .tw-answers .toolbar {
+    position: static;
+    flex: none;
+    min-height: 60px;
+    border-radius: 0;
+    padding: var(--s2) var(--s4) var(--s2) var(--s7);
+  }
+  body[data-page="p-twin"] .tw-page.split-workspace .tw-parts {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+    scrollbar-width: thin;
+    padding: var(--s4) var(--s7) var(--s8);
+  }
+  body[data-page="p-twin"] .tw-page.split-workspace:has(#math-pad:not([hidden])) {
+    padding-bottom: max(var(--s4), env(safe-area-inset-bottom));
+  }
+  body[data-page="p-twin"] .tw-page.split-workspace:has(#math-pad:not([hidden])) .tw-parts {
+    padding-bottom: calc(var(--pad-height, 320px) + var(--s8));
+  }
+  body[data-page="p-twin"] .tw-page.split-workspace .help-pane {
+    display: none;
+  }
+  body[data-page="p-twin"] .tw-page.split-workspace .fig-svg {
+    max-width: min(460px, 100%);
+  }
+  body[data-page="p-twin"] #math-pad {
+    left: calc(47% + var(--s2));
+    right: max(var(--s4), env(safe-area-inset-right));
+    max-width: min(540px, 50vw);
+  }
+}
+
+/* Slightly tighter left-pane horizontal padding on compact split windows (900px–1100px) */
+@media (min-width: 900px) and (max-width: 1100px) and (hover: hover) and (pointer: fine) and (orientation: landscape),
+  (min-width: 1024px) and (max-width: 1100px) {
+  body[data-page="e"] .ex-page.split-workspace .task-pane,
+  body[data-page="p-twin"] .tw-page.split-workspace .task-pane {
+    padding: 0 var(--s6) var(--s7);
+  }
+  body[data-page="e"] .ex-page.split-workspace .task-nav,
+  body[data-page="p-twin"] .tw-page.split-workspace .task-nav {
+    margin: 0 calc(-1 * var(--s6)) var(--s5);
+    padding: var(--s2) var(--s4) var(--s2) var(--s5);
+  }
+  body[data-page="p-twin"] .tw-page.split-workspace .tw-answers .toolbar {
+    padding: var(--s2) var(--s4) var(--s2) var(--s5);
+  }
+  body[data-page="p-twin"] .tw-page.split-workspace .tw-parts {
+    padding: var(--s4) var(--s5) var(--s7);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  body[data-page="e"] .ex-page.split-workspace .task-nav,
+  body[data-page="p-twin"] .tw-page.split-workspace .task-nav {
+    background: var(--surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* Generous balanced measure on wide macOS displays (1440px+) */
+@media (min-width: 1440px) {
+  body[data-page="e"] .ex-page.split-workspace,
+  body[data-page="p-twin"] .tw-page.split-workspace {
+    max-width: 1560px;
+    margin-inline: auto;
+  }
+  body[data-page="e"] .ex-page.split-workspace {
+    grid-template-columns: minmax(400px, 0.86fr) minmax(0, 1.14fr);
+  }
+  body[data-page="p-twin"] .tw-page.split-workspace {
+    grid-template-columns: minmax(420px, 0.92fr) minmax(0, 1.08fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-page="e"] .ex-page.split-workspace .task-pane,
+  body[data-page="e"] .ex-page.split-workspace .work-pane,
+  body[data-page="p-twin"] .tw-page.split-workspace .task-pane,
+  body[data-page="p-twin"] .tw-page.split-workspace .tw-parts {
+    scroll-behavior: auto;
+  }
+}
