@@ -1,13 +1,13 @@
 // Set 01 (kinematics), twins of problems 18–25 and the two extra problems.
 import type { P, Twin } from "../types.ts";
-import { arrow, dot, line, path, poly, svgFig, sym, text } from "../svg.ts";
+import { arrow, dot, line, niceTicks, path, plot, poly, svgFig, sym, text } from "../svg.ts";
 import { TRIPLES, ans, deg, f, g, hyp, n, rad, st, tx, u } from "./kit.ts";
 
 const L4 = "4 Kinematics – Position, Velocity and Acceleration";
 const L6 = "6 Projectile Motion";
 const L7 = "7 Rotational Kinematics and Circular Motion";
 
-const tri = (p: P) => TRIPLES[p.tri];
+export const tri = (p: P) => TRIPLES[p.tri];
 
 // ---------------------------------------------------------------- 18
 
@@ -108,11 +108,11 @@ export const t18: Twin = {
 
 // ---------------------------------------------------------------- 19
 
-const skiB = (p: P): [number, number] => {
+export const skiB = (p: P): [number, number] => {
   const [a, b, c] = tri(p);
   return [(p.L * b) / c, -p.h - (p.L * a) / c];
 };
-const skiVA = (p: P) => {
+export const skiVA = (p: P) => {
   const [xB, yB] = skiB(p);
   const th = rad(p.th);
   return Math.sqrt((g * xB * xB) / (2 * Math.cos(th) ** 2 * (xB * Math.tan(th) - yB)));
@@ -534,29 +534,29 @@ Note: the laser starts reading from the centre (where the radius is ${f(p.rin, 1
 // ---------------------------------------------------------------- extras
 
 const balloonFig = (p: P) => {
-  const W = 300;
-  const H = 180;
   const xm = p.c * p.T * 1.25;
   const ym = (xm * xm) / p.k;
-  const X = (x: number) => 30 + (240 * x) / xm;
-  const Y = (y: number) => 160 - (140 * y) / ym;
-  let d = "";
-  for (let i = 0; i <= 30; i++) {
-    const x = (xm * i) / 30;
-    d += `${i ? "L" : "M"}${X(x).toFixed(1)} ${Y((x * x) / p.k).toFixed(1)} `;
-  }
   const xB = p.c * p.T;
-  const body =
-    arrow(30, 160, W - 6, 160, "fig-axis") +
-    arrow(30, 170, 30, 8, "fig-axis") +
-    text(W - 8, 152, "x (m)", "end", "fig-small") +
-    text(38, 16, "y (m)", "start", "fig-small") +
-    path(d, "fig-curve") +
-    dot(X(xB), Y((xB * xB) / p.k), 4) +
-    text(X(xB) - 8, Y((xB * xB) / p.k) - 8, "B", "end", "fig-label") +
-    text(X(xm * 0.62), Y((xm * 0.62) ** 2 / p.k) - 20, `y = x²/${f(p.k)}`, "end", "fig-label") +
-    text(34, 176, "A (0, 0)", "start", "fig-small");
-  return svgFig(W, H + 4, body, `A balloon follows the path y = x squared over ${f(p.k)}`);
+  const yB = (xB * xB) / p.k;
+  const xt = niceTicks(xm, 4);
+  const yt = niceTicks(ym, 3);
+  const dp = (v: number) => (Number.isInteger(v) ? String(v) : String(Number(v.toFixed(2))));
+  // The two axes have their own scales (marked by the ticks); the curve is the exact y = x²/k.
+  return plot({
+    w: 300,
+    h: 190,
+    xMax: xm * 1.04,
+    yMax: ym * 1.08,
+    xLabel: "x (m)",
+    yLabel: "y (m)",
+    xTicks: xt,
+    yTicks: yt,
+    fmt: dp,
+    pieces: [{ from: 0, to: xm, f: (x) => (x * x) / p.k }],
+    callouts: [{ x: xB, y: yB, label: "B" }],
+    notes: [{ x: xm * 0.5, y: ym * 0.62, label: `y = x²/${f(p.k)}`, anchor: "end" }, { x: xm * 0.02, y: ym * 0.06, label: "A", anchor: "start" }],
+    title: `A balloon follows the path y = x squared over ${f(p.k)}; B is its position at t = ${f(p.T, 1)} s`,
+  });
 };
 
 export const tE1: Twin = {

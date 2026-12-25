@@ -1,6 +1,6 @@
 // Set 00 (Vectors, SI, Centre of Mass), twins of problems 1–12.
 // Wording and notation follow the sheet; only numbers (and context where needed) change.
-import { arrow, dot, line, path, poly, svgFig, sym, text } from "../svg.ts";
+import { arrow, dimArrow, dot, labelSafe, line, makeTransform, path, poly, svgFig, sym, text } from "../svg.ts";
 import type { P, Twin } from "../types.ts";
 import { ans, ansExpr, ansUnit, deg, distinct, f, g, hyp, n, rad, st, tx, u } from "./kit.ts";
 
@@ -877,58 +877,39 @@ function rodXcm(c: RodCase): [number, number] {
 
 const rodFig = (p: P) => {
   const W = 330;
-  const H = 225;
-  const ca = ROD_A[p.a];
-  const cb = ROD_B[p.b];
-  const cc = ROD_C[p.c];
-  const row = (y: number, tag: string, ox: number, rodL: number, rodR: number, extra: string) => {
+  const H = 228;
+  // Each row is drawn to scale: O, the rod's ends and the gap all sit at their true multiples of L.
+  const row = (y: number, tag: string, c: RodCase) => {
+    const left = c.leftNum / c.leftDen; // left end, in units of L from O
+    const right = left + 1;
+    const lo = Math.min(0, left);
+    const hi = Math.max(0, right);
+    const Lpx = Math.min(120, 236 / (hi - lo));
+    const x0 = 42 + (250 - Lpx * (hi - lo)) / 2;
+    const X = (u: number) => x0 + (u - lo) * Lpx;
+    const ox = X(0);
+    const rodL = X(left);
+    const rodR = X(right);
     let s = "";
     s += text(12, y - 8, tag, "start", "fig-label");
-    // axes
-    s += arrow(36, y, W - 18, y, "fig-axis");
+    s += arrow(30, y, W - 18, y, "fig-axis");
     s += arrow(ox, y + 14, ox, y - 30, "fig-axis");
     s += text(W - 14, y + 4, sym("x"), "start", "fig-small");
-    s += text(ox - 10, y - 24, sym("y"), "end", "fig-small");
-    s += text(ox - 6, y + 14, sym("O"), "end", "fig-small");
-    // thick rod
-    s += `<rect x="${rodL}" y="${y - 3}" width="${rodR - rodL}" height="6" rx="2" class="fig-rod"/>`;
-    // L dimension below rod
-    s += line(rodL, y + 18, rodR, y + 18, "fig-axis-line");
-    s += line(rodL, y + 12, rodL, y + 22, "fig-axis-line");
-    s += line(rodR, y + 12, rodR, y + 22, "fig-axis-line");
-    s += text((rodL + rodR) / 2, y + 31, sym("L"), "middle", "fig-small");
-    s += extra;
+    s += text(ox, y - 34, sym("y"), "middle", "fig-small");
+    s += text(ox - 5, y + 14, sym("O"), "end", "fig-small");
+    s += `<rect x="${rodL.toFixed(1)}" y="${y - 3}" width="${(rodR - rodL).toFixed(1)}" height="6" rx="2" class="fig-rod"/>`;
+    s += dimArrow(rodL, y + 19, rodR, y + 19, "", 0) + text((rodL + rodR) / 2, y + 32, sym("L"), "middle", "fig-small");
+    if (c.figLabel) {
+      // the stated distance from O to the nearer end of the rod (or, on the rod, from the stated end)
+      const [a, b] = left >= 0 ? [ox, rodL] : right <= 0 ? [rodR, ox] : -left <= 0.5 ? [rodL, ox] : [ox, rodR];
+      const dy = left < 0 && right > 0 ? -12 : 19;
+      if (left < 0 && right > 0) s += dimArrow(a, y + dy, b, y + dy, "", 0) + text((a + b) / 2, y + dy - 5, c.figLabel, "middle", "fig-small");
+      else s += line(ox, y + 8, ox, y + 24, "fig-grid") + dimArrow(a, y + dy, b, y + dy, "", 0) + text((a + b) / 2, y + 32, c.figLabel, "middle", "fig-small");
+    }
     return s;
   };
-  // row a: origin on the rod at fraction -leftNum/leftDen from left end
-  const rodLa = 80;
-  const rodRa = 200;
-  const fA = -ca.leftNum / ca.leftDen;
-  const oxA = rodLa + fA * (rodRa - rodLa);
-  const extraA =
-    ca.figLabel === ""
-      ? ""
-      : fA <= 0.5
-        ? line(rodLa, 48 - 10, oxA, 48 - 10, "fig-axis-line") + text((rodLa + oxA) / 2, 48 - 14, ca.figLabel, "middle", "fig-small")
-        : line(oxA, 48 - 10, rodRa, 48 - 10, "fig-axis-line") + text((oxA + rodRa) / 2, 48 - 14, ca.figLabel, "middle", "fig-small");
-  // row b: rod on left, origin to the right of right end
-  const rodLb = 54;
-  const rodRb = 148;
-  const oxB = 248;
-  const extraB =
-    line(rodRb, 118 + 18, oxB, 118 + 18, "fig-axis-line") +
-    line(oxB, 118 + 12, oxB, 118 + 22, "fig-axis-line") +
-    text((rodRb + oxB) / 2, 118 + 31, cb.figLabel, "middle", "fig-small");
-  // row c: origin on left, rod to the right
-  const oxC = 64;
-  const rodLc = 166;
-  const rodRc = 266;
-  const extraC =
-    line(oxC, 188 + 18, rodLc, 188 + 18, "fig-axis-line") +
-    line(oxC, 188 + 12, oxC, 188 + 22, "fig-axis-line") +
-    text((oxC + rodLc) / 2, 188 + 31, cc.figLabel, "middle", "fig-small");
-  const body = row(48, "a)", oxA, rodLa, rodRa, extraA) + row(118, "b)", oxB, rodLb, rodRb, extraB) + row(188, "c)", oxC, rodLc, rodRc, extraC);
-  return svgFig(W, H, body, "Three coordinate systems for a thin uniform rod of length L along the x-axis");
+  const body = row(50, "a)", ROD_A[p.a]) + row(120, "b)", ROD_B[p.b]) + row(190, "c)", ROD_C[p.c]);
+  return svgFig(W, H, body, "Three coordinate systems for a thin uniform rod of length L along the x-axis, each drawn to scale");
 };
 
 const L_SYM = { L: { unit: "m", range: [0.5, 10] as [number, number] } };
@@ -1275,43 +1256,32 @@ export const t10: Twin = {
 
 // ---------------------------------------------------------------- 11: Triangular plate
 
-const triFig = () => {
-  const W = 300;
-  const H = 200;
-  const ox = 52;
-  const oy = 166;
-  const bx = 230;
-  const hy = 34;
-  // horizontal strip at y = 0.35 of height
-  const sy = oy - 0.35 * (oy - hy);
-  const sx = ox + (1 - 0.35) * (bx - ox);
+const triFig = (p: P) => {
+  // True shape: base b and height h of this twin's plate, one scale for both axes.
+  const T = makeTransform({ xMin: 0, xMax: p.b, yMin: 0, yMax: p.h }, { w: 300, maxH: 210, pad: { l: 52, r: 96, t: 30, b: 30 } });
+  const [ox, oy] = T.pt(0, 0);
+  const [bx] = T.pt(p.b, 0);
+  const [, hy] = T.pt(0, p.h);
+  // horizontal strip at y = 0.35 h; its right end lies on the hypotenuse x = b (1 − y/h)
+  const ys = 0.35 * p.h;
+  const sy = T.Y(ys);
+  const sx = T.X(p.b * (1 - ys / p.h));
   let body = "";
-  body += poly(
-    [
-      [ox, oy],
-      [bx, oy],
-      [ox, hy],
-    ],
-    "fig-tri",
-  );
-  // axes
-  body += arrow(ox, oy, W - 18, oy, "fig-axis");
-  body += arrow(ox, oy, ox, 14, "fig-axis");
-  body += text(W - 14, oy + 4, sym("x"), "start", "fig-small");
-  body += text(ox - 10, 18, sym("y"), "end", "fig-small");
-  // hypotenuse accent
+  body += poly([[ox, oy], [bx, oy], [ox, hy]], "fig-tri");
+  body += arrow(ox, oy, T.w - 14, oy, "fig-axis");
+  body += arrow(ox, oy, ox, 8, "fig-axis");
+  body += text(T.w - 10, oy + 4, sym("x"), "start", "fig-small");
+  body += text(ox - 8, 14, sym("y"), "end", "fig-small");
   body += line(ox, hy, bx, oy, "fig-curve");
-  // horizontal strip dy
   body += `<rect x="${ox}" y="${(sy - 3).toFixed(1)}" width="${(sx - ox).toFixed(1)}" height="6" class="fig-strip"/>`;
   body += dot((ox + sx) / 2, sy, 2.5, "fig-fill-ink");
-  // dimension labels
   body += text(ox - 12, (oy + hy) / 2 + 4, sym("h"), "end", "fig-label");
   body += text((ox + bx) / 2, oy + 18, sym("b"), "middle", "fig-label");
   body += text(ox - 6, sy + 3, "dy", "end", "fig-small");
   body += text(sx + 6, sy - 4, "(x, y)", "start", "fig-small");
   body += text((ox + sx) / 2, sy + 16, sym("x"), "middle", "fig-small");
-  body += text(ox + 72, hy + 20, "y = (h/b)(b − x)", "start", "fig-label");
-  return svgFig(W, H, body, "Right triangular plate of base b and height h with horizontal strip dy at height y");
+  body += labelSafe(T.X(p.b * 0.5) + 8, T.Y(p.h * 0.5) - 8, "y = (h/b)(b − x)", "start", "fig-label", T);
+  return svgFig(T.w, T.h, body, "Right triangular plate of base b and height h, drawn to scale, with a horizontal strip dy at height y");
 };
 
 const HB_SYMS = { h: { unit: "m", range: [1, 10] as [number, number] }, b: { unit: "m", range: [1, 10] as [number, number] } };
@@ -1388,43 +1358,31 @@ const arc12 = (p: P) => {
 
 const arcFig = (p: P) => {
   const r = arc12(p);
-  const W = 290;
-  const H = 225;
-  const ox = 56;
-  const oy = 185;
-  const spanX = 165;
-  const spanY = 135;
-  const X = (x: number) => ox + (spanX * x) / r.xMax;
-  const Y = (y: number) => oy - (spanY * y) / p.H;
-  let d = `M${X(0).toFixed(1)} ${Y(0).toFixed(1)}`;
-  for (let i = 1; i <= 32; i++) {
-    const yy = (p.H * i) / 32;
-    d += ` L${X(p.k * yy * yy).toFixed(1)} ${Y(yy).toFixed(1)}`;
+  // One scale for x and y, so the arc has its true shape.
+  const T = makeTransform({ xMin: 0, xMax: r.xMax, yMin: 0, yMax: p.H }, { w: 300, maxH: 230, pad: { l: 52, r: 74, t: 36, b: 26 } });
+  const [ox, oy] = T.pt(0, 0);
+  let d = `M${ox.toFixed(1)} ${oy.toFixed(1)}`;
+  for (let i = 1; i <= 40; i++) {
+    const yy = (p.H * i) / 40;
+    d += ` L${T.X(p.k * yy * yy).toFixed(1)} ${T.Y(yy).toFixed(1)}`;
   }
-  const ex = X(r.xMax);
-  const ey = Y(p.H);
-  const cx = X(r.xbar);
-  const cy = Y(r.ybar);
+  const [ex, ey] = T.pt(r.xMax, p.H);
+  const [cx, cy] = T.pt(r.xbar, r.ybar);
   let body = "";
-  body += arrow(ox, oy, W - 20, oy, "fig-axis");
-  body += arrow(ox, oy, ox, 16, "fig-axis");
-  body += text(W - 16, oy + 4, sym("x"), "start", "fig-small");
-  body += text(ox - 10, 20, sym("y"), "end", "fig-small");
+  body += arrow(ox, oy, T.w - 16, oy, "fig-axis");
+  body += arrow(ox, oy, ox, 8, "fig-axis");
+  body += text(T.w - 12, oy + 4, sym("x"), "start", "fig-small");
+  body += text(ox - 10, 14, sym("y"), "end", "fig-small");
   body += text(ox - 6, oy + 15, sym("O"), "end", "fig-small");
-  // parabolic arc
   body += path(d, "fig-curve");
-  // dimension lines for xMax and H
-  body += line(ox, ey - 14, ex, ey - 14, "fig-axis-line");
-  body += line(ex, ey - 19, ex, ey, "fig-grid", true);
+  body += line(ex, ey, ex, ey - 18, "fig-grid") + dimArrow(ox, ey - 14, ex, ey - 14, "", 0);
   body += text((ox + ex) / 2, ey - 19, `${n(r.xMax, 3)} m`, "middle", "fig-small");
-  body += line(ex + 16, oy, ex + 16, ey, "fig-axis-line");
-  body += line(ex, ey, ex + 21, ey, "fig-grid", true);
-  body += text(ex + 22, (oy + ey) / 2 + 4, `${f(p.H, 1)} m`, "start", "fig-small");
-  // curve equation & CoM dot
-  body += text(ox + 16, ey + 26, `x = ${n(p.k, 2)} y²`, "start", "fig-label");
+  body += line(ex, ey, ex + 22, ey, "fig-grid", true) + line(ex, oy, ex + 22, oy, "fig-grid") + dimArrow(ex + 16, oy, ex + 16, ey, "", 0);
+  body += labelSafe(ex + 22, (oy + ey) / 2 + 4, `${f(p.H, 1)} m`, "start", "fig-small", T);
+  body += labelSafe(ox + 14, Math.max(ey + 26, T.Y(p.H * 0.62)), `x = ${n(p.k, 2)} y²`, "start", "fig-label", T);
   body += dot(cx, cy, 3.5, "fig-accent fig-fill");
-  body += text(cx + 8, cy + 4, "C(x̄, ȳ)", "start", "fig-small");
-  return svgFig(W, H, body, `Parabolic rod x = ${n(p.k, 2)} y² from (0, 0) to (${n(r.xMax, 3)} m, ${f(p.H, 1)} m)`);
+  body += labelSafe(cx + 8, cy + 4, "C(x̄, ȳ)", "start", "fig-small", T);
+  return svgFig(T.w, T.h, body, `Parabolic rod x = ${n(p.k, 2)} y² from (0, 0) to (${n(r.xMax, 3)} m, ${f(p.H, 1)} m), drawn to scale`);
 };
 
 export const t12: Twin = {

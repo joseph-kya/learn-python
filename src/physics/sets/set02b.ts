@@ -9,7 +9,7 @@ const L9 = "9 Free-Body Diagrams and Friction";
 
 // ---------------------------------------------------------------- 9 Lawn Mower
 
-const mow = (p: P) => {
+export const mow = (p: P) => {
   const c = Math.cos(rad(p.th));
   const s = Math.sin(rad(p.th));
   const fr = p.F * c;
@@ -32,7 +32,7 @@ export const t09: Twin = {
   parts: [
     diagram("a) Draw a free-body diagram showing all forces acting on the lawn mower.", "mower", [
       ["W", "mg", "Weight", -90, 0, 53], normal, ["push", "F", "Handle force directed forward and down", p => -p.th], ["frb", "f", "Friction opposing the motion", 180, 0, 50],
-    ]),
+    ], undefined, { magnitudes: (p) => ({ W: p.m * g, N: p.m * g + p.F * Math.sin(rad(p.th)), push: p.F, frb: p.F * Math.cos(rad(p.th)) }) }),
     {
       kind: "vector",
       label: "a) Resolve the applied force into horizontal and vertical components.",
@@ -92,7 +92,7 @@ export const t09: Twin = {
 
 // ---------------------------------------------------------------- 10 Block on a moving inclined plate
 
-const plate = (p: P) => {
+export const plate = (p: P) => {
   const s = Math.sin(rad(p.th));
   const c = Math.cos(rad(p.th));
   const a = ((p.mB - p.mA) * g * s - 2 * p.muAB * p.mA * g * c - p.muBC * (p.mA + p.mB) * g * c) / (p.mA + p.mB);
@@ -160,8 +160,8 @@ export const t10: Twin = {
   parts: [
     diagram("a) Draw the free-body diagram of block A, including friction and rope tension.", "block A", [
       weight, ["T", "T", "Tension up the slope", p => p.th], ["N", "N", "Normal force from B", p => p.th + 90],
-      ["fdown", "f", "Friction from B down the slope", p => p.th + 180],
-    ], p => p.th),
+      ["fdown", "f", "Friction from B down the slope", p => p.th + 180, 13],
+    ], p => p.th, { components: true, magnitudes: (p) => ({ W: p.mA * g, T: plate(p).T, N: p.mA * g * Math.cos(rad(p.th)), fdown: p.muAB * p.mA * g * Math.cos(rad(p.th)) }) }),
     diagram("a) Draw the free-body diagram of plate B.", "plate B", [
       weight, ["NC", "N_C", "Normal force from the incline", p => p.th + 90], ["NA", "N_A", "Normal force from A", p => p.th - 90, 0, 48],
       ["T", "T", "Tension up the slope", p => p.th, -13],
@@ -324,7 +324,7 @@ export const t12: Twin = {
 
 // ---------------------------------------------------------------- 13 Skidding on a curve
 
-const curve = (p: P) => {
+export const curve = (p: P) => {
   const v = p.v / 3.6;
   const need = (p.m * v * v) / p.r;
   return { v, need, dry: p.muD * p.m * g, icy: p.muI * p.m * g };
@@ -366,7 +366,7 @@ export const t13: Twin = {
   parts: [
     diagram("c) Draw the free-body diagram of the car. Which force provides the centripetal acceleration?", "car", [
       weight, normal, ["fs", "fₛ", "Static friction points toward the centre and supplies the centripetal force", 0],
-    ]),
+    ], undefined, { magnitudes: (p) => ({ W: p.m * g, N: p.m * g, fs: (p.m * (p.v / 3.6) ** 2) / p.r }) }),
     {
       kind: "number",
       label: "d) Determine the minimum friction force required to keep the car moving along the curve.",
@@ -432,7 +432,7 @@ const conicFig = (p: P) => {
   return svgFig(300, 185, body, "Conic pendulum: a ball on a rope of length l moves on a horizontal circle of radius r; the rope makes the angle θ with the vertical.");
 };
 
-const cone = (p: P) => {
+export const cone = (p: P) => {
   const th = rad(p.th);
   return { v: Math.sqrt(g * p.l * Math.sin(th) * Math.tan(th)), w: Math.sqrt(g / (p.l * Math.cos(th))), F: (p.m * g) / Math.cos(th) };
 };

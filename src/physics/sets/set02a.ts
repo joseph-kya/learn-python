@@ -1,7 +1,8 @@
 import { diagram, normal, weight } from "../freeBody.ts";
 // Set 02 (linear dynamics), twins of problems 1–8. Wording and notation follow the sheet; only the numbers change.
 import type { P, Twin } from "../types.ts";
-import { arrow, circle, dot, hatch, line, rect, svgFig, sym, text } from "../svg.ts";
+import { arrow, hatch, line, pulleyWheel, rect, ropeTangent, svgFig, sym, text } from "../svg.ts";
+import { pulleyRig } from "../renders.ts";
 import { ans, ansExpr, choice, deg, distinct, f, g, hyp, n, rad, st, tx, u, written } from "./kit.ts";
 
 const L8 = "8 Newton's Laws and Forces";
@@ -9,7 +10,7 @@ const L9 = "9 Free-Body Diagrams and Friction";
 
 // ---------------------------------------------------------------- 1 Ice Hockey
 
-const aC = (p: P) => (p.F3 * Math.cos(rad(p.th)) - p.F2) / p.m;
+export const aC = (p: P) => (p.F3 * Math.cos(rad(p.th)) - p.F2) / p.m;
 
 export const t01: Twin = {
   id: "p02-t01",
@@ -31,7 +32,7 @@ What is the acceleration of the disc in each case? Start by drawing a diagram of
   parts: [
     diagram("Draw a free-body diagram of the disc in case c).", "disc", [
       ["W", "mg", "Weight", -90, 0, 54], normal, ["F2", "F₂", "Applied force to the left", 180], ["F3", "F₃", "Forward and below the horizontal", p => -p.th],
-    ]),
+    ], undefined, { magnitudes: (p) => ({ W: p.m * g, N: p.m * g + p.F3 * Math.sin(rad(p.th)), F2: p.F2, F3: p.F3 }) }),
     { kind: "number", label: "a) The acceleration with $\\vec{F}_1$ alone.", axis: "x positive in the direction of F₁", unit: "m/s^2", answer: (p) => p.F1 / p.m, slips: (p) => [[p.F1 * p.m, "Newton’s second law: a = F/m, divide by the mass."]] },
     {
       kind: "number",
@@ -132,20 +133,9 @@ export const t02: Twin = {
 
 // ---------------------------------------------------------------- 3 Newton's Law - 2D Blocks
 
-const blocksFig = () => {
-  const body =
-    hatch(20, 80, 200, 80) +
-    line(200, 80, 200, 200, "fig-ground") +
-    rect(60, 48, 70, 32) +
-    text(95, 69, sym("m", "1"), "middle", "fig-label") +
-    circle(210, 70, 10) +
-    dot(210, 70, 2) +
-    line(130, 60, 210, 60, "fig-ink") +
-    line(220, 70, 220, 140, "fig-ink") +
-    rect(204, 140, 32, 34) +
-    text(220, 162, sym("m", "2"), "middle", "fig-label");
-  return svgFig(260, 210, body, "Block 1 on a smooth horizontal surface, connected by a rope over a pulley to block 2 hanging vertically.");
-};
+// Block sides scale with the cube root of the masses (same material), the rope meets the pulley tangentially.
+const blocksFig = (p: P) =>
+  pulleyRig({ kind: "table", m1: sym("m", "1"), m2: sym("m", "2"), mass1: p.m1, mass2: p.m2, w: 260, title: "Block 1 on a smooth horizontal surface, connected by a rope over a pulley to block 2 hanging vertically." });
 
 export const t03: Twin = {
   id: "p02-t03",
@@ -163,10 +153,10 @@ export const t03: Twin = {
   parts: [
     diagram("a) Draw the force diagram for block 1.", "block 1", [
       ["W1", "m₁g", "Weight", -90], ["N1", "N₁", "Normal force from the table", 90], ["T", "T", "Tension toward the pulley", 0],
-    ]),
+    ], undefined, { magnitudes: (p) => ({ W1: p.m1 * g, N1: p.m1 * g, T: (p.m1 * p.m2 * g) / (p.m1 + p.m2) }) }),
     diagram("a) Draw the force diagram for block 2.", "block 2", [
       ["W2", "m₂g", "Weight", -90], ["T", "T", "Rope tension", 90, 0, 51],
-    ]),
+    ], undefined, { magnitudes: (p) => ({ W2: p.m2 * g, T: (p.m1 * p.m2 * g) / (p.m1 + p.m2) }) }),
     {
       kind: "number",
       label: "b) Compute the acceleration of the system.",
@@ -315,7 +305,7 @@ export const t06: Twin = {
   parts: [
     diagram("a) Draw a free-body diagram of the torso during deceleration. Identify all forces acting on it.", "torso", [
       ["W", "mg", "Weight", -90, 0, 44], ["legs", "F", "Upward push from the legs", 90],
-    ]),
+    ], undefined, { magnitudes: (p) => ({ W: p.m * g, legs: p.m * g * (1 + p.H / p.s) }) }),
     { kind: "number", label: "b) Determine the speed of the torso immediately before the person’s feet strike the ground.", unit: "m/s", signless: true, answer: (p) => Math.sqrt(2 * g * p.H), slips: (p) => [[2 * g * p.H, "That’s v²: take the square root."]] },
     {
       kind: "number",
@@ -368,7 +358,7 @@ export const t07: Twin = {
   parts: [
     diagram("a) Draw a free-body diagram of the hanging object.", "object", [
       weight, ["T", "T", "Tension along the string, up and backwards", p => 90 + deg(Math.atan(p.v / (p.t * g)))],
-    ]),
+    ], undefined, { magnitudes: (p) => ({ W: g, T: Math.hypot(g, p.v / p.t) }) }),
     {
       kind: "expr",
       label: "a) Apply Newton’s second law in the horizontal and vertical directions to derive an expression for the angle θ in terms of the car’s acceleration a (its size) and the gravitational acceleration g.",
@@ -406,19 +396,25 @@ export const t07: Twin = {
 // ---------------------------------------------------------------- 8 Lowering a sewer inspection robot
 
 const sewerFig = () => {
+  // Both rope ends leave the wheel tangentially: the hanging one vertically, the other towards the anchor.
+  const [cx, cy, r] = [150, 30, 12];
+  const anchor: [number, number] = [60, 120];
+  const [tx, ty] = ropeTangent(anchor[0], anchor[1], cx, cy, r, 1);
+  const ux = (anchor[0] - tx) / Math.hypot(anchor[0] - tx, anchor[1] - ty);
+  const uy = (anchor[1] - ty) / Math.hypot(anchor[0] - tx, anchor[1] - ty);
   const body =
-    circle(150, 30, 12) +
-    dot(150, 30, 2.5) +
-    line(140, 23, 60, 120, "fig-ink") +
-    line(162, 30, 162, 110, "fig-ink") +
-    arrow(80, 96, 66, 113, "fig-accent") +
-    text(86, 112, sym("T"), "start", "fig-label") +
-    rect(140, 110, 60, 34) +
-    text(170, 132, "robot", "middle", "fig-small") +
-    rect(120, 144, 100, 6, "fig-rod") +
+    pulleyWheel(cx, cy, r, [cx, 8]) +
+    hatch(120, 8, 180, 8, -1) +
+    line(tx, ty, anchor[0], anchor[1], "fig-ink") +
+    line(cx + r, cy, cx + r, 110, "fig-ink") +
+    arrow(tx + ux * 50, ty + uy * 50, tx + ux * 74, ty + uy * 74, "fig-accent") +
+    text(tx + ux * 62 + 12, ty + uy * 62 + 8, sym("T"), "start", "fig-label") +
+    rect(cx + r - 30, 110, 60, 34) +
+    text(cx + r, 132, "robot", "middle", "fig-small") +
+    rect(cx + r - 50, 144, 100, 6, "fig-rod") +
     hatch(20, 200, 280, 200) +
-    arrow(240, 120, 240, 160, "fig-orange") +
-    text(248, 145, sym("a"), "start", "fig-label");
+    arrow(250, 120, 250, 160, "fig-orange") +
+    text(258, 145, sym("a"), "start", "fig-label");
   return svgFig(300, 215, body, "A robot on a platform hangs from a rope over a pulley and is lowered with acceleration a.");
 };
 
@@ -437,7 +433,7 @@ export const t08: Twin = {
   parts: [
     diagram("a) Draw a free-body diagram of the robot and its massless platform.", "robot and platform", [
       weight, ["T", "T", "Rope tension", 90, -11, 42], ["Fm", "Fₘ", "Upward motor force", 90, 11, 27],
-    ]),
+    ], undefined, { magnitudes: (p) => ({ W: p.m * g, T: p.m * (g - p.a) - p.Fm, Fm: p.Fm }) }),
     {
       kind: "number",
       label: (p) => tx`b) Determine the tension on the rope $T$ if the robot applies an upward force of ${f(p.Fm)} N.`,
