@@ -1,5 +1,6 @@
 import { h, svg } from "../dom.ts";
 import { icons } from "../icons.ts";
+import { APPLE_INSTALL_STEPS, detectApplePlatform, getOfflineStatus, isStandalone } from "../pwa.ts";
 import * as store from "../store.ts";
 import { account } from "../sync/account.ts";
 import type { Settings } from "../types.ts";
@@ -22,6 +23,115 @@ function segmented<T extends string>(label: string, options: [T, string][], valu
 
 function row(title: string, control: HTMLElement, note?: string): HTMLElement {
   return h("div", { class: "set-row" }, h("div", { class: "set-text" }, h("span", { class: "set-title" }, title), note ? h("span", { class: "set-note" }, note) : null), control);
+}
+
+function appOfflineSection(cleanups: (() => void)[]): HTMLElement {
+  const standalone = isStandalone();
+  const platform = detectApplePlatform();
+
+  const shellNote = h("span", { class: "set-note" }, "Checking browser cache…");
+  const shellState = h("span", { class: "sync-state", dataset: { tone: "idle" }, role: "status" }, "Checking…");
+  const pyNote = h("span", { class: "set-note" }, "Checking browser cache…");
+  const pyState = h("span", { class: "sync-state", dataset: { tone: "idle" }, role: "status" }, "Checking…");
+
+  let disposed = false;
+  const refresh = () => {
+    void getOfflineStatus().then((status) => {
+      if (disposed) return;
+      if (!status.supported) {
+        shellNote.textContent = "Cache storage is unavailable in this browser.";
+        shellState.textContent = "Unavailable";
+        shellState.dataset.tone = "idle";
+        pyNote.textContent = "Cache storage is unavailable in this browser.";
+        pyState.textContent = "Unavailable";
+        pyState.dataset.tone = "idle";
+        return;
+      }
+
+      if (status.appShellReady && status.physicsReady) {
+        shellNote.textContent = "App shell and Physics reps are cached for offline use.";
+        shellState.textContent = "Ready offline";
+        shellState.dataset.tone = "synced";
+      } else {
+        shellNote.textContent = "Caches automatically after the app loads in production.";
+        shellState.textContent = "Not cached";
+        shellState.dataset.tone = "idle";
+      }
+
+      if (status.pythonReady) {
+        pyNote.textContent = "Pyodide runtime is cached for offline Python execution.";
+        pyState.textContent = "Ready offline";
+        pyState.dataset.tone = "synced";
+      } else if (status.appShellReady) {
+        pyNote.textContent = "Caches on demand the first time Python runs.";
+        pyState.textContent = "On demand";
+        pyState.dataset.tone = "idle";
+      } else {
+        pyNote.textContent = "Caches automatically after the first Python run.";
+        pyState.textContent = "Not cached";
+        pyState.dataset.tone = "idle";
+      }
+    });
+  };
+
+  refresh();
+  const onUpdate = () => refresh();
+  window.addEventListener("online", onUpdate);
+  window.addEventListener("offline", onUpdate);
+  const sw = "serviceWorker" in navigator ? navigator.serviceWorker : undefined;
+  sw?.addEventListener("controllerchange", onUpdate);
+  cleanups.push(() => {
+    disposed = true;
+    window.removeEventListener("online", onUpdate);
+    window.removeEventListener("offline", onUpdate);
+    sw?.removeEventListener("controllerchange", onUpdate);
+  });
+
+  const installList = h(
+    "dl",
+    { class: "pwa-steps" },
+    APPLE_INSTALL_STEPS.map((step) => {
+      const current = !standalone && step.platform === platform;
+      return h(
+        "div",
+        { class: current ? "pwa-step is-current" : "pwa-step" },
+        h("dt", null, step.label, current ? h("span", { class: "pwa-device-tag" }, "This device") : null),
+        h("dd", null, step.steps),
+      );
+    }),
+  );
+
+  return h(
+    "section",
+    { class: "set-group", "aria-labelledby": "app-h" },
+    h("h2", { id: "app-h" }, "App & Offline"),
+    h(
+      "div",
+      { class: "set-card" },
+      standalone
+        ? row("App mode", h("span", { class: "pwa-badge", role: "status" }, "Standalone"), "Running as an installed app.")
+        : null,
+      h(
+        "div",
+        { class: "pwa-install-row" },
+        h(
+          "div",
+          { class: "set-text" },
+          h("span", { class: "set-title" }, standalone ? "Install on another device" : "Install as an app"),
+          h(
+            "span",
+            { class: "set-note" },
+            standalone
+              ? "Add Python & Physics reps on your other Apple devices."
+              : "Add Python & Physics reps to your Home Screen or Dock.",
+          ),
+        ),
+        installList,
+      ),
+      h("div", { class: "set-row" }, h("div", { class: "set-text" }, h("span", { class: "set-title" }, "App & Physics"), shellNote), shellState),
+      h("div", { class: "set-row" }, h("div", { class: "set-text" }, h("span", { class: "set-title" }, "Python runtime"), pyNote), pyState),
+    ),
+  );
 }
 
 export function settingsPage(cleanups: (() => void)[] = []): HTMLElement {
@@ -89,6 +199,7 @@ export function settingsPage(cleanups: (() => void)[] = []): HTMLElement {
         ),
       ),
     ),
+    appOfflineSection(cleanups),
     h(
       "section",
       { class: "set-group", "aria-labelledby": "prog-h" },
