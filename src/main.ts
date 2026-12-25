@@ -1,4 +1,6 @@
 import "./style.css";
+import "./ui/updatePrompt.css";
+import { initPwa } from "./pwa.ts";
 import { findMeta, getCachedUnit, loadExercise, loadUnit, ordered, prefetchUnit, unitMetas, type Located } from "./content.ts";
 import { h, svg } from "./dom.ts";
 import { icons } from "./icons.ts";
@@ -290,10 +292,5 @@ onRemoteSync(() => {
 window.addEventListener("hashchange", () => route());
 route();
 
-// Installable app: the service worker keeps the app shell (and Pyodide, once used) available offline.
-// Registered after load so it never competes with first paint; dev builds skip it.
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});
-  });
-}
+// Installable app: service worker registration and update-available prompt.
+initPwa();
