@@ -849,8 +849,24 @@ const journeys: Journey[] = [
         expect(dismissBox.width >= 44 && dismissBox.height >= 44, `Dismiss target >= 44px (${Math.round(dismissBox.width)}x${Math.round(dismissBox.height)})`);
 
         const promptBox = (await prompt.boundingBox())!;
+        const topbarBox = (await page.locator(".topbar").boundingBox())!;
         const barBox = (await page.locator(".tw-answers .toolbar").boundingBox())!;
+        expect(promptBox.y >= topbarBox.y + topbarBox.height - 1, `update toast sits below glass topbar (toast top ${Math.round(promptBox.y)} >= topbar bottom ${Math.round(topbarBox.y + topbarBox.height)})`);
         expect(promptBox.y + promptBox.height <= barBox.y + 1, `update pill clears bottom bar (pill bottom ${Math.round(promptBox.y + promptBox.height)} <= bar top ${Math.round(barBox.y)})`);
+        const overlaps = await page.evaluate(() => {
+          const pr = document.querySelector(".update-prompt")!.getBoundingClientRect();
+          const hits: string[] = [];
+          for (const sel of [".task-nav", "#ex-title", ".tw-prompt", ".tw-part"]) {
+            for (const el of document.querySelectorAll(sel)) {
+              const r = el.getBoundingClientRect();
+              const xOverlap = pr.left < r.right && pr.right > r.left;
+              const yOverlap = pr.top < r.bottom && pr.bottom > r.top;
+              if (xOverlap && yOverlap) hits.push(`${sel} (toast ${Math.round(pr.top)}..${Math.round(pr.bottom)} vs ${Math.round(r.top)}..${Math.round(r.bottom)})`);
+            }
+          }
+          return hits;
+        });
+        expect(overlaps.length === 0, `update toast never overlaps nav or question text (${overlaps.join("; ")})`);
         await expectNoOverflow(page, "iphone physics twin with update pill", note);
         await page.screenshot({ path: join(dir, "pwa-update--pill.png") });
 
@@ -952,17 +968,22 @@ const journeys: Journey[] = [
               const split = await page.evaluate(() => {
                 const task = document.querySelector<HTMLElement>(".ex-page .task-pane");
                 const work = document.querySelector<HTMLElement>(".ex-page .work-pane");
-                if (!task || !work) return null;
+                const res = document.querySelector<HTMLElement>(".ex-page .work-pane .results-pane");
+                const head = document.querySelector<HTMLElement>(".ex-page .work-pane .results-pane .console-head");
+                if (!task || !work || !res) return null;
                 const tr = task.getBoundingClientRect();
                 const wr = work.getBoundingClientRect();
+                const rr = res.getBoundingClientRect();
                 return {
                   sideBySide: wr.left >= tr.right - 2 && Math.abs(wr.top - tr.top) < 20,
                   taskOverflowY: getComputedStyle(task).overflowY,
                   workOverflowY: getComputedStyle(work).overflowY,
+                  unifiedConsole: rr.left >= wr.left - 1 && rr.right <= wr.right + 1 && Boolean(head?.textContent?.includes("Output & Tests")),
                 };
               });
               expect(split && split.sideBySide, `${dev.name}: Python exercise renders two-pane split workspace (${JSON.stringify(split)})`);
               expect(["auto", "scroll"].includes(split!.taskOverflowY) && ["auto", "scroll"].includes(split!.workOverflowY), `${dev.name}: Python split panes scroll independently (${JSON.stringify(split)})`);
+              expect(split!.unifiedConsole, `${dev.name}: Python results console is unified inside right IDE card (${JSON.stringify(split)})`);
             }
 
             if (dev.expectSplit && hash === "#/p/sheet1/t05") {

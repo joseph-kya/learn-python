@@ -397,7 +397,12 @@ export function exercisePage(at: Located | undefined, cleanups: (() => void)[]):
     frame,
     stdinField ? h("div", { class: "stdin-wrap" }, stdinField, setupNote) : null,
   );
-  const resultsPane = h("section", { class: "pane results-pane", "aria-label": "Results" }, live, results, output);
+  const resultsHead = h(
+    "div",
+    { class: "console-head" },
+    h("span", { class: "label" }, isQuiz ? "Results" : isPredict ? "Check & Output" : "Output & Tests"),
+  );
+  const resultsPane = h("section", { class: "pane results-pane", "aria-label": "Results" }, resultsHead, live, results, output);
   page = h(
     "div",
     { class: `ex-page split-workspace${isQuiz ? " is-quiz" : ""}${store.get(ex.id).solved ? " is-solved" : ""}` },

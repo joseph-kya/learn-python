@@ -18,7 +18,7 @@ import type { P, Part, Sheet, Twin } from "../physics/types.ts";
 import * as store from "../store.ts";
 import { courseSwitch } from "./course.ts";
 import { confirmDialog } from "./dialog.ts";
-import { meshCanvas } from "./home.ts";
+import { meshCanvas, progressRing } from "./home.ts";
 import { ALT, MOD, bindProblemShortcuts, kbdHint } from "./shortcuts.ts";
 
 const STATUS_TEXT: Record<ps.RowStatus, string> = { todo: "Not tried", tried: "Tried", independent: "Independent", assisted: "Assisted", review: "Needs review" };
@@ -151,9 +151,9 @@ function sheetSection(headingId: string, title: string, sheets: Sheet[]): HTMLEl
           h(
             "a",
             { class: `unit-row${c.independent === s.twins.length ? " is-done" : ""}`, href: sheetHref(s) },
-            h("span", { class: "unit-num", "aria-hidden": "true" }, isGiancoli(s) ? s.id.toUpperCase() : s.n),
+            h("span", { class: `unit-num${isGiancoli(s) ? " is-tag" : ""}`, "aria-hidden": "true" }, isGiancoli(s) ? s.id.toUpperCase() : s.n),
             h("span", { class: "unit-main" }, h("span", { class: "unit-title" }, h("span", { class: "visually-hidden" }, isGiancoli(s) ? `${title} ${s.id.toUpperCase()}: ` : `Sheet ${s.n}: `), s.title)),
-            h("span", { class: "unit-count" }, `${c.solved} / ${s.twins.length}`),
+            h("span", { class: `unit-count${c.solved > 0 ? " has-progress" : ""}` }, progressRing(c.solved, s.twins.length), `${c.solved} / ${s.twins.length}`),
             h("span", { class: "chev" }, svg(icons.chevron)),
           ),
         );

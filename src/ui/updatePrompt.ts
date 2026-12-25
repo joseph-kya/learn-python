@@ -34,7 +34,7 @@ export function createUpdatePrompt(options: UpdatePromptOptions): UpdatePromptHa
       "aria-label": "Dismiss update notification",
       title: "Dismiss",
       onclick: () => {
-        destroy();
+        dismissAnimated();
         options.onDismiss?.();
       },
     },
@@ -53,35 +53,8 @@ export function createUpdatePrompt(options: UpdatePromptOptions): UpdatePromptHa
     h("span", { class: "update-prompt-actions" }, reloadBtn, dismissBtn),
   );
 
-  let raf = 0;
-  let cleanupViewport: (() => void) | undefined;
-  const vv = typeof window !== "undefined" ? window.visualViewport : undefined;
-  if (vv) {
-    const place = () => {
-      raf = 0;
-      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
-      if (kb > 0) {
-        el.style.setProperty("--kb", `${kb}px`);
-        el.dataset.kb = "";
-      } else if ("kb" in el.dataset) {
-        el.style.removeProperty("--kb");
-        delete el.dataset.kb;
-      }
-    };
-    const schedule = () => {
-      if (!raf) raf = requestAnimationFrame(place);
-    };
-    place();
-    vv.addEventListener("resize", schedule);
-    vv.addEventListener("scroll", schedule);
-    cleanupViewport = () => {
-      cancelAnimationFrame(raf);
-      vv.removeEventListener("resize", schedule);
-      vv.removeEventListener("scroll", schedule);
-    };
-  }
-
   let destroyed = false;
+  let leaveTimer = 0;
   const setReloading = () => {
     reloadBtn.disabled = true;
     reloadBtn.textContent = "Reloading…";
@@ -90,8 +63,19 @@ export function createUpdatePrompt(options: UpdatePromptOptions): UpdatePromptHa
   const destroy = () => {
     if (destroyed) return;
     destroyed = true;
-    cleanupViewport?.();
+    if (leaveTimer) window.clearTimeout(leaveTimer);
     el.remove();
+  };
+
+  const dismissAnimated = () => {
+    if (destroyed) return;
+    const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || !el.isConnected) {
+      destroy();
+      return;
+    }
+    el.classList.add("is-leaving");
+    leaveTimer = window.setTimeout(destroy, 160);
   };
 
   return { el, setReloading, destroy };

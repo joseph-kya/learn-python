@@ -10,48 +10,56 @@
 
 :root {
   /* ---------------- Liquid Glass material tokens ---------------- */
-  --glass-blur-pill: 16px;
-  --glass-blur-bar: 20px;
-  --glass-blur-sheet: 24px;
-  --glass-sat: 180%;
+  --glass-blur-pill: 18px;
+  --glass-blur-bar: 22px;
+  --glass-blur-sheet: 26px;
+  --glass-sat: 190%;
 
   /* Translucent optical fills — tuned for >= 4.5:1 text legibility in both themes */
-  --glass-bg-pill: light-dark(rgba(255, 255, 255, 0.68), rgba(34, 34, 40, 0.68));
-  --glass-bg-bar: light-dark(rgba(246, 246, 249, 0.78), rgba(18, 18, 22, 0.78));
-  --glass-bg-popover: light-dark(rgba(252, 252, 254, 0.82), rgba(28, 28, 34, 0.82));
-  --glass-bg-sheet: light-dark(rgba(252, 252, 254, 0.84), rgba(26, 26, 31, 0.84));
-  --glass-bg-thumb: light-dark(rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.16));
-  --glass-bg-key: light-dark(rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.11));
+  --glass-bg-pill: light-dark(rgba(255, 255, 255, 0.72), rgba(26, 30, 42, 0.72));
+  --glass-bg-bar: light-dark(rgba(244, 245, 250, 0.72), rgba(12, 15, 22, 0.76));
+  --glass-bg-dock: light-dark(rgba(252, 252, 255, 0.8), rgba(22, 26, 36, 0.82));
+  --glass-bg-popover: light-dark(rgba(252, 253, 255, 0.84), rgba(22, 26, 36, 0.86));
+  --glass-bg-sheet: light-dark(rgba(252, 253, 255, 0.86), rgba(20, 23, 32, 0.86));
+  --glass-bg-thumb: light-dark(rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.16));
+  --glass-bg-key: light-dark(rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.1));
 
   /* Specular catchlights & optical rim */
-  --glass-specular-top: light-dark(rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.19));
-  --glass-specular-bottom: light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.36));
-  --glass-border: light-dark(rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.12));
-  --glass-ring: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.12));
+  --glass-specular-top: light-dark(rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.18));
+  --glass-specular-bottom: light-dark(rgba(15, 23, 42, 0.05), rgba(0, 0, 0, 0.42));
+  --glass-border: light-dark(rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.11));
+  --glass-ring: light-dark(rgba(15, 23, 42, 0.08), rgba(255, 255, 255, 0.11));
 
   /* On Home mesh gradient: high-clarity bright frost over deep colour */
-  --glass-mesh-track: rgba(255, 255, 255, 0.15);
-  --glass-mesh-thumb: rgba(255, 255, 255, 0.94);
-  --glass-mesh-edge: rgba(255, 255, 255, 0.24);
-  --glass-mesh-specular: rgba(255, 255, 255, 0.44);
+  --glass-mesh-track: rgba(255, 255, 255, 0.16);
+  --glass-mesh-thumb: rgba(255, 255, 255, 0.96);
+  --glass-mesh-edge: rgba(255, 255, 255, 0.28);
+  --glass-mesh-specular: rgba(255, 255, 255, 0.52);
 
   /* Layered elevations: specular hairline + tight contact + soft ambient */
   --glass-shadow-pill:
     inset 0 1px 0 var(--glass-specular-top),
     inset 0 -0.5px 0 var(--glass-specular-bottom),
     0 0 0 0.5px var(--glass-ring),
-    0 2px 8px light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.32));
+    0 2px 10px light-dark(rgba(15, 23, 42, 0.065), rgba(0, 0, 0, 0.38));
 
   --glass-shadow-thumb:
-    inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.26)),
-    inset 0 -0.5px 0 light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.28)),
-    0 1px 3px light-dark(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.38)),
-    0 0 0 0.5px light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.1));
+    inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0.28)),
+    inset 0 -0.5px 0 light-dark(rgba(15, 23, 42, 0.04), rgba(0, 0, 0, 0.3)),
+    0 2px 6px light-dark(rgba(15, 23, 42, 0.1), rgba(0, 0, 0, 0.44)),
+    0 0 0 0.5px light-dark(rgba(15, 23, 42, 0.05), rgba(255, 255, 255, 0.11));
 
   --glass-shadow-bar:
     inset 0 1px 0 var(--glass-specular-top),
     0 -0.5px 0 var(--glass-ring),
-    0 -8px 28px light-dark(rgba(0, 0, 0, 0.07), rgba(0, 0, 0, 0.38));
+    0 -8px 28px light-dark(rgba(15, 23, 42, 0.08), rgba(0, 0, 0, 0.44));
+
+  --glass-shadow-dock:
+    inset 0 1px 0 var(--glass-specular-top),
+    inset 0 -0.5px 0 var(--glass-specular-bottom),
+    0 0 0 0.5px var(--glass-ring),
+    0 14px 36px -6px light-dark(rgba(15, 23, 42, 0.16), rgba(0, 0, 0, 0.62)),
+    0 3px 10px light-dark(rgba(15, 23, 42, 0.07), rgba(0, 0, 0, 0.36));
 
   --glass-shadow-popover:
     inset 0 1px 0 var(--glass-specular-top),
@@ -137,12 +145,15 @@
   box-shadow: var(--glass-shadow-sheet);
 }
 
-/* Top navigation bar: translucent chrome with whisper-soft scroll edge */
+/* Top navigation bar: translucent Liquid Glass chrome with specular bottom hairline */
 .topbar {
   background: var(--glass-bg-bar);
   backdrop-filter: blur(var(--glass-blur-bar)) saturate(var(--glass-sat));
   -webkit-backdrop-filter: blur(var(--glass-blur-bar)) saturate(var(--glass-sat));
-  box-shadow: inset 0 -0.5px 0 var(--glass-ring);
+  box-shadow:
+    inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.06)),
+    inset 0 -0.5px 0 var(--glass-ring),
+    0 1px 14px light-dark(rgba(15, 23, 42, 0.04), rgba(0, 0, 0, 0.32));
 }
 
 body[data-page="home"][data-mesh] .topbar {
@@ -158,7 +169,8 @@ body[data-page="home"][data-mesh] .py-status {
   -webkit-backdrop-filter: blur(var(--glass-blur-pill)) saturate(var(--glass-sat));
   box-shadow:
     inset 0 1px 0 var(--glass-mesh-specular),
-    inset 0 0 0 0.5px var(--glass-mesh-edge);
+    inset 0 0 0 0.5px var(--glass-mesh-edge),
+    0 4px 14px rgba(6, 14, 42, 0.2);
 }
 
 /* Segmented pills & Python | Physics course switch */
@@ -264,13 +276,39 @@ body[data-page="home"][data-mesh] .py-status {
   transform-origin: top right;
 }
 
-/* Mobile bottom action bar (floating Liquid Glass above keyboard / safe area) */
+/* Mobile bottom action bar: genuinely sculpted floating Liquid Glass dock with iOS 26 scroll-edge fade */
 @media (max-width: 699px) {
   .toolbar {
-    background: var(--glass-bg-bar);
+    background: linear-gradient(
+      to top,
+      color-mix(in oklab, var(--canvas) 94%, transparent) 0%,
+      color-mix(in oklab, var(--canvas) 62%, transparent) 52%,
+      transparent 100%
+    );
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+  }
+  .toolbar::before {
+    content: "";
+    position: absolute;
+    inset: 3px max(10px, env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    z-index: -1;
+    border-radius: var(--r-pill);
+    background: var(--glass-bg-dock);
     backdrop-filter: blur(var(--glass-blur-bar)) saturate(var(--glass-sat));
     -webkit-backdrop-filter: blur(var(--glass-blur-bar)) saturate(var(--glass-sat));
-    box-shadow: var(--glass-shadow-bar);
+    box-shadow: var(--glass-shadow-dock);
+    pointer-events: none;
+  }
+  .toolbar[data-kb]::before {
+    bottom: 5px;
+  }
+  .toolbar .btn:not(.primary):not(.quiet):not(.pad-toggle) {
+    background: light-dark(rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.09));
+    box-shadow:
+      inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.14)),
+      0 0 0 0.5px light-dark(rgba(15, 23, 42, 0.08), rgba(255, 255, 255, 0.11));
   }
 }
 
@@ -845,6 +883,7 @@ label,
   :root {
     --glass-bg-pill: var(--raised);
     --glass-bg-bar: var(--canvas);
+    --glass-bg-dock: var(--surface);
     --glass-bg-popover: var(--surface);
     --glass-bg-sheet: var(--surface);
     --glass-bg-thumb: var(--surface);
@@ -858,6 +897,7 @@ label,
   :root {
     --glass-bg-pill: var(--raised);
     --glass-bg-bar: var(--canvas);
+    --glass-bg-dock: var(--surface);
     --glass-bg-popover: var(--surface);
     --glass-bg-sheet: var(--surface);
     --glass-bg-thumb: var(--surface);
@@ -871,8 +911,11 @@ label,
   .py-status,
   .segmented,
   .has-mesh .course-switch,
+  .has-mesh .continue,
   .settings-popover,
   .toolbar,
+  .toolbar::before,
+  .fig-expand,
   #math-pad,
   dialog,
   dialog::backdrop,
@@ -892,7 +935,12 @@ label,
     -webkit-backdrop-filter: none !important;
   }
 
+  .has-mesh .continue {
+    background: var(--surface);
+  }
+
   .settings-popover,
+  .toolbar::before,
   #math-pad,
   dialog,
   dialog.ref-drawer,

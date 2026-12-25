@@ -399,12 +399,12 @@ describe("createPwaController update-available flow", () => {
 });
 
 describe("updatePrompt.css Apple Liquid Glass and safe-area guarantees", () => {
-  it("uses Liquid Glass blur, reduced-transparency fallback, safe-area/kb offsets, and >=44px targets", () => {
+  it("uses top-center Dynamic-Island Liquid Glass blur, reduced-transparency fallback, safe-area top offset, and >=44px targets", () => {
     const css = readFileSync(resolve(ROOT, "src/ui/updatePrompt.css"), "utf8");
-    assert.match(css, /backdrop-filter:\s*blur\(20px\)\s*saturate\(180%\)/);
+    assert.match(css, /backdrop-filter:\s*blur\(22px\)\s*saturate\(190%\)/);
     assert.match(css, /prefers-reduced-transparency:\s*reduce/);
-    assert.match(css, /env\(safe-area-inset-bottom\)/);
-    assert.match(css, /var\(--kb,\s*0px\)/);
+    assert.match(css, /top:\s*calc\(var\(--bar-h\)\s*\+\s*env\(safe-area-inset-top\)/);
+    assert.match(css, /bottom:\s*auto/);
     assert.match(css, /\.update-prompt-reload[\s\S]*min-height:\s*44px/);
     assert.match(css, /\.update-prompt-dismiss[\s\S]*min-height:\s*44px/);
   });

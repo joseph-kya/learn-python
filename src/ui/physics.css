@@ -133,28 +133,41 @@
   font-size: var(--input-size);
   font-variant-numeric: tabular-nums;
   color: var(--ink);
-  background: var(--raised);
+  background: var(--input-bg, var(--raised));
   border: 0;
-  box-shadow: inset 0 0 0 1px var(--hairline);
+  box-shadow: var(--input-shadow, inset 0 0 0 1px var(--hairline));
   border-radius: 14px;
   min-height: 44px;
   padding: var(--s2) var(--s4);
   width: 100%;
   max-width: 360px;
   min-width: 0;
-  transition: box-shadow 150ms ease;
+  transition: background-color 160ms ease, box-shadow 180ms var(--ease-out);
 }
+@media (hover: hover) and (pointer: fine) {
+  .tw-input:hover:not(:focus) {
+    box-shadow: var(--input-shadow-hover, inset 0 0 0 1px var(--hairline-strong));
+  }
+}
+.tw-input:focus,
 .tw-input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 0;
+  background: var(--surface);
+  box-shadow: var(--input-shadow-focus, 0 0 0 2px var(--accent));
+  outline: none;
 }
 .tw-part[data-state="pass"] .tw-input,
 .tw-comp[data-state="pass"] .tw-input {
-  box-shadow: inset 0 0 0 1.5px var(--pass);
+  background: color-mix(in oklab, var(--pass-tint) 36%, var(--surface));
+  box-shadow:
+    inset 0 0 0 1.5px var(--pass),
+    0 0 0 3px color-mix(in oklab, var(--pass) 14%, transparent);
 }
 .tw-part[data-state="fail"] .tw-comp:not([data-state="pass"]) .tw-input,
 .tw-part[data-state="fail"] > .tw-field .tw-input {
-  box-shadow: inset 0 0 0 1.5px var(--fail);
+  background: color-mix(in oklab, var(--fail-tint) 36%, var(--surface));
+  box-shadow:
+    inset 0 0 0 1.5px var(--fail),
+    0 0 0 3px color-mix(in oklab, var(--fail) 14%, transparent);
 }
 .tw-part.kind-choice .option {
   -webkit-tap-highlight-color: transparent;
@@ -280,10 +293,10 @@
   margin: 0;
 }
 
-/* figures (inline SVG; colours follow the theme) */
+/* figures (inline SVG; high-contrast strokes and labels in both light and dark themes) */
 .fig {
   margin: var(--s4) 0 0;
-  color: var(--ink);
+  color: light-dark(#1d1d1f, #f0f4fc);
 }
 .fig-svg {
   display: block;
@@ -300,7 +313,7 @@
 }
 .fig-svg .fig-small {
   font-size: 11px;
-  fill: var(--muted);
+  fill: light-dark(#5c5e68, #b6c0d4);
 }
 .fig-svg .fig-sub {
   font-size: 9px;
@@ -318,58 +331,58 @@
   fill: currentColor;
 }
 .fig-accent {
-  color: var(--accent);
+  color: light-dark(#0066d6, #69adff);
 }
 .fig-green {
-  color: var(--pass);
+  color: light-dark(#157a48, #5be098);
 }
 .fig-orange {
-  color: light-dark(#b35c1e, #f0a060);
+  color: light-dark(#b35c1e, #f6aa6b);
 }
 .fig-axis {
-  color: var(--muted);
+  color: light-dark(#5c5e68, #b6c0d4);
 }
 .fig-svg .fig-axis .fig-stroke {
-  stroke-width: 1.25;
+  stroke-width: 1.3;
 }
 .fig-svg .fig-axis-line {
-  stroke: var(--muted);
-  stroke-width: 1.25;
+  stroke: light-dark(#5c5e68, #b6c0d4);
+  stroke-width: 1.3;
 }
 .fig-svg .fig-grid {
-  stroke: color-mix(in srgb, var(--ink) 23%, transparent);
+  stroke: light-dark(rgba(15, 23, 42, 0.16), rgba(255, 255, 255, 0.16));
   stroke-width: 1;
 }
 .fig-svg .fig-curve {
-  stroke: var(--accent);
+  stroke: light-dark(#0066d6, #69adff);
   stroke-width: 2.25;
   stroke-linecap: round;
 }
 .fig-svg .fig-ground {
-  stroke: var(--ink);
+  stroke: light-dark(#1d1d1f, #edf1fa);
   stroke-width: 2;
 }
 .fig-svg .fig-ink {
-  stroke: var(--ink);
+  stroke: light-dark(#1d1d1f, #edf1fa);
   stroke-width: 2;
 }
 .fig-fill-ink {
-  fill: var(--ink);
+  fill: light-dark(#1d1d1f, #edf1fa);
 }
 .fig-tri {
-  fill: var(--raised);
-  stroke: var(--muted);
-  stroke-width: 1.25;
+  fill: light-dark(#eceef4, #23293a);
+  stroke: light-dark(#636570, #a9b3c8);
+  stroke-width: 1.3;
 }
 .fig-rod {
-  fill: var(--muted);
-  stroke: var(--ink);
+  fill: light-dark(#767884, #9aa5bc);
+  stroke: light-dark(#1d1d1f, #edf1fa);
   stroke-width: 1;
 }
 .fig-strip {
   fill: var(--accent-tint);
-  stroke: var(--accent);
-  stroke-width: 1.25;
+  stroke: light-dark(#0066d6, #69adff);
+  stroke-width: 1.3;
 }
 
 /* math-lite */
@@ -518,7 +531,9 @@
 .tw-answers .pad-toggle {
   background: var(--accent-tint);
   color: var(--accent);
-  box-shadow: none;
+  box-shadow:
+    inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.14)),
+    inset 0 0 0 0.5px color-mix(in oklab, var(--accent) 24%, transparent);
   padding-inline: var(--s4);
 }
 #math-pad {
@@ -638,37 +653,56 @@
   }
 }
 
-/* The whole drawing is a touch target, with a separate accessible zoom control. */
+/* Gallery-like inset plate with a floating glass Enlarge pill tucked cleanly below the SVG. */
 .fig-frame {
   position: relative;
-  padding: 12px 6px 0;
-  background: var(--raised);
-  border-radius: var(--r-inner);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 14px 10px;
+  background: light-dark(#f6f7fb, #181c28);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.06)),
+    inset 0 0 0 1px light-dark(rgba(15, 23, 42, 0.055), rgba(255, 255, 255, 0.075));
 }
 .fig-frame + .fig-frame {
   margin-top: var(--s3);
 }
 .fig-expand {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  margin-left: auto;
-  padding: 0 10px;
-  min-height: 36px;
+  align-self: flex-end;
+  margin-top: 10px;
+  padding: 0 13px;
+  min-height: 34px;
   gap: 5px;
-  font: 600 13px var(--sans);
+  border-radius: var(--r-pill);
+  font: 600 12.5px var(--sans);
+  letter-spacing: -0.005em;
   color: var(--accent);
-  border: none;
-  background: transparent;
+  border: 0;
+  background: var(--glass-bg-pill, light-dark(rgba(255, 255, 255, 0.82), rgba(32, 38, 54, 0.8)));
+  backdrop-filter: blur(14px) saturate(180%);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  box-shadow: var(--glass-shadow-pill, 0 0 0 0.5px var(--hairline-strong), 0 2px 8px rgba(0, 0, 0, 0.08));
   cursor: zoom-in;
 }
 .fig-expand::after {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: var(--r-inner);
+  border-radius: 20px;
 }
 .fig-expand:focus-visible::after {
   outline: 2px solid var(--accent);
+}
+@media (pointer: coarse) {
+  .fig-expand {
+    min-height: 44px;
+    padding: 0 15px;
+    font-size: 13px;
+  }
 }
 html:has(.fig-viewer[open]) {
   overflow: hidden;
@@ -826,12 +860,12 @@ html:has(.fig-viewer[open]) {
   padding: var(--s4) var(--s5) var(--s4) var(--s4);
   border-radius: 24px;
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--hairline);
+  box-shadow: var(--card-shadow);
   color: var(--ink);
 }
 .ready-row.is-action {
   grid-template-columns: 40px minmax(0, 1fr) 20px;
-  transition: transform 160ms var(--ease-out), background-color 150ms ease;
+  transition: transform 180ms var(--ease-out), background-color 150ms ease, box-shadow 180ms ease;
   -webkit-tap-highlight-color: transparent;
 }
 .ready-row.is-action:active {
@@ -839,7 +873,8 @@ html:has(.fig-viewer[open]) {
 }
 @media (hover: hover) and (pointer: fine) {
   .ready-row.is-action:hover {
-    background: color-mix(in oklab, var(--surface) 94%, var(--accent));
+    transform: translate3d(0, -1.5px, 0);
+    box-shadow: var(--card-shadow-hover);
   }
 }
 .ready-icon {
@@ -890,7 +925,7 @@ html:has(.fig-viewer[open]) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s2);
-  margin-top: var(--s5);
+  margin-top: var(--s4);
 }
 .tool-pill {
   height: 44px;
